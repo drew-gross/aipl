@@ -39,7 +39,7 @@ fn pt() -> Point { x: 1, y: 2 }.test({
     assert(hash(Point { x: 1, y: 2 }) != hash(Point { x: 2, y: 1 }));
 })
 
-fn opt(b: bool) -> i64? { if (b) { some(5) } else { none } }.test({
-    assert(hash(opt(true)) == hash(some(5)));
+fn opt(b: bool) -> i64? { if (b) { Some(5) } else { None } }.test({
+    assert(hash(opt(true)) == hash(Some(5)));
     assert(hash(opt(true)) != hash(opt(false))); // some(5) vs none
 })

@@ -6,27 +6,27 @@
 import { equal as ==, print, read_file_to_string, write_string_to_file } from builtins;
 
 // A user function can make an `Error` from a string and propagate builtin ones.
-fn nonempty(s: str) -> str!Error { if (s == "") { err("empty input") } else { ok(s) } }
+fn nonempty(s: str) -> str!Error { if (s == "") { Err("empty input") } else { Ok(s) } }
 
 fn first(path: str) !read_files -> str!Error {
     let contents = read_file_to_string(path)?; // propagates a builtin Error
     let checked = nonempty(contents)?; // propagates a user-made Error
-    ok(checked)
+    Ok(checked)
 }
 
 fn describe(path: str) !read_files -> str {
     match (first(path)) {
-        ok(c) => `read: {c}`,
-        err(e) => `error: {e}`,
+        Ok(c) => `read: {c}`,
+        Err(e) => `error: {e}`,
     }
     // e: Error concatenated as a str
 }.test({
     shim read_files {
         read_file_to_string = |path| {
             match (path) {
-                "data.txt" => ok("hi"),
-                "empty.txt" => ok(""),
-                _ => err("could not read file"),
+                "data.txt" => Ok("hi"),
+                "empty.txt" => Ok(""),
+                _ => Err("could not read file"),
             }
         },
     } {
@@ -36,10 +36,10 @@ fn describe(path: str) !read_files -> str {
     };
 
     // An Error compares equal to the string it carries (Error == str).
-    shim write_files { write_string_to_file = |path, contents| err("could not write file") } {
+    shim write_files { write_string_to_file = |path, contents| Err("could not write file") } {
         match (write_string_to_file("nope/x", "y")) {
-            ok => assert(false),
-            err(e) => assert(e == "could not write file"),
+            Ok => assert(false),
+            Err(e) => assert(e == "could not write file"),
         };
     };
 })

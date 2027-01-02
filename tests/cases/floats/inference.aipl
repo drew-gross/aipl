@@ -39,8 +39,8 @@ test({
     // Inside a container or a constructor, the declared element type decides.
     let row: F32[] = [0.1, 0.2];
     assert(to_str(row).equal("[0.1, 0.2]"));
-    let maybe: F32? = some(0.5);
-    assert(to_str(maybe).equal("some(0.5)"));
+    let maybe: F32? = Some(0.5);
+    assert(to_str(maybe).equal("Some(0.5)"));
     let sample = Sample { narrow: 0.1, wide: 0.1 };
     assert(to_str(sample).equal("Sample { narrow: 0.1, wide: 0.1 }"));
 

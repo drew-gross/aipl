@@ -46,7 +46,7 @@ fn counted(r: Rule) -> u64 { styles(r).len() }
 fn deep(n: i64) -> Rule {
     match (n) {
         0 => Leaf,
-        _ => Then([Many(deep(n - 1), some(deep(n - 1))), Many(deep(n - 1), none)]),
+        _ => Then([Many(deep(n - 1), Some(deep(n - 1))), Many(deep(n - 1), None)]),
     }
 }
 
@@ -54,9 +54,9 @@ test({
     // The shapes one at a time: nothing, one bare group, a group with a
     // separator, and a `Then` that only passes its children through.
     assert(
-        `{counted(Leaf)} {counted(Many(Leaf, none))} {counted(Many(Leaf, some(Leaf)))}` == "0 1 1",
+        `{counted(Leaf)} {counted(Many(Leaf, None))} {counted(Many(Leaf, Some(Leaf)))}` == "0 1 1",
     );
-    assert(`{counted(Then([]))} {counted(Then([Leaf, Many(Leaf, none)]))}` == "0 1");
+    assert(`{counted(Then([]))} {counted(Then([Leaf, Many(Leaf, None)]))}` == "0 1");
     // The recurrence above, as a series.
     assert(
         `{counted(deep(0))} {counted(deep(1))} {counted(deep(2))} {counted(deep(3))} {counted(deep(4))}` == "0 2 8 26 80",

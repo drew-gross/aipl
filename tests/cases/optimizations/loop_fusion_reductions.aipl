@@ -40,14 +40,14 @@ fn filled(n: i64) -> i64[] {
 
 test({
     assert(map_reduce([1, 2, 3])? == 12);
-    assert(map_reduce([]) == none);
+    assert(map_reduce([]) == None);
     assert(map_fold([1, 2, 3]) == 12);
     assert(map_fold([]) == 0);
     assert(filter_fold([1, 2, 3, 5]) == 9);
     assert(filter_count([1, 99, 101, 4]) == 2);
     assert(filter_count([]) == 0);
     assert(map_maximum([1, 5, 3])? == 10);
-    assert(map_maximum([]) == none);
+    assert(map_maximum([]) == None);
 })
 
 benchmark({

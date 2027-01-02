@@ -7,12 +7,12 @@ import { equal as ==, insert_key } from builtins;
 pub fn collect_ok_dict<K: any, T: any, E: any>(self: #{K: T!E}) -> #{K: T} {
     mut kept: #{K: T} = #{};
     for (let key, value : self) {
-        if (let ok(v) = value) { set kept.insert_key(key, v); };
+        if (let Ok(v) = value) { set kept.insert_key(key, v); };
     }
     kept
 }.test({
-    assert(#{"a": ok(1), "b": err("no")}.collect_ok_dict() == #{"a": 1});
-    assert(#{1: ok("x"), 2: ok("y")}.collect_ok_dict() == #{1: "x", 2: "y"});
-    let failed: #{i64: i64!str} = #{1: err("x")};
+    assert(#{"a": Ok(1), "b": Err("no")}.collect_ok_dict() == #{"a": 1});
+    assert(#{1: Ok("x"), 2: Ok("y")}.collect_ok_dict() == #{1: "x", 2: "y"});
+    let failed: #{i64: i64!str} = #{1: Err("x")};
     assert(failed.collect_ok_dict() == #{});
 })

@@ -26,7 +26,7 @@ pub fn import_non_aipl_file(Program { items }) -> LintHit[] {
     }
     hits
 }.test({
-    fn said(src: str) -> str[]!ParseFailure { ok(lint_hits(src, import_non_aipl_file)?.shown()) }
+    fn said(src: str) -> str[]!ParseFailure { Ok(lint_hits(src, import_non_aipl_file)?.shown()) }
     assert(said("""import { a } from "./a.aipl";""")?.is_empty());
     assert(said("import { map } from builtins;")?.is_empty());
     assert(said("""import { a } from "./a.txt";""")? == [

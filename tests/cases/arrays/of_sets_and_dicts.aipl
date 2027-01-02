@@ -52,19 +52,19 @@ test({
 
         // Elements come back out intact, not as freed blocks.
         match (sets[0]) {
-            some(s) => print(`{has_a(s)} {set_size(s)}`),
-            none => print("missing"),
+            Some(s) => print(`{has_a(s)} {set_size(s)}`),
+            None => print("missing"),
         };
 
         let ds = counts();
         print(ds.len().to_str());
         match (ds[0]) {
-            some(d) => print(d.get("b").to_str()),
-            none => print("missing"),
+            Some(d) => print(d.get("b").to_str()),
+            None => print("missing"),
         };
         match (ds[1]) {
-            some(d) => print(d.is_empty().to_str()),
-            none => print("missing"),
+            Some(d) => print(d.is_empty().to_str()),
+            None => print("missing"),
         };
 
         // Copied element by element into a second array — both arrays co-own the
@@ -83,7 +83,7 @@ test({
         3
         true 2
         2
-        some(2)
+        Some(2)
         true
         3
         true

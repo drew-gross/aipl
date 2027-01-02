@@ -1,6 +1,6 @@
-# `list_files` walks a directory tree into a `str[]!Error`: `ok(paths)` of every
+# `list_files` walks a directory tree into a `str[]!Error`: `Ok(paths)` of every
 # file at or below it (recursively, each path prefixed with the directory it was
-# given), or `err(message)` if the tree can't be walked at all. It carries the
+# given), or `Err(message)` if the tree can't be walked at all. It carries the
 # `!list_files` effect, so every caller must declare it. The files below are
 # staged next to the program (see the `file:` sections) and the harness runs in
 # that dir.
@@ -17,7 +17,7 @@ fn sorted_listing(dir: str) !list_files -> str[]!Error { list_files(dir).map_ok(
 // counts below are what hold that down.
 fn count_files(dir: str) !list_files -> u64!Error {
     let n = list_files(dir)?.len();
-    ok(n)
+    Ok(n)
 }
 
 fn main() !prints !list_files {
@@ -34,8 +34,8 @@ nested
 --- file: data/sub/deeper/leaf.txt ---
 leaf
 --- stdout ---
-ok(3)
-ok(["data/sub/deeper/leaf.txt", "data/sub/nested.txt", "data/top.txt"])
-ok(["data/sub/deeper/leaf.txt", "data/sub/nested.txt"])
-err("could not list files")
-err("could not list files")
+Ok(3)
+Ok(["data/sub/deeper/leaf.txt", "data/sub/nested.txt", "data/top.txt"])
+Ok(["data/sub/deeper/leaf.txt", "data/sub/nested.txt"])
+Err("could not list files")
+Err("could not list files")

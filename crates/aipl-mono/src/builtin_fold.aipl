@@ -38,11 +38,11 @@ fn fold_right<T: any, A: any>(self: T[], init: A, f: (A, T) -> A) -> A {
     while (i > 0) {
         set i--;
 
-        // `i` is in bounds by construction, so the `none` arm never runs; a
+        // `i` is in bounds by construction, so the `None` arm never runs; a
         // `map` here would lift a lambda per fold to say the same thing.
         set acc = match (items[i]) {
-            some(x) => f(acc, x),
-            none => acc, #[allow]
+            Some(x) => f(acc, x),
+            None => acc, #[allow]
         };
     }
     acc

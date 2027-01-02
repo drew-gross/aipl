@@ -48,7 +48,7 @@ pub fn promote_type_vars(self: Program) -> Program {
     let parsed = aipl_parse_file("""
         struct Box<T> { value: T, label: str }
         fn first<T>(self: T[]) -> T? {
-            let seed: T? = none;
+            let seed: T? = None;
             seed
         }
         fn plain(b: Box) -> Box { b }
@@ -56,7 +56,7 @@ pub fn promote_type_vars(self: Program) -> Program {
     let shown = parsed.promote_type_vars().show_program();
     assert(shown == """
         struct Box<T: any>(value: T, label: str)
-        fn first<T: any>(self: T[]) -> T? = let seed: T? = none; seed
+        fn first<T: any>(self: T[]) -> T? = let seed: T? = None; seed
         fn plain(b: Box) -> Box = b
     """);
 })

@@ -14,7 +14,7 @@ import { collect_some, is_empty, len } from lists;
 
 # A hit for each spread in the set literal `self` whose operand is a call of `to_set`.
 pub fn to_set_in_set_spread(self: Expr) -> LintHit[] {
-    let some(SetLit(elements, _)) = self.kind.as_case::<SetLit>() else { return []; };
+    let Some(SetLit(elements, _)) = self.kind.as_case::<SetLit>() else { return []; };
     elements$to_set_spread().collect_some()
 }.test({
     // The spread takes the array as it is.
@@ -51,8 +51,8 @@ pub fn to_set_in_set_spread(self: Expr) -> LintHit[] {
 # The hit for `self`, when it is a spread of a call of `to_set`.
 fn to_set_spread(self: Expr) -> LintHit? {
     let Spread(operand) = self.kind.as_case::<Spread>()?;
-    let Call(Builtin(ToSet), [_], ..) = operand.kind else { return none; };
-    some(unfilled(
+    let Call(Builtin(ToSet), [_], ..) = operand.kind else { return None; };
+    Some(unfilled(
         ToSet,
         "a `..` spread in a set literal takes an array as it is — drop the `",
         "` call",

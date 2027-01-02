@@ -59,9 +59,9 @@ fn rises(xs: i64[]) -> i64 {
 // An early return out of the fused loop.
 fn first_drop(xs: i64[]) -> i64? {
     for (let (a, b) : xs.tuple_windows()) {
-        if (b < a) { return some(a); };
+        if (b < a) { return Some(a); };
     }
-    none
+    None
 }
 
 // A `str` receiver, and the indexed form.
@@ -96,10 +96,10 @@ fn materialized(xs: i64[]) -> u64 { xs.tuple_windows().len() }.benchmark({
 test({
     let xs = many();
     assert(rises(xs).to_str() == "200");
-    assert(`{first_drop(xs)}` == "none");
-    assert(`{first_drop([3, 2, 1])}` == "some(3)");
-    assert(`{first_drop([])}` == "none");
-    assert(`{first_drop([9])}` == "none");
+    assert(`{first_drop(xs)}` == "None");
+    assert(`{first_drop([3, 2, 1])}` == "Some(3)");
+    assert(`{first_drop([])}` == "None");
+    assert(`{first_drop([9])}` == "None");
     assert(`{doubled_at("abccd")}` == "c2");
     assert(`{doubled_at("")}` == "");
     assert(materialized(xs).to_str() == "200");

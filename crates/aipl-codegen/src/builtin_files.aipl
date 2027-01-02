@@ -85,11 +85,11 @@ import { has, insert, set_map, to_set } from sets;
 # whose source exports a type or case of that name.
 pub fn imported_tag(library: str, name: str) -> BuiltinTag? {
     let spelled = builtin_imported(library, name);
-    if (spelled == none) { builtin_exporting(library, name) } else { spelled }
+    if (spelled == None) { builtin_exporting(library, name) } else { spelled }
 }.test({
     assert(imported_tag("lists", "len")? == Len);
     assert(imported_tag("builtins", "Key")? == ReadKey);
-    assert(imported_tag("sets", "len") == none);
+    assert(imported_tag("sets", "len") == None);
 })
 
 # The expressions an item holds that nothing else holds: a function's body and its parameters'
@@ -151,7 +151,7 @@ pub fn syntax_builtins(self: Item[]) -> #{BuiltinTag} {
     };
     #{..written, ..grid, ..enum_dict}
 }.test({
-    fn items(src: str) -> Item[]!ParseFailure { ok(parse_and_partial_load(src)?.program.items) }
+    fn items(src: str) -> Item[]!ParseFailure { Ok(parse_and_partial_load(src)?.program.items) }
 
     // A call the syntax makes of a builtin: `g[0, 0]` is `grid_get`. Once each, and not a call
     // written by name, which is the file's imports to resolve.
@@ -187,7 +187,7 @@ pub fn syntax_builtins(self: Item[]) -> #{BuiltinTag} {
 fn mentions_type(self: Item[], name: str) -> bool {
     self$declares_type(name).any() || self.roots_of()$annotates_type(name).any()
 }.test({
-    fn items(src: str) -> Item[]!ParseFailure { ok(parse_and_partial_load(src)?.program.items) }
+    fn items(src: str) -> Item[]!ParseFailure { Ok(parse_and_partial_load(src)?.program.items) }
     assert(items("fn f(g: i64[,]) { }")?.mentions_type("Grid"));
     assert(items("fn f() -> i64[,] { }")?.mentions_type("Grid"));
     assert(items("struct S { cells: i64[,] }")?.mentions_type("Grid"));
@@ -213,7 +213,7 @@ fn annotates_type(self: Expr, name: str) -> bool {
     self
         .descendants()
         .map(|node| match (node.kind) {
-            Let(_, _, _, some(ty), ..) => ty.names_type(name),
+            Let(_, _, _, Some(ty), ..) => ty.names_type(name),
             _ => false,
         })
         .any()

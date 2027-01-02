@@ -39,40 +39,40 @@ struct Options { json: bool, format: str?, deck: str?, path: str? }
 # The options in `args`, or why they cannot be read.
 fn options(args: str[]) -> Options!str {
     match (args) {
-        [] => ok(Options { json: false, format: none, deck: none, path: none }),
-        ["--json", ..rest] => ok(Options { ..options(rest)?, json: true }),
-        ["--format", name, ..rest] => ok(Options { ..options(rest)?, format: some(name) }),
-        ["--deck", name, ..rest] => ok(Options { ..options(rest)?, deck: some(name) }),
-        ["--format"] | ["--deck"] => err("--format and --deck are followed by a name"),
+        [] => Ok(Options { json: false, format: None, deck: None, path: None }),
+        ["--json", ..rest] => Ok(Options { ..options(rest)?, json: true }),
+        ["--format", name, ..rest] => Ok(Options { ..options(rest)?, format: Some(name) }),
+        ["--deck", name, ..rest] => Ok(Options { ..options(rest)?, deck: Some(name) }),
+        ["--format"] | ["--deck"] => Err("--format and --deck are followed by a name"),
         // A word that is not an option is the log; nothing is left of `args` when it is empty.
         _ => {
             let word = args.first().value_or("");
             if (word.starts_with("--")) {
-                err(`{word} is not an option`)
+                Err(`{word} is not an option`)
             } else {
-                ok(Options { ..options(args.drop_first())?, path: some(word) })
+                Ok(Options { ..options(args.drop_first())?, path: Some(word) })
             }
         },
     }
 }.test({
-    assert(options([])? == Options { json: false, format: none, deck: none, path: none });
+    assert(options([])? == Options { json: false, format: None, deck: None, path: None });
     assert(options(["a.log"])?.path? == "a.log");
     assert(options(["--json", "--format", "Pioneer", "--deck", "Elementals", "a.log"])? == Options {
         json: true,
-        format: some("Pioneer"),
-        deck: some("Elementals"),
-        path: some("a.log"),
+        format: Some("Pioneer"),
+        deck: Some("Elementals"),
+        path: Some("a.log"),
     });
     // The options come in any order, around the log.
     assert(options(["a.log", "--json"])? == Options {
         json: true,
-        format: none,
-        deck: none,
-        path: some("a.log"),
+        format: None,
+        deck: None,
+        path: Some("a.log"),
     });
-    assert(options(["--format"]) == err("--format and --deck are followed by a name"));
-    assert(options(["--deck"]) == err("--format and --deck are followed by a name"));
-    assert(options(["--jsno"]) == err("--jsno is not an option"));
+    assert(options(["--format"]) == Err("--format and --deck are followed by a name"));
+    assert(options(["--deck"]) == Err("--format and --deck are followed by a name"));
+    assert(options(["--jsno"]) == Err("--jsno is not an option"));
 })
 
 # Lists the matches Arena's logs record, the log named (else the current `Player.log`) and every
@@ -84,8 +84,8 @@ fn main(
     args: str[],
 ) !prints !read_files !write_files !get_homedir !list_files !execute_program -> i64 {
     match (options(args)) {
-        ok(options) => run(options),
-        err(e) => {
+        Ok(options) => run(options),
+        Err(e) => {
             print(`mtga_log: {e}\n{USAGE}`);
             1
         },
@@ -97,12 +97,12 @@ fn run(
     options: Options,
 ) !prints !read_files !write_files !get_homedir !list_files !execute_program -> i64 {
     back_up_logs(options.json);
-    let some(path) = log_path(options.path) else {
+    let Some(path) = log_path(options.path) else {
         print(USAGE);
         return 1;
     };
     match (read_file_to_string(path)) {
-        ok(text) => {
+        Ok(text) => {
             let played = [text, ..read_logs(backed_up_logs())].distinct().all_matches();
             if (options.json) { return options.printed_paste(played); };
             print(
@@ -121,7 +121,7 @@ fn run(
             if (hands.is_nonempty()) { print(`\n{hands}`); };
             0
         },
-        err(e) => {
+        Err(e) => {
             print(`mtga_log: {path}: {e}`);
             1
         },
@@ -135,11 +135,11 @@ fn printed_paste(
     played: Match[],
 ) !prints !get_homedir !list_files !execute_program -> i64 {
     match (played.pasted(known_names(true), Defaults { format, deck })) {
-        ok(pastes) => {
+        Ok(pastes) => {
             print(pastes.join(sep="\n\n"));
             0
         },
-        err(e) => {
+        Err(e) => {
             print(`mtga_log: {e}`);
             1
         },
@@ -160,9 +160,9 @@ fn row(Match { time, opponent, games, result, openings, id }) -> str[] {
     assert(row(Match {
         id: "m",
         time: "t",
-        opponent: some("Bob"),
+        opponent: Some("Bob"),
         games: [Won, Lost, Won],
-        result: some(Won),
+        result: Some(Won),
         openings: [
             Opening { game: 1, cards: [1, 2, 3, 4, 5, 6, 7] },
             Opening { game: 2, cards: [1, 2, 3, 4, 5, 6] },
@@ -173,9 +173,9 @@ fn row(Match { time, opponent, games, result, openings, id }) -> str[] {
     assert(row(Match {
         id: "m",
         time: "t",
-        opponent: none,
+        opponent: None,
         games: [],
-        result: none,
+        result: None,
         openings: [],
     }) == ["t", "", "", "", "", "m"]);
 })
@@ -197,9 +197,9 @@ fn opening_hands(self: Match[], names: #{u64: str}) -> str {
     let played = Match {
         id: "m",
         time: "t",
-        opponent: some("Bob"),
+        opponent: Some("Bob"),
         games: [],
-        result: none,
+        result: None,
         openings: [Opening { game: 1, cards: [2, 1, 1] }, Opening { game: 2, cards: [3] }],
     };
     assert([played].opening_hands(#{1: "Forest", 2: "Island"}) == """
@@ -207,7 +207,7 @@ fn opening_hands(self: Match[], names: #{u64: str}) -> str {
           Game 1: Forest, Forest, Island
           Game 2: #3
     """);
-    assert([Match { ..played, opponent: none, openings: [] }].opening_hands(#{}) == "t vs ?");
+    assert([Match { ..played, opponent: None, openings: [] }].opening_hands(#{}) == "t vs ?");
     assert([].opening_hands(#{}).is_empty());
 })
 
@@ -220,8 +220,8 @@ fn known_names(quiet: bool) !prints !get_homedir !list_files !execute_program ->
         `{home}/Library/Application Support/com.wizards.mtga/Downloads/Raw`,
         `{home}/Library/Application Support/Steam/steamapps/common/MTGA/MTGA_Data/Downloads/Raw`,
     ])) {
-        ok(names) => names,
-        err(e) => {
+        Ok(names) => names,
+        Err(e) => {
             if (!quiet) { print(`mtga_log: card names unavailable: {e}`); };
             #{}
         },
@@ -240,27 +240,27 @@ fn letter(self: Outcome) -> str {
 # How a match ended, or nothing yet.
 fn shown(self: Outcome?) -> str {
     match (self) {
-        some(Won) => "Won",
-        some(Lost) => "Lost",
-        some(Drew) => "Drew",
-        none => "",
+        Some(Won) => "Won",
+        Some(Lost) => "Lost",
+        Some(Drew) => "Drew",
+        None => "",
     }
 }
 
 # The log named on the command line, else the one Arena writes under the home directory.
 fn log_path(named: str?) !get_homedir -> str? {
-    if (let some(path) = named) { return some(path); };
+    if (let Some(path) = named) { return Some(path); };
     let home = get_homedir()?;
-    some(`{home.log_directory()}/Player.log`)
+    Some(`{home.log_directory()}/Player.log`)
 }
 
 # The copies of Arena's logs that earlier runs kept: the files of the backup folder, none when
 # there is no folder or no home directory.
 fn backed_up_logs() !get_homedir !list_files -> str[] {
-    let some(home) = get_homedir() else { return []; };
+    let Some(home) = get_homedir() else { return []; };
     match (list_files(home.backup_directory())) {
-        ok(paths) => paths,
-        err(_) => [],
+        Ok(paths) => paths,
+        Err(_) => [],
     }
 }
 
@@ -278,7 +278,7 @@ fn log_directory(self: str) -> str { `{self}/Library/Logs/Wizards Of The Coast/M
 # one before it, so a log not copied by then is gone. The copies go in a folder of their own, and
 # the first copy of a log is announced, unless `quiet`.
 fn back_up_logs(quiet: bool) !prints !read_files !write_files !get_homedir !execute_program {
-    if (let some(home) = get_homedir()) {
+    if (let Some(home) = get_homedir()) {
         for (let name : ["Player.log", "Player-prev.log"]) {
             match (back_up(`{home.log_directory()}/{name}`, home.backup_directory())) {
                 Created(path) => if (!quiet) { print(`mtga_log: backed up {name} as {path}`); },

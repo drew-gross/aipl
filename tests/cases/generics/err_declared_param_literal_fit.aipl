@@ -3,7 +3,7 @@ import { value_or } from builtins;
 // A generic function's parameter that names no type variable is declared outright, so an
 // integer literal passed for it has to fit that type: here a keyword of `u8?` and an array of
 // `u8`, with `T` free in both signatures.
-fn level<T: any>(x: T, strength?: u8 = none) -> u8 { strength.value_or(0) }
+fn level<T: any>(x: T, strength?: u8 = None) -> u8 { strength.value_or(0) }
 
 fn pack<T: any>(x: T, bytes: u8[]) -> u8[] { bytes }
 

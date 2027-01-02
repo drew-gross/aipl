@@ -66,7 +66,7 @@ fn gather<K: variant>(r: Rule<K>) -> i64[] {
     v
 }
 
-# The same row where the optional is empty, so the `none` arm is what runs and
+# The same row where the optional is empty, so the `None` arm is what runs and
 # `f` is never called.
 fn gather_two<K: variant>(rs: Rule<K>[]) -> i64[] {
     mut v: i64[] = []; #[allow]
@@ -109,26 +109,26 @@ fn appended(v: i64[], o: i64?) -> i64[] {
     out
 }.benchmark({
     // What the fold rewrites it to, written out.
-    let folded = measure("folded", roomy(5), |v| appended(v, some(3)));
-    let by_hand = measure("by hand", roomy(5), |v| matched(v, some(3)));
+    let folded = measure("folded", roomy(5), |v| appended(v, Some(3)));
+    let by_hand = measure("by hand", roomy(5), |v| matched(v, Some(3)));
     assert(folded.allocations == 2);
     assert(folded.allocations == by_hand.allocations);
     assert(folded.bytes_allocated == by_hand.bytes_allocated);
 
     // The optional's result is read twice, so it cannot be appended where it is
     // produced: it exists, and so does an array for it.
-    let kept = measure("kept", roomy(5), |v| keeping(v, some(3)));
+    let kept = measure("kept", roomy(5), |v| keeping(v, Some(3)));
     assert(kept.allocations == 1);
     assert(kept.bytes_allocated == 40);
 
-    // `none` builds nothing and calls nothing.
-    let nothing = measure("none", roomy(5), |v| appended(v, none));
+    // `None` builds nothing and calls nothing.
+    let nothing = measure("none", roomy(5), |v| appended(v, None));
     assert(nothing.allocations == 0);
     assert(
         nothing.instructions == measure(
             "none by hand",
             roomy(5),
-            |v| matched(v, none),
+            |v| matched(v, None),
         ).instructions,
     );
 })
@@ -136,10 +136,10 @@ fn appended(v: i64[], o: i64?) -> i64[] {
 fn matched(v: i64[], o: i64?) -> i64[] {
     mut out = v;
     match (o) {
-        some(x) => {
+        Some(x) => {
             set out.extend(twin(x));
         },
-        none => {},
+        None => {},
     };
     out
 }
@@ -167,24 +167,24 @@ test({
         // `Leaf` alone: the recursion never reaches the row.
         print(`{gather(leaf)}`);
 
-        // `some` payload, one level: `[1, ..styles(leaf), ..opt_styles(some(leaf))]`.
-        print(`{gather(Many(leaf, some(leaf)))}`);
+        // `some` payload, one level: `[1, ..styles(leaf), ..opt_styles(Some(leaf))]`.
+        print(`{gather(Many(leaf, Some(leaf)))}`);
 
-        // `none` payload: the row's other arm, under the same minted variant.
-        print(`{gather(Many(leaf, none))}`);
+        // `None` payload: the row's other arm, under the same minted variant.
+        print(`{gather(Many(leaf, None))}`);
 
         // Two levels, so a minted variant appends into a receiver another level of
         // itself has already grown.
-        print(`{gather(Many(Many(leaf, some(leaf)), none))}`);
+        print(`{gather(Many(Many(leaf, Some(leaf)), None))}`);
 
         // Reached through `map(..).join()`, which is its own folder row, so the
         // `value_or` row runs inside a loop body appending to the same receiver.
-        print(`{gather(Then([Many(leaf, none), leaf]))}`);
+        print(`{gather(Then([Many(leaf, None), leaf]))}`);
 
         // The receiver crosses the loop *and* the recursion.
-        print(`{gather_two([Many(leaf, some(leaf)), leaf])}`);
+        print(`{gather_two([Many(leaf, Some(leaf)), leaf])}`);
 
-        print(`{plain(some(3))} {plain(none)}`);
+        print(`{plain(Some(3))} {plain(None)}`);
     };
     assert(out == """
         [2]

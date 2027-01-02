@@ -13,7 +13,7 @@ pub fn import_path(importer: str, written: str) -> str {
     for (let part : [..importer.components().drop_last(), ..written.components()]) {
         if (part != "..") {
             set parts.push(part);
-        } else if (parts.is_empty() || parts.last() == some("..")) {
+        } else if (parts.is_empty() || parts.last() == Some("..")) {
             set parts.push(part);
         } else {
             set parts = parts.drop_last();

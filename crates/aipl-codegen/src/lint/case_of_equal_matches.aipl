@@ -22,12 +22,12 @@ import { is_empty } from lists;
 
 # The advice for the call `self`, when it is `==` between a `case_of()` and a case written by name.
 pub fn case_of_equal_matches(self: Call(callee, operands, ..)) -> LintHit? {
-    if (callee != Builtin(Equal)) { return none; };
-    let [left, right] = operands else { return none; };
-    let read = if (left.case_read() != none) { left } else { right };
+    if (callee != Builtin(Equal)) { return None; };
+    let [left, right] = operands else { return None; };
+    let read = if (left.case_read() != None) { left } else { right };
     let case_name = (if (read == left) { right } else { left }).written_case()?;
     let value = read.case_read()?;
-    some(lint_message(
+    Some(lint_message(
         `this compares a value's case with {case_name} — write "matches ({value.receiver_text()}) \{ {case_name} \}" instead of reading it with "case_of()" (the case's name takes "(..)" after it when the case carries a payload)`,
     ))
 }.test({
@@ -75,12 +75,12 @@ pub fn case_of_equal_matches(self: Call(callee, operands, ..)) -> LintHit? {
 
 # The value `self` reads the case of, when it is a one-argument `case_of(..)` call.
 fn case_read(self: Expr) -> Expr? {
-    let Call(Builtin(CaseOf), [value], ..) = self.kind else { return none; };
-    some(value)
+    let Call(Builtin(CaseOf), [value], ..) = self.kind else { return None; };
+    Some(value)
 }
 
 # The name of the case `self` writes, when it is a capitalised identifier.
 fn written_case(self: Expr) -> str? {
     let Ident(name, _) = self.kind.as_case::<Ident>()?;
-    if (name.is_binder_name()) { none } else { some(name) }
+    if (name.is_binder_name()) { None } else { Some(name) }
 }

@@ -20,7 +20,7 @@
         return g(e);
     },
 };
-</code></pre><p>— a binding of a result's value, where the error side leaves. That is <code>let ok(v) = r else (err(e)) { return g(e); };</code>, which names the value once and keeps the early exit as a statement.</p><p>The <code>err</code> arm has to leave the function or go on to the next iteration, and the <code>ok</code> arm to hand its binding straight back. <code>err(e) =&gt; return err(e)</code> is left alone: that is <code>?</code>.</p><p>The hit points at the <code>ok</code> arm's body, a short line the formatter keeps in place, so <code>#[allow]</code> squelches it.</p></div>
+</code></pre><p>— a binding of a result's value, where the error side leaves. That is <code>let Ok(v) = r else (Err(e)) { return g(e); };</code>, which names the value once and keeps the early exit as a statement.</p><p>The <code>err</code> arm has to leave the function or go on to the next iteration, and the <code>ok</code> arm to hand its binding straight back. <code>Err(e) =&gt; return Err(e)</code> is left alone: that is <code>?</code>.</p><p>The hit points at the <code>ok</code> arm's body, a short line the formatter keeps in place, so <code>#[allow]</code> squelches it.</p></div>
 
 
 

@@ -84,10 +84,10 @@ pub fn program_sources(
 }.test({
     assert(program_sources([], [], []).is_empty());
     assert("__m12__f".mangled_file_id()? == 12);
-    assert(mangled_file_id("f") == none);
+    assert(mangled_file_id("f") == None);
     // A digit run is needed, and the `__` after it.
-    assert(mangled_file_id("__m__f") == none);
-    assert(mangled_file_id("__m3a__f") == none);
+    assert(mangled_file_id("__m__f") == None);
+    assert(mangled_file_id("__m3a__f") == None);
 })
 
 fn source_of(
@@ -139,9 +139,9 @@ fn source_of(
 # The id in the name of an item a file other than the root declared (`__m<id>__name`), and nothing
 # for any other name.
 pub fn mangled_file_id(self: str) -> i64? {
-    let ['_', '_', 'm', ..rest] = self else { return none; };
+    let ['_', '_', 'm', ..rest] = self else { return None; };
     let digits = rest.count_while(is_digit);
-    if (digits == 0 || !rest[digits..].starts_with("__")) { return none; };
+    if (digits == 0 || !rest[digits..].starts_with("__")) { return None; };
     rest[..digits].int_parse()
 }
 
@@ -163,7 +163,7 @@ fn type_var_names(self: LoadedFile) -> #{str} {
 
 # Whether `self` begins like a name, `_` included.
 fn begins_a_name(self: str, with_underscore: bool) -> bool {
-    let some(first) = self[0] else { return false; };
+    let Some(first) = self[0] else { return false; };
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".contains(
         first,
     ) || (with_underscore && first == '_')
@@ -177,9 +177,9 @@ fn type_sites(self: LoadedFile) -> NamedSite[] {
     self.type_uses
         .map(|span| {
             let name = self.text_at(span);
-            if (!name.begins_a_name(true) || parameters.has(name)) { return none; };
-            let some(target) = self.view.get(name) else { return none; };
-            some(NamedSite { span, target: target.global_text() })
+            if (!name.begins_a_name(true) || parameters.has(name)) { return None; };
+            let Some(target) = self.view.get(name) else { return None; };
+            Some(NamedSite { span, target: target.global_text() })
         })
         .collect_some()
 }
@@ -199,9 +199,9 @@ fn exclusion_sites(self: LoadedFile) -> NamedSite[] {
     mut sites: NamedSite[] = [];
     for (let at, span : spans) {
         if (at == 0 || self.text_at(span) != "without") { continue; };
-        let some(before) = spans[at - 1] else { continue; };
-        let some(target) = self.view.get(self.text_at(before)) else { continue; };
-        let some(first) = spans[at + 1] else { continue; };
+        let Some(before) = spans[at - 1] else { continue; };
+        let Some(target) = self.view.get(self.text_at(before)) else { continue; };
+        let Some(first) = spans[at + 1] else { continue; };
         let written = if (self.text_at(first) == "(") {
             let rest = spans[at + 2..];
             rest[..rest.count_while(|s| self.text_at(s) != ")")].filter(

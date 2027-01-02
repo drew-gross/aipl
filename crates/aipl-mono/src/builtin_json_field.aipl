@@ -9,11 +9,11 @@ import { find_map } from lists;
 pub fn field(self: Json, key: str) -> Json? {
     match (self) {
         Object(members) => members.find_map(|Member { key as written, value }| if (written == key) {
-            some(value)
+            Some(value)
         } else {
-            none
+            None
         }),
-        Null | Bool(..) | Number(..) | String(..) | Array(..) => none,
+        Null | Bool(..) | Number(..) | String(..) | Array(..) => None,
     }
 }.test({
     let object = Object([
@@ -23,7 +23,7 @@ pub fn field(self: Json, key: str) -> Json? {
     ]);
     assert(object.field("a")? == Number("1"));
     assert(object.field("b")? == Null);
-    assert(object.field("c") == none);
-    assert(Number("1").field("a") == none);
-    assert(Array([]).field("a") == none);
+    assert(object.field("c") == None);
+    assert(Number("1").field("a") == None);
+    assert(Array([]).field("a") == None);
 })

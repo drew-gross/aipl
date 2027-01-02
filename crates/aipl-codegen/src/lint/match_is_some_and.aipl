@@ -2,21 +2,21 @@
 #
 #     match (o) { some(v) => p, none => false }
 #
-# — an optional matched only to answer a yes/no question, with `none` spelled as
+# — an optional matched only to answer a yes/no question, with `None` spelled as
 # `false`. That is exactly `o.is_some_and(|v| p)`, which says the same thing in one
-# line and without naming the `none` case at all.
+# line and without naming the `None` case at all.
 #
-# The `none` arm being the literal `false` is what makes this recognizable without
+# The `None` arm being the literal `false` is what makes this recognizable without
 # types: arms must agree on a type, so a `false` arm proves the whole `match` is a
-# `bool`, and `some`/`none` patterns only ever match an optional. Arm order does not
+# `bool`, and `some`/`None` patterns only ever match an optional. Arm order does not
 # matter.
 #
 # Two near misses are left alone, because neither has an `is_some_and` spelling that
 # improves on what is written: an arm that computes its `bool` some other way
-# (`none => flag`) still has to run that expression, and `some(v) => true` ignores
+# (`None => flag`) still has to run that expression, and `Some(v) => true` ignores
 # the payload entirely — that one is an `is_some`, which is not a builtin.
 #
-# The hit points at the `none` arm's `false`, not the whole `match`. `#[allow]` is
+# The hit points at the `None` arm's `false`, not the whole `match`. `#[allow]` is
 # line-scoped, so a hit spanning several lines could never be squelched: the only
 # line able to carry the marker is the `match (..) {` header, and the formatter
 # moves a marker written there onto its own line. The literal is always one line,
@@ -41,22 +41,22 @@ import { is_empty } from lists;
 # accepts.
 pub fn match_is_some_and(self: Match) -> LintHit? {
     let OptionMatch { scrutinee, binder, some_body, none_body } = self.option_match()?;
-    if (none_body.kind != Bool(false) || some_body.kind == Bool(true)) { return none; };
-    some(advice(scrutinee.receiver_text(), binder, none_body.span))
+    if (none_body.kind != Bool(false) || some_body.kind == Bool(true)) { return None; };
+    Some(advice(scrutinee.receiver_text(), binder, none_body.span))
 }.test({
-    // The `none => false` arm is what is pointed at, in either arm order.
+    // The `None => false` arm is what is pointed at, in either arm order.
     assert(lint_with_unfilled(
-        "fn f(o: i64?) -> bool { match (o) { some(v) => v > 1, none => false } }",
+        "fn f(o: i64?) -> bool { match (o) { Some(v) => v > 1, None => false } }",
         OfMatch(match_is_some_and),
     )?.shown() == [
         """this `match` only asks whether the optional holds a value the arm accepts — write "o.is_some_and(|v| ..)" instead""",
     ]);
     assert(lint_with_unfilled(
-        "fn f(o: i64?) -> bool { match (o) { some(v) => v > 1, none => false } }",
+        "fn f(o: i64?) -> bool { match (o) { Some(v) => v > 1, None => false } }",
         OfMatch(match_is_some_and),
     )?$span == [62..67]);
     assert(lint_with_unfilled(
-        "fn f(o: i64?) -> bool { match (o) { none => false, some(v) => v > 1 } }",
+        "fn f(o: i64?) -> bool { match (o) { None => false, Some(v) => v > 1 } }",
         OfMatch(match_is_some_and),
     )?.shown() == [
         """this `match` only asks whether the optional holds a value the arm accepts — write "o.is_some_and(|v| ..)" instead""",
@@ -64,7 +64,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
 
     // A receiver that cannot take a method as written is not quoted.
     assert(lint_with_unfilled(
-        "fn f(a: i64?, b: i64?) -> bool { match (a || b) { some(v) => v > 1, none => false } }",
+        "fn f(a: i64?, b: i64?) -> bool { match (a || b) { Some(v) => v > 1, None => false } }",
         OfMatch(match_is_some_and),
     )?.shown() == [
         """this `match` only asks whether the optional holds a value the arm accepts — write "<value>.is_some_and(|v| ..)" instead""",
@@ -72,45 +72,45 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
 
     // The `.test` block is held to it too.
     assert(lint_with_unfilled(
-        "fn f() { }.test({ assert(match (o) { some(v) => v > 1, none => false }); })",
+        "fn f() { }.test({ assert(match (o) { Some(v) => v > 1, None => false }); })",
         OfMatch(match_is_some_and),
     )?.shown() == [
         """this `match` only asks whether the optional holds a value the arm accepts — write "o.is_some_and(|v| ..)" instead""",
     ]);
 
-    // A `none` arm that is not `false`, a `some` arm that is `true`, and a catch-all
+    // A `None` arm that is not `false`, a `some` arm that is `true`, and a catch-all
     // are left alone.
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) -> bool { match (o) { some(v) => v > 1, none => flag } }",
+            "fn f(o: i64?) -> bool { match (o) { Some(v) => v > 1, None => flag } }",
             OfMatch(match_is_some_and),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) -> bool { match (o) { some(v) => true, none => false } }",
+            "fn f(o: i64?) -> bool { match (o) { Some(v) => true, None => false } }",
             OfMatch(match_is_some_and),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) -> bool { match (o) { some(v) => v > 1, _ => false } }",
+            "fn f(o: i64?) -> bool { match (o) { Some(v) => v > 1, _ => false } }",
             OfMatch(match_is_some_and),
         )?.is_empty(),
     );
 
     // Shapes the lint must leave alone.
-    // `none => true` is the opposite question, and inverting the predicate to fit
+    // `None => true` is the opposite question, and inverting the predicate to fit
     // `is_some_and` would obscure it.
     assert(
         lint_with_unfilled(
             """
                 fn missing_or_five(o: i64?) -> bool {
                     match (o) {
-                        some(v) => v == 5,
+                        Some(v) => v == 5,
                         // `match_map_value_or`'s shape (`o.map(|v| v == 5).value_or(true)`),
                         // squelched so this case stays about which lint does *not* fire.
-                        none => true, #[allow]
+                        None => true, #[allow]
                     }
                 }
             """,
@@ -118,7 +118,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
         )?.is_empty(),
     );
 
-    // A computed `none` arm still has to run: `is_some_and` hard-codes `false`
+    // A computed `None` arm still has to run: `is_some_and` hard-codes `false`
     // there, so this has no `is_some_and` spelling (it does have a
     // `match_map_value_or` one, squelched here for the same reason as above).
     assert(
@@ -126,8 +126,8 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
             """
                 fn five_or_flag(o: i64?, flag: bool) -> bool {
                     match (o) {
-                        some(v) => v == 5,
-                        none => flag, #[allow]
+                        Some(v) => v == 5,
+                        None => flag, #[allow]
                     }
                 }
             """,
@@ -135,7 +135,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
         )?.is_empty(),
     );
 
-    // `some(v) => true` ignores the payload — it asks only whether the optional is
+    // `Some(v) => true` ignores the payload — it asks only whether the optional is
     // populated. That is an `is_some`, which is not a builtin; advising
     // `is_some_and(|v| true)` would be worse than what is written here.
     assert(
@@ -143,8 +143,8 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
             """
                 fn is_present(o: i64?) -> bool {
                     match (o) {
-                        some(v) => true,
-                        none => false,
+                        Some(v) => true,
+                        None => false,
                     }
                 }
             """,
@@ -157,8 +157,8 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
             """
                 fn or_zero(o: i64?) -> i64 {
                     match (o) {
-                        some(v) => v, #[allow]
-                        none => 0,
+                        Some(v) => v, #[allow]
+                        None => 0,
                     }
                 }
             """,
@@ -171,8 +171,8 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
         """
             fn has_five(o: i64?) -> bool {
                 match (o) {
-                    some(v) => v == 5,
-                    none => false,
+                    Some(v) => v == 5,
+                    None => false,
                 }
             }
         """,
@@ -184,8 +184,8 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
         """
             fn none_first(o: i64?) -> bool {
                 match (o) {
-                    none => false,
-                    some(v) => v == 5,
+                    None => false,
+                    Some(v) => v == 5,
                 }
             }
         """,
@@ -197,20 +197,20 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
     // `#[allow]` keeps the longhand, and the rewrite it asks for agrees with it.
     fn has_five(o: i64?) -> bool {
         match (o) {
-            some(v) => v == 5,
-            none => false, #[allow]
+            Some(v) => v == 5,
+            None => false, #[allow]
         }
     }
 
     // The rewrite the lint asks for, so the two spellings are checked side by side
     // and proven to agree.
     fn has_five_short(o: i64?) -> bool { o$equal(5).is_true() }
-    assert(has_five(some(5)).to_str() == "true");
-    assert(has_five_short(some(5)).to_str() == "true");
-    assert(has_five(some(4)).to_str() == "false");
-    assert(has_five_short(some(4)).to_str() == "false");
-    assert(has_five(none).to_str() == "false");
-    assert(has_five_short(none).to_str() == "false");
+    assert(has_five(Some(5)).to_str() == "true");
+    assert(has_five_short(Some(5)).to_str() == "true");
+    assert(has_five(Some(4)).to_str() == "false");
+    assert(has_five_short(Some(4)).to_str() == "false");
+    assert(has_five(None).to_str() == "false");
+    assert(has_five_short(None).to_str() == "false");
 })
 
 # What is said of a `match` that only asks whether the optional `receiver` holds a

@@ -18,7 +18,7 @@ fn by_square_twice(xs: i64[]) -> u64 {
 
 test({
     let d = by_square([1, 2, 3, 2]);
-    assert(`{d.get(4)} {d.get(9)} {d.get(5)} {d.len()}` == "some(2) some(3) none 3");
+    assert(`{d.get(4)} {d.get(9)} {d.get(5)} {d.len()}` == "Some(2) Some(3) None 3");
     assert(`{by_square_twice([1, 2, 3])}` == "6");
 })
 --- report ---

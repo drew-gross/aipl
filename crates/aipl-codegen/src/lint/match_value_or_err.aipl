@@ -5,31 +5,31 @@
 # — an optional turned into a result by naming both cases. That is exactly
 # `o.value_or_err(e)`.
 #
-# The `none` arm building an `err` is what identifies the shape: it is the bridge from
+# The `None` arm building an `err` is what identifies the shape: it is the bridge from
 # the optional world to the result world, and `value_or_err` is the name of that
 # bridge. Arm order does not matter.
 #
-# The `some` arm is *not* constrained to the identity `ok(v)`, because the rewrite does
-# not need it to be. `some(v) => ok(f(v))` is `ok(f(o.value_or_err(e)?))` — the same
-# `value_or_err`, with `?` doing the early return the `none` arm was doing by hand. The
+# The `some` arm is *not* constrained to the identity `Ok(v)`, because the rewrite does
+# not need it to be. `Some(v) => Ok(f(v))` is `Ok(f(o.value_or_err(e)?))` — the same
+# `value_or_err`, with `?` doing the early return the `None` arm was doing by hand. The
 # advice says which of the two it is, since the second reads quite differently from the
 # first.
 #
-# The `none` arm may also *leave* with the error — a block holding nothing but
-# `return err(e);` — which is the statement form of the same bridge: the `match` runs
+# The `None` arm may also *leave* with the error — a block holding nothing but
+# `return Err(e);` — which is the statement form of the same bridge: the `match` runs
 # for effect, the `some` arm's block is the rest of the function, and the `return` stands
 # in for the `?`. That one rewrites to `let v = o.value_or_err(e)?;` followed by the
 # `some` arm's body, with `v` the arm's binder, and the advice spells it that way.
 #
 # A *computed* error is fine, and that is the point of `is_sinkable`. Written out,
 # `value_or_err`'s error is an ordinary call argument and so looks eager — but the
-# optimizer inlines the builtin and sinks the argument into the `none` branch, so it is
+# optimizer inlines the builtin and sinks the argument into the `None` branch, so it is
 # built exactly when the `match` built it. Measured on a struct error interpolating a
 # runtime string: both spellings allocate the same, to the byte. This is where the rule
 # differs from `match_value_or`, whose `is_constant_default` guard predates that
 # reasoning.
 #
-# The hit points at the `none => err(..)` arm's body, not the whole `match`: `#[allow]`
+# The hit points at the `None => Err(..)` arm's body, not the whole `match`: `#[allow]`
 # is line-scoped, so a hit spanning the multi-line `match` could never be squelched.
 # This arm is the one that identifies the shape — the `some` arm varies — and its `err`
 # call always starts on the arm's own line. For the block form that line is the
@@ -65,22 +65,22 @@ import { any, is_empty, is_nonempty, map } from lists;
 pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit? {
     let OptionMatch { scrutinee, binder, some_body, none_body } = self.option_match()?;
 
-    // The `none` arm builds an `err` from one value, as its value or as what it
+    // The `None` arm builds an `err` from one value, as its value or as what it
     // returns; anything else is a `match` that does something this rule has no
     // rewrite for.
     mut error: Expr? = none_body.wraps_with(ErrConstructor);
-    mut leaves: Expr? = none;
+    mut leaves: Expr? = None;
     if (!error.is_some()) {
-        if (let some(statement) = none_body.lone_statement()) {
+        if (let Some(statement) = none_body.lone_statement()) {
             if (let Return(value) = statement.kind) {
                 set error = value.wraps_with(ErrConstructor);
-                set leaves = some(statement);
+                set leaves = Some(statement);
             };
         };
     };
-    let some(built) = error else { return none; };
+    let Some(built) = error else { return None; };
 
-    // Whether the optimizer sinks the error into the `none` branch rather than
+    // Whether the optimizer sinks the error into the `None` branch rather than
     // evaluating it where it was written. This is the lint's local stand-in for
     // `aipl_mono::sink::can_defer`, which runs after monomorphization over a call
     // graph where a lint runs per file, and the two must agree on what is
@@ -100,7 +100,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
             Try(..) | Return(..) | Assign(..) | For(..) | While(..) | Call(Assert, ..)
         })
         .any();
-    if (stays || sig.effects.is_nonempty() || visibility.is_test_code()) { return none; };
+    if (stays || sig.effects.is_nonempty() || visibility.is_test_code()) { return None; };
 
     // A single token splices back verbatim, escapes and quotes included, while
     // anything wider has a span that stops at its last token — before a
@@ -122,7 +122,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         `({argument})?"{if (named) { `{with_error},` } else { "" }} and use the payload directly {by_hand}`
     };
     let opening = if (leaves.is_some()) { `let {binder} = ` } else { "" };
-    some(unfilled(
+    Some(unfilled(
         ValueOrErr,
         `this \`match\` turns an optional into a result — {if (named) { "write it as " } else { "write " }}"{opening}{scrutinee.receiver_text()}.`,
         after,
@@ -132,17 +132,17 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     // The identity `some` arm rewrites to a bare call, in either arm order, with the
     // error quoted when it is a single token and the hit on the `err` call.
     assert(lint_with_unfilled(
-        """fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), none => err("m") } }""",
+        """fn f(o: i64?) -> i64!str { match (o) { Some(v) => Ok(v), None => Err("m") } }""",
         OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "o.value_or_err("m")" instead""",
     ]);
     assert(lint_with_unfilled(
-        """fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), none => err("m") } }""",
+        """fn f(o: i64?) -> i64!str { match (o) { Some(v) => Ok(v), None => Err("m") } }""",
         OfMatchIn(match_value_or_err),
     )?$span == [65..73]);
     assert(lint_with_unfilled(
-        """fn f(o: i64?) -> i64!str { match (o) { none => err("m"), some(v) => ok(v) } }""",
+        """fn f(o: i64?) -> i64!str { match (o) { None => Err("m"), Some(v) => Ok(v) } }""",
         OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "o.value_or_err("m")" instead""",
@@ -150,13 +150,13 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
 
     // An error that is not a single token is named rather than quoted.
     assert(lint_with_unfilled(
-        "fn f(o: i64?) -> i64!P { match (o) { some(v) => ok(v), none => err(P { code: 7 }) } }",
+        "fn f(o: i64?) -> i64!P { match (o) { Some(v) => Ok(v), None => Err(P { code: 7 }) } }",
         OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write it as "o.value_or_err(..)" with that arm's error""",
     ]);
     assert(lint_with_unfilled(
-        "fn f(o: i64?, t: str) -> i64!str { match (o) { some(v) => ok(v), none => err(g(t)) } }",
+        "fn f(o: i64?, t: str) -> i64!str { match (o) { Some(v) => Ok(v), None => Err(g(t)) } }",
         OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write it as "o.value_or_err(..)" with that arm's error""",
@@ -164,28 +164,28 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
 
     // A `some` arm that does more than hand the payload back needs the `?`.
     assert(lint_with_unfilled(
-        """fn f(o: i64?) -> T!str { match (o) { some(v) => ok(Tok(v)), none => err("m") } }""",
+        """fn f(o: i64?) -> T!str { match (o) { Some(v) => Ok(Tok(v)), None => Err("m") } }""",
         OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "o.value_or_err("m")?" and use the payload directly — `?` does the early return this arm is doing by hand""",
     ]);
     assert(lint_with_unfilled(
-        "fn f(o: i64?) -> T!P { match (o) { some(v) => ok(Tok(v)), none => err(P { code: 7 }) } }",
+        "fn f(o: i64?) -> T!P { match (o) { Some(v) => Ok(Tok(v)), None => Err(P { code: 7 }) } }",
         OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write it as "o.value_or_err(..)?" with that arm's error, and use the payload directly — `?` does the early return this arm is doing by hand""",
     ]);
 
-    // The `none` arm may leave with the error instead: the statement form, where the
+    // The `None` arm may leave with the error instead: the statement form, where the
     // hit is the `return`'s call.
     assert(lint_with_unfilled(
-        """fn f(o: i64?) -> i64!str { match (o) { some(v) => { g(v); }, none => { return err("m"); } }; ok(1) }""",
+        """fn f(o: i64?) -> i64!str { match (o) { Some(v) => { g(v); }, None => { return Err("m"); } }; Ok(1) }""",
         OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "let v = o.value_or_err("m")?;" and continue with the `some` arm's body — `?` does the early return this arm is doing by hand""",
     ]);
     assert(lint_with_unfilled(
-        "fn f(o: i64?) -> i64!P { match (o) { some(v) => { g(v); }, none => { return err(P { code: 7 }); } }; ok(1) }",
+        "fn f(o: i64?) -> i64!P { match (o) { Some(v) => { g(v); }, None => { return Err(P { code: 7 }); } }; Ok(1) }",
         OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write it as "let v = o.value_or_err(..)?;" with that arm's error and continue with the `some` arm's body — `?` does the early return this arm is doing by hand""",
@@ -193,29 +193,29 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
 
     // A call that is not a name or field cannot take the method as written.
     assert(lint_with_unfilled(
-        """fn f(a: i64?, b: i64?) -> i64!str { match (a || b) { some(v) => ok(v), none => err("m") } }""",
+        """fn f(a: i64?, b: i64?) -> i64!str { match (a || b) { Some(v) => Ok(v), None => Err("m") } }""",
         OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "<value>.value_or_err("m")" instead""",
     ]);
 
-    // Not the shape: the `none` arm builds something else, or does more than return the
+    // Not the shape: the `None` arm builds something else, or does more than return the
     // error, or the `some` arm is the one that errs.
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), none => ok(0) } }",
+            "fn f(o: i64?) -> i64!str { match (o) { Some(v) => Ok(v), None => Ok(0) } }",
             OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            """fn f(o: i64?) -> i64!str { match (o) { some(v) => { g(v); }, none => { g(); return err("m"); } }; ok(1) }""",
+            """fn f(o: i64?) -> i64!str { match (o) { Some(v) => { g(v); }, None => { g(); return Err("m"); } }; Ok(1) }""",
             OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            """fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), _ => err("m") } }""",
+            """fn f(o: i64?) -> i64!str { match (o) { Some(v) => Ok(v), _ => Err("m") } }""",
             OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
@@ -225,31 +225,31 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     // in a `.test` block, where the effects cannot be told apart.
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), none => err(g()?) } }",
+            "fn f(o: i64?) -> i64!str { match (o) { Some(v) => Ok(v), None => Err(g()?) } }",
             OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), none => err(assert(false)) } }",
+            "fn f(o: i64?) -> i64!str { match (o) { Some(v) => Ok(v), None => Err(assert(false)) } }",
             OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) !prints -> i64!str { match (o) { some(v) => ok(v), none => err(g()) } }",
+            "fn f(o: i64?) !prints -> i64!str { match (o) { Some(v) => Ok(v), None => Err(g()) } }",
             OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f() { }.test({ match (o) { some(v) => ok(v), none => err(g()) }; })",
+            "fn f() { }.test({ match (o) { Some(v) => Ok(v), None => Err(g()) }; })",
             OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
 
     // Shapes the lint must leave alone.
-    // The `none` arm does not build an `err`, so this is an ordinary unwrap with a
+    // The `None` arm does not build an `err`, so this is an ordinary unwrap with a
     // fallback — `value_or` territory, and a different lint's business.
     assert(
         lint_with_unfilled(
@@ -259,8 +259,8 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                         // `match_value_or` flags this one, which is the point — it is that
                         // lint's shape, not this one's. Squelched so the case stays about which
                         // lint does *not* fire here.
-                        some(v) => v, #[allow]
-                        none => 0,
+                        Some(v) => v, #[allow]
+                        None => 0,
                     }
                 }
             """,
@@ -268,7 +268,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         )?.is_empty(),
     );
 
-    // The `none` arm does more than build the error. `value_or_err` takes the error
+    // The `None` arm does more than build the error. `value_or_err` takes the error
     // as a plain argument and has nowhere to put the rest of the arm, so rewriting
     // would drop the print — the lint stays quiet rather than advising that.
     assert(
@@ -276,10 +276,10 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
             """
                 fn need_loud(o: i64?) !prints -> i64!str {
                     match (o) {
-                        some(v) => ok(v),
-                        none => {
+                        Some(v) => Ok(v),
+                        None => {
                             print("about to fail");
-                            err("missing")
+                            Err("missing")
                         },
                     }
                 }
@@ -295,15 +295,15 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
             """
                 fn need_loud_return(o: i64?) !prints -> i64!str {
                     match (o) {
-                        some(v) => {
+                        Some(v) => {
                             print(`have {v}`);
                         },
-                        none => {
+                        None => {
                             print("about to fail");
-                            return err("missing");
+                            return Err("missing");
                         },
                     };
-                    ok(0)
+                    Ok(0)
                 }
             """,
             OfMatchIn(match_value_or_err),
@@ -320,8 +320,8 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
             """
                 fn need_effectful(o: i64?, tag: str) !prints -> i64!str {
                     match (o) {
-                        some(v) => ok(v),
-                        none => err(shout(tag)),
+                        Some(v) => Ok(v),
+                        None => Err(shout(tag)),
                     }
                 }
             """,
@@ -347,8 +347,8 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
             """
                 fn unwrap(r: i64!str) -> i64 {
                     match (r) {
-                        ok(v) => v,
-                        err(e) => -1,
+                        Ok(v) => v,
+                        Err(e) => -1,
                     }
                 }
             """,
@@ -360,8 +360,8 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
             """
                 fn faulted(r: i64!Fault) -> i64 {
                     match (r) {
-                        ok(v) => v,
-                        err(e) => -2,
+                        Ok(v) => v,
+                        Err(e) => -2,
                     }
                 }
             """,
@@ -374,8 +374,8 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """
             fn need(o: i64?) -> i64!str {
                 match (o) {
-                    some(v) => ok(v),
-                    none => err("missing"),
+                    Some(v) => Ok(v),
+                    None => Err("missing"),
                 }
             }
         """,
@@ -387,8 +387,8 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """
             fn none_first(o: i64?) -> i64!str {
                 match (o) {
-                    none => err("missing"),
-                    some(v) => ok(v),
+                    None => Err("missing"),
+                    Some(v) => Ok(v),
                 }
             }
         """,
@@ -397,16 +397,16 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """this `match` turns an optional into a result — write "o.value_or_err("missing")" instead""",
     ]);
 
-    // The `some` arm need not be the identity. `some(v) => ok(f(v))` rewrites just
-    // as well, with `?` doing the early return the `none` arm was doing by hand —
+    // The `some` arm need not be the identity. `Some(v) => Ok(f(v))` rewrites just
+    // as well, with `?` doing the early return the `None` arm was doing by hand —
     // so the message advises the `?` form instead. This is the shape that started
     // the lint: a typo inside such an arm is what it looked like in the wild.
     assert(lint_with_unfilled(
         """
             fn tokenize(o: i64?) -> Tok!str {
                 match (o) {
-                    some(v) => ok(IntTok(v)),
-                    none => err("integer literal overflows i64"),
+                    Some(v) => Ok(IntTok(v)),
+                    None => Err("integer literal overflows i64"),
                 }
             }
         """,
@@ -415,7 +415,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """this `match` turns an optional into a result — write "o.value_or_err("integer literal overflows i64")?" and use the payload directly — `?` does the early return this arm is doing by hand""",
     ]);
 
-    // The `none` arm may *leave* with the error instead of yielding it: the
+    // The `None` arm may *leave* with the error instead of yielding it: the
     // statement form, where the `match` runs for effect and the `some` arm's block
     // is the rest of the function. A `return` there is a `?` written by hand, so
     // the advice is the `let` that binds the payload ahead of that block.
@@ -423,14 +423,14 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """
             fn scale(o: i64?, k: i64) -> i64!str {
                 match (o) {
-                    some(v) => {
+                    Some(v) => {
                         print(`scaling {v}`);
                     },
-                    none => {
-                        return err("missing");
+                    None => {
+                        return Err("missing");
                     },
                 };
-                ok(k)
+                Ok(k)
             }
         """,
         OfMatchIn(match_value_or_err),
@@ -446,15 +446,15 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
 
     // A *computed* error is "match_value_or_err" too, and that is the whole point: written out,
     // `value_or_err`'s error looks eager, but the optimizer inlines the builtin and
-    // sinks the argument into the `none` branch, so it is built exactly when this
+    // sinks the argument into the `None` branch, so it is built exactly when this
     // `match` builds it. Measured on `builtin_grammar.aipl`, the rewrite allocates the same
     // to the byte and executes ~260 fewer instructions.
     assert(lint_with_unfilled(
         """
             fn need_computed(o: i64?, tag: str) -> i64!str {
                 match (o) {
-                    some(v) => ok(v),
-                    none => err(describe(tag)),
+                    Some(v) => Ok(v),
+                    None => Err(describe(tag)),
                 }
             }
         """,
@@ -470,8 +470,8 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """
             fn need_struct(o: i64?) -> i64!Fault {
                 match (o) {
-                    some(v) => ok(v),
-                    none => err(Fault { code: 7 }),
+                    Some(v) => Ok(v),
+                    None => Err(Fault { code: 7 }),
                 }
             }
         """,

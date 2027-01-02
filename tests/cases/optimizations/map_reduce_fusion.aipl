@@ -57,7 +57,7 @@ test({
         let xs = [3, -4, 12, 7];
         print(`{shortest(xs)} {longest(xs)} {smallest_square(xs)} {largest_text(xs)}`);
 
-        // Nothing to reduce: `none`, whichever reduction it is.
+        // Nothing to reduce: `None`, whichever reduction it is.
         print(`{shortest([])} {smallest_square([])}`);
 
         // One element is itself.
@@ -65,10 +65,10 @@ test({
         print(`{shortest_nonblank(["alpha", "", "be", "gamma"])}`);
     };
     assert(out == """
-        some(1) some(2) some(9) some("7")
-        none none
-        some(25) some(3)
-        some(2)
+        Some(1) Some(2) Some(9) Some("7")
+        None None
+        Some(25) Some(3)
+        Some(2)
 
     """);
 })

@@ -139,6 +139,7 @@ import {
     Pattern,
     Tuple,
     Wildcard,
+    builtin_case_name,
     is_binder_name,
     pat_bindings,
 } from "./pat.aipl";
@@ -206,7 +207,7 @@ fn operator_implementation(self: str) -> BuiltinTag? {
     assert("wrapping_increment".operator_implementation()? == WrappingAdd);
     assert("saturating_divide_assign".operator_implementation()? == SaturatingDivide);
     assert("equal".operator_implementation()? == Equal);
-    assert("len".operator_implementation() == none);
+    assert("len".operator_implementation() == None);
 })
 
 # The global name `self` is written as in the rewritten program.
@@ -230,7 +231,7 @@ pub fn global_text(self: Target) -> str {
 fn global(self: Resolve, name: str) -> str? { self.names.get(name)$global_text() }.test({
     let resolve = Resolve { names: #{"f": Named("__m1__f")}, ctor_cases: #{} };
     assert(resolve.global("f")? == "__m1__f");
-    assert(resolve.global("g") == none);
+    assert(resolve.global("g") == None);
 })
 
 # What a call to `name` is to in the rewritten program: the builtin or the global function the
@@ -240,13 +241,13 @@ fn global(self: Resolve, name: str) -> str? { self.names.get(name)$global_text()
 # use for it.
 fn callee_of(self: Resolve, name: str) -> Callee {
     match (self.names.get(name)) {
-        some(OfBuiltin(tag)) => Builtin(tag),
-        some(OfOperator(operator)) => match (operator.operator_implementation()) {
-            some(tag) => Builtin(tag),
-            none => User(operator, false),
+        Some(OfBuiltin(tag)) => Builtin(tag),
+        Some(OfOperator(operator)) => match (operator.operator_implementation()) {
+            Some(tag) => Builtin(tag),
+            None => User(operator, false),
         },
-        some(Named(global)) => global.global_callee(),
-        none => name.reserved_callee().value_or(name.global_callee()),
+        Some(Named(global)) => global.global_callee(),
+        None => name.reserved_callee().value_or(name.global_callee()),
     }
 }
 
@@ -260,8 +261,8 @@ let CANONICAL_BUILTINS: #{str: BuiltinTag} = TAGGED_ENTRIES
 # of that name.
 pub fn global_callee(self: str) -> Callee {
     match (CANONICAL_BUILTINS.get(self)) {
-        some(tag) => Builtin(tag),
-        none => User(self, false),
+        Some(tag) => Builtin(tag),
+        None => User(self, false),
     }
 }.test({
     assert("__builtin_len".global_callee() == Builtin(Len));
@@ -304,7 +305,7 @@ pub fn rewrite_item(self: DeclaredItem, r: Resolve) -> DeclaredItem {
         ctor_cases: #{"__m1__Shape": ["Circle"]},
     }
     fn rewritten(source: str) -> str[] {
-        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
+        let Ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
             return ["does not parse"];
         };
         program.items.reject_arms::<Import>()$rewrite_item(resolve())$show_item()
@@ -316,19 +317,19 @@ pub fn rewrite_item(self: DeclaredItem, r: Resolve) -> DeclaredItem {
     assert(rewritten(
         "fn h(x: (Shape, i64)) -> i64 { match (x) { (Circle(r), 1) => r, _ => 0 } }",
     ) == ["fn h(x: (Shape, i64)) -> i64 = match (x) { (Circle@__m1__Shape(r), 1) => r, _ => 0 }"]);
-    assert(rewritten("fn h(x: Shape?) -> i64 { match (x) { some(Circle(r)) => r, _ => 0 } }") == [
-        "fn h(x: Shape?) -> i64 = match (x) { some(Circle@__m1__Shape(r)) => r, _ => 0 }",
+    assert(rewritten("fn h(x: Shape?) -> i64 { match (x) { Some(Circle(r)) => r, _ => 0 } }") == [
+        "fn h(x: Shape?) -> i64 = match (x) { Some(Circle@__m1__Shape(r)) => r, _ => 0 }",
     ]);
     // What each call in the rewritten program is to, which the Rust side reads in place of the name.
     fn called(source: str) -> Callee[] {
-        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else { return []; };
+        let Ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else { return []; };
         program.items.reject_arms::<Import>()$rewrite_item(resolve()).callees_called()
     }
     assert(called("fn f() -> i64 { g() }") == [User("g", false)]);
     assert(called("fn h() -> i64 { f() }") == [User("__m1__f", false)]);
     assert(called("fn h(xs: i64[]) -> i64 { xs.len() }") == [Builtin(Len)]);
     assert(called("fn h(k: (i64) -> i64) -> i64 { k(1) }") == [Local("k")]);
-    assert(called("fn h(x: i64) -> i64? { some(x) }") == [SomeConstructor]);
+    assert(called("fn h(x: i64) -> i64? { Some(x) }") == [SomeConstructor]);
     assert(called("fn h() -> Shape { Circle() }") == [User("Circle@__m1__Shape", false)]);
 
     // A function's name, and a call to a name that is not in view.
@@ -397,13 +398,13 @@ fn rewrite_function(f: Function, r: Resolve) -> Function {
     mut positional: Param[] = [];
     mut keywords: Param[] = [];
     for (let p : f.sig.params.ordered()) {
-        let default = if (let some(d) = p.default) {
-            some(rewrite_expr(d, r, earlier))
+        let default = if (let Some(d) = p.default) {
+            Some(rewrite_expr(d, r, earlier))
         } else {
-            none
+            None
         };
         // The merged program keeps no parameter docs.
-        let rewritten = Param { ..p, ty: rewrite_ty(p.ty, r, f.sig.type_vars), default, doc: none };
+        let rewritten = Param { ..p, ty: rewrite_ty(p.ty, r, f.sig.type_vars), default, doc: None };
         if (default.is_some()) {
             set keywords.push(rewritten);
         } else {
@@ -454,13 +455,13 @@ fn rewrite_case(self: VariantCase, r: Resolve, type_vars: TypeParam[]) -> Varian
     mut earlier: #{str} = #{};
     mut payload: CaseParam[] = [];
     for (let slot : self.payload) {
-        let default = if (let some(d) = slot.default) {
-            some(rewrite_expr(d, r, earlier))
+        let default = if (let Some(d) = slot.default) {
+            Some(rewrite_expr(d, r, earlier))
         } else {
-            none
+            None
         };
         set payload.push(CaseParam { ..slot, ty: rewrite_ty(slot.ty, r, type_vars), default });
-        if (let some(name) = slot.name) { set earlier = earlier.union(#{name}); };
+        if (let Some(name) = slot.name) { set earlier = earlier.union(#{name}); };
     }
     VariantCase { ..self, payload }
 }
@@ -479,7 +480,7 @@ fn rewrite_ty(self: SuperType, r: Resolve, type_vars: TypeParam[]) -> SuperType 
         Without(base, excluded) => Without(rewrite_ty(base, r, type_vars), excluded),
         TySet(inner, order) => TySet(rewrite_ty(inner, r, type_vars), order),
         Dict(key, value) => Dict(rewrite_ty(key, r, type_vars), rewrite_ty(value, r, type_vars)),
-        Result(ok, error) => Result(rewrite_ty(ok, r, type_vars), rewrite_ty(error, r, type_vars)),
+        Result(Ok, error) => Result(rewrite_ty(Ok, r, type_vars), rewrite_ty(error, r, type_vars)),
         TyFn(params, ret, effects, mutating) => TyFn(
             params$rewrite_ty(r, type_vars),
             rewrite_ty(ret, r, type_vars),
@@ -505,9 +506,9 @@ fn rewrite_ty(self: SuperType, r: Resolve, type_vars: TypeParam[]) -> SuperType 
 # The variant a bare `V` names, if `V.member` is one of its cases and `V` is not a local.
 fn qualifier(Expr { kind }, member: str, r: Resolve, locals: #{str}) -> str? {
     let UnresolvedName(name) = kind.as_case::<UnresolvedName>()?;
-    if (locals.has(name)) { return none; };
+    if (locals.has(name)) { return None; };
     let owner = r.global(name)?;
-    if (r.ctor_cases.get(owner)$contains(member).is_true()) { some(owner) } else { none }
+    if (r.ctor_cases.get(owner)$contains(member).is_true()) { Some(owner) } else { None }
 }
 
 # A constructor name in a pattern as the variant-qualified global, as a call's is: a bare `A`
@@ -526,8 +527,8 @@ fn rewrite_pattern(self: Pattern, r: Resolve) -> Pattern {
         // nested when a slot is `_`. Over any other pattern it stays nested, and the constructors
         // inside it are resolved like one at the top.
         Nested(name, args, ignore_payload) => match (plain_binders(args)) {
-            some(bindings) => constructor_pattern(name, bindings, ignore_payload, r),
-            none => Nested(
+            Some(bindings) => constructor_pattern(name, bindings, ignore_payload, r),
+            None => Nested(
                 constructor_name(name, r),
                 args$rewrite_pattern(r),
                 ignore_payload=ignore_payload,
@@ -539,23 +540,6 @@ fn rewrite_pattern(self: Pattern, r: Resolve) -> Pattern {
     }
 }
 
-# The internal name of the optional's or result's case that `self` spells, written in lowercase or
-# capitalised, and `none` for any other name.
-fn builtin_case_name(self: str) -> str? {
-    match (self) {
-        "some" | "Some" => some("some"),
-        "none" | "None" => some("none"),
-        "ok" | "Ok" => some("ok"),
-        "err" | "Err" => some("err"),
-        _ => none,
-    }
-}.test({
-    assert("Some".builtin_case_name()? == "some");
-    assert("none".builtin_case_name()? == "none");
-    assert("Err".builtin_case_name()? == "err");
-    assert("Circle".builtin_case_name() == none);
-})
-
 fn constructor_pattern(name: str, bindings: str[], ignore_payload: bool, r: Resolve) -> Pattern {
     Ctor(constructor_name(name, r), bindings=bindings, ignore_payload=ignore_payload)
 }
@@ -563,7 +547,8 @@ fn constructor_pattern(name: str, bindings: str[], ignore_payload: bool, r: Reso
 # The name a constructor pattern is written with, as the variant-qualified global it stands for.
 # The builtin constructors and a name that is no case are left as written.
 fn constructor_name(name: str, r: Resolve) -> str {
-    if (let some(lowered) = name.builtin_case_name()) { return lowered; };
+    if (let Some(lowered) = name.builtin_case_name()) { return lowered; };
+    if (#{"some", "none", "ok", "err"}.has(name)) { return name; };
     r.qualified_constructor(name).value_or(name)
 }
 
@@ -575,23 +560,23 @@ fn plain_binders(args: Pattern[]) -> str[]? {
             set names.push("_");
             continue;
         };
-        let Ctor(name, bindings, ignore_payload) = arg else { return none; };
-        if (bindings.is_nonempty() || ignore_payload || !name.is_binder_name()) { return none; };
+        let Ctor(name, bindings, ignore_payload) = arg else { return None; };
+        if (bindings.is_nonempty() || ignore_payload || !name.is_binder_name()) { return None; };
         set names.push(name);
     }
-    some(names)
+    Some(names)
 }
 
 # The variant-qualified global `name` stands for as a constructor, if it does.
 pub fn qualified_constructor(self: Resolve, name: str) -> str? {
     let parts = name.split(".");
     if (parts.len() == 2) {
-        let [owner, member] = parts else { return none; };
+        let [owner, member] = parts else { return None; };
         let global = self.global(owner)?;
         if (self.ctor_cases.get(global)$contains(member).is_true()) {
-            some(`{member}@{global}`)
+            Some(`{member}@{global}`)
         } else {
-            none
+            None
         }
     } else {
         // A view entry that is a constructor is `Case@Variant`; a same-named function or type is an
@@ -670,8 +655,8 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
         Construct(name, fields) => Construct(r.resolved_name(name), fields$rewrite_init(r, locals)),
         Field(object, field) => match (qualifier(object, field, r, locals)) {
             // `V.A`: a case without a payload, used as a value.
-            some(owner) => UnresolvedName(`{field}@{owner}`),
-            none => Field(rewrite_expr(object, r, locals), field),
+            Some(owner) => UnresolvedName(`{field}@{owner}`),
+            None => Field(rewrite_expr(object, r, locals), field),
         },
         // The binders of an arm's pattern are locals of its body.
         Match(scrutinee, arms) => Match(
@@ -760,12 +745,12 @@ fn children_rewritten(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
 # The locals of a loop's body: the element and, in the two-binder form, the index.
 fn loop_locals(locals: #{str}, name: str, index: str?) -> #{str} {
     match (index) {
-        some(i) => locals.union(#{name, i}),
-        none => locals.union(#{name}),
+        Some(i) => locals.union(#{name, i}),
+        None => locals.union(#{name}),
     }
 }.test({
-    assert(loop_locals(#{"a"}, "x", none) == #{"a", "x"});
-    assert(loop_locals(#{"a"}, "x", some("i")) == #{"a", "x", "i"});
+    assert(loop_locals(#{"a"}, "x", None) == #{"a", "x"});
+    assert(loop_locals(#{"a"}, "x", Some("i")) == #{"a", "x", "i"});
 })
 
 fn rewrite_init(self: FieldInit, r: Resolve, locals: #{str}) -> FieldInit {
@@ -800,12 +785,12 @@ fn rewrite_call(
     // a variant the view resolves and `name` is one of its cases, it is the qualified constructor
     // `A@V` with no receiver.
     if (method_style) {
-        if (let some(receiver) = args.first()) {
-            if (let some(owner) = qualifier(receiver, name, r, locals)) {
+        if (let Some(receiver) = args.first()) {
+            if (let Some(owner) = qualifier(receiver, name, r, locals)) {
                 return Call(
                     User(`{name}@{owner}`, false),
                     args.drop_first()$rewrite_expr(r, locals),
-                    name=some(`{name}@{owner}`),
+                    name=Some(`{name}@{owner}`),
                     kwargs=kwargs.mapped_values(|value| rewrite_expr(value, r, locals)),
                     type_args=type_args,
                 );
@@ -821,7 +806,7 @@ fn rewrite_call(
         return Call(
             Local(name),
             args$rewrite_expr(r, locals),
-            name=some(name),
+            name=Some(name),
             method_style=method_style,
             kwargs=kwargs.mapped_values(|value| rewrite_expr(value, r, locals)),
             type_args=type_args,
@@ -830,7 +815,7 @@ fn rewrite_call(
     Call(
         r.callee_of(name),
         args$rewrite_expr(r, locals),
-        name=some(r.resolved_name(name)),
+        name=Some(r.resolved_name(name)),
         method_style=method_style,
         kwargs=kwargs.mapped_values(|value| rewrite_expr(value, r, locals)),
         type_args=type_args,

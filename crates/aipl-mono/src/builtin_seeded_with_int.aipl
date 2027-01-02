@@ -5,7 +5,7 @@ import { RandomProvider, equal as == } from builtins;
 pub fn seeded_with_int(
     # Where the generator starts; the same seed plays out the same numbers.
     seed: u64,
-) -> RandomProvider { seed: some(seed) }.test({
-    assert(seeded_with_int(42) == RandomProvider { seed: some(42) });
+) -> RandomProvider { seed: Some(seed) }.test({
+    assert(seeded_with_int(42) == RandomProvider { seed: Some(42) });
     assert(seeded_with_int(0).seed? == 0);
 })

@@ -18,7 +18,7 @@ test({
     } {
         // Four `some` layers — the tag reaches 4, the value field still holds one
         // i64. Rendering walks the tag back down to the core.
-        let a = some(some(some(some(42))));
+        let a = Some(Some(Some(Some(42))));
         print(to_str(a)); // some(some(some(some(42))))
 
         // `is_some` tests only the outermost layer (any nonzero tag).
@@ -26,30 +26,30 @@ test({
 
         // Peel all four layers with nested matches.
         let v = match (a) {
-            some(x1) => match (x1) {
-                some(x2) => match (x2) {
-                    some(x3) => match (x3) {
-                        some(x4) => x4, #[allow]
-                        none => -1,
+            Some(x1) => match (x1) {
+                Some(x2) => match (x2) {
+                    Some(x3) => match (x3) {
+                        Some(x4) => x4, #[allow]
+                        None => -1,
                     },
-                    none => -2, #[allow]
+                    None => -2, #[allow]
                 },
-                none => -3, #[allow]
+                None => -3, #[allow]
             },
-            none => -4, #[allow]
+            None => -4, #[allow]
         };
         print(to_str(v)); // 42
 
         // A `str????` (heap core, deep): the str is owned only at the full tag, so
         // refcounting stays balanced through construction, rendering, and teardown.
-        let s = some(some(some(some("deep"))));
+        let s = Some(Some(Some(Some("deep"))));
         print(to_str(s)); // some(some(some(some("deep"))))
     };
     assert(out == """
-        some(some(some(some(42))))
+        Some(Some(Some(Some(42))))
         true
         42
-        some(some(some(some("deep"))))
+        Some(Some(Some(Some("deep"))))
 
     """);
 })

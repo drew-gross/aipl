@@ -1,21 +1,21 @@
-# `?` on an optional of an optional unwraps one layer: `some(some(v))?` is `some(v)`, and
-# `some(none)?` is `none`, whether the core is a scalar or owns heap.
+# `?` on an optional of an optional unwraps one layer: `Some(Some(v))?` is `Some(v)`, and
+# `Some(None)?` is `None`, whether the core is a scalar or owns heap.
 
 import { equal as == } from builtins;
 
 fn scalar(x: i64??) -> i64? { x? }.test({
-    assert(scalar(some(some(3))) == some(3)); #[allow]
-    assert(scalar(some(none)) == none);
+    assert(scalar(Some(Some(3))) == Some(3)); #[allow]
+    assert(scalar(Some(None)) == None);
 })
 
 fn literal() -> i64? {
-    let x: i64?? = some(some(3));
+    let x: i64?? = Some(Some(3));
     x?
 }.test({
-    assert(literal() == some(3)); #[allow]
+    assert(literal() == Some(3)); #[allow]
 })
 
 fn text(xs: str?[]) -> str? { xs[0]? }.test({
-    assert(text([some("ab")]) == some("ab")); #[allow]
-    assert(text([none]) == none);
+    assert(text([Some("ab")]) == Some("ab")); #[allow]
+    assert(text([None]) == None);
 })

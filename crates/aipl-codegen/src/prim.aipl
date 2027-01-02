@@ -28,32 +28,32 @@ pub fn prim_name(self: Prim) -> str {
     assert(U8.prim_name() == "u8");
 })
 
-# The primitive a type identifier names, or `none` when it names something else
+# The primitive a type identifier names, or `None` when it names something else
 # — a struct, a variant, a type parameter, `Error`. Mirrors
 # `Primitive::from_name`, which is what decides whether `base_ty`'s identifier
 # lowers to `Primitive` or `Named`.
 pub fn prim_from_name(name: str) -> Prim? {
     match (name) {
-        "i8" => some(I8),
-        "i16" => some(I16),
-        "i32" => some(I32),
-        "i64" => some(I64),
-        "u8" => some(U8),
-        "u16" => some(U16),
-        "u32" => some(U32),
-        "u64" => some(U64),
-        "bool" => some(Bool),
-        "char" => some(Char),
-        "str" => some(Str),
-        _ => none,
+        "i8" => Some(I8),
+        "i16" => Some(I16),
+        "i32" => Some(I32),
+        "i64" => Some(I64),
+        "u8" => Some(U8),
+        "u16" => Some(U16),
+        "u32" => Some(U32),
+        "u64" => Some(U64),
+        "bool" => Some(Bool),
+        "char" => Some(Char),
+        "str" => Some(Str),
+        _ => None,
     }
 }.test({
     assert(prim_from_name("i64")? == I64);
     assert(prim_from_name("bool")? == Bool);
     // Not a primitive: a user type, a bound, and a name that only looks close.
-    assert(prim_from_name("Point") == none);
-    assert(prim_from_name("any") == none);
-    assert(prim_from_name("i65") == none);
+    assert(prim_from_name("Point") == None);
+    assert(prim_from_name("any") == None);
+    assert(prim_from_name("i65") == None);
     // Round-trips, which is the property the two functions have to keep.
     assert(prim_from_name(I8.prim_name())? == I8);
     assert(prim_from_name(Char.prim_name())? == Char);

@@ -56,7 +56,7 @@
 
             <li><code>cst: Cst?</code>
 
-              <div class="doc"><p>The tree, when the parse reached the end of the input. <code>none</code> exactly when the parse could not finish — the input ran out of grammar before it ran out of tokens, no rule matched at all, or a <code>Refuse</code> ended it. The last error is then that failure, the one a plain <code>parse_cst</code> would have reported, and any before it are <code>Expect</code>s met on the way there. A tree that is present may still be a tree of <em>broken</em> input (<code>errors</code> is not empty): it stands in the place of the missing text without holding it, so it is for finding more errors and for tools that want a best-effort shape — never for lowering.</p></div>
+              <div class="doc"><p>The tree, when the parse reached the end of the input. <code>None</code> exactly when the parse could not finish — the input ran out of grammar before it ran out of tokens, no rule matched at all, or a <code>Refuse</code> ended it. The last error is then that failure, the one a plain <code>parse_cst</code> would have reported, and any before it are <code>Expect</code>s met on the way there. A tree that is present may still be a tree of <em>broken</em> input (<code>errors</code> is not empty): it stands in the place of the missing text without holding it, so it is for finding more errors and for tools that want a best-effort shape — never for lowering.</p></div>
 
             </li>
 

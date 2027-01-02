@@ -1,11 +1,11 @@
 # `str?` is an optional holding a heap string. Both arms round-trip: the
-# `some` arm carries an owned string, the `none` arm falls back via
+# `some` arm carries an owned string, the `None` arm falls back via
 # `value_or`. Returning a `str?` extends the optional ABI.
 
 import { equal as == } from builtins;
 
-fn pick(b: bool) -> str? { if (b) { some("present") } else { none } }.test({
+fn pick(b: bool) -> str? { if (b) { Some("present") } else { None } }.test({
     assert(pick(true)? == "present");
     assert(pick(true)? == "present");
-    assert(pick(false) == none);
+    assert(pick(false) == None);
 })

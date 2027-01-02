@@ -17,17 +17,17 @@ pub fn try_map<T: any, U: any, E: any>(self: T[], f: (T) -> U!E) -> U[]!E {
     for (let x : self) {
         set out.push(f(x)?);
     }
-    ok(out)
+    Ok(out)
 }.test({
     // Fails on a negative input, so a test can place a failure at a chosen position
     // and name which one came back.
-    fn label(n: i64) -> str!str { if (n < 0) { err(`negative {n}`) } else { ok(`n{n}`) } }
+    fn label(n: i64) -> str!str { if (n < 0) { Err(`negative {n}`) } else { Ok(`n{n}`) } }
     assert(label(1)? == "n1");
     assert(label(-2)!? == "negative -2");
 
     // A second fallible mapping whose ok, err and element types all differ from
     // `label`'s, so the tests cover `try_map` being generic in all three.
-    fn width(s: str) -> u64!char { if (s == "") { err('e') } else { ok(s.len()) } }
+    fn width(s: str) -> u64!char { if (s == "") { Err('e') } else { Ok(s.len()) } }
     assert(width("abc")? == 3);
     assert(width("")!? == 'e');
 
@@ -51,15 +51,15 @@ pub fn try_map<T: any, U: any, E: any>(self: T[], f: (T) -> U!E) -> U[]!E {
     assert([1, -2, -3].try_map(label)!? == "negative -2");
     assert([-3, -2].try_map(label)!? == "negative -3");
 
-    // A lambda that can fail *only* through a `?`: `ok(..)` names no error
+    // A lambda that can fail *only* through a `?`: `Ok(..)` names no error
     // type, so the `?` is the one thing that pins `E` (see
     // `tests/cases/lambdas/try_error_inferred.aipl`).
-    assert([1, 2].try_map(|n| ok(label(n)?))? == ["n1", "n2"]);
-    assert([1, -2].try_map(|n| ok(label(n)?))!? == "negative -2");
+    assert([1, 2].try_map(|n| Ok(label(n)?))? == ["n1", "n2"]);
+    assert([1, -2].try_map(|n| Ok(label(n)?))!? == "negative -2");
 
     // A lambda, including one that captures — the form the call sites use to
     // pass a fallible function its extra arguments.
     let floor = 0;
-    assert([1, 2].try_map(|n| if (n < floor) { err("under") } else { ok(n) })? == [1, 2]);
-    assert([1, -2].try_map(|n| if (n < floor) { err("under") } else { ok(n) })!? == "under");
+    assert([1, 2].try_map(|n| if (n < floor) { Err("under") } else { Ok(n) })? == [1, 2]);
+    assert([1, -2].try_map(|n| if (n < floor) { Err("under") } else { Ok(n) })!? == "under");
 })

@@ -155,7 +155,7 @@ fn run_passes_what_follows_the_separator_to_main() {
     std::fs::write(
         dir.join("main.aipl"),
         "import { print } from builtins;\n\n\
-         fn main(args: str[]) !prints -> i64 {\n    match (args[0]) {\n        none => {\n            print(\"usage\");\n            1\n        },\n        some(a) => {\n            print(a);\n            0\n        },\n    }\n}\n",
+         fn main(args: str[]) !prints -> i64 {\n    match (args[0]) {\n        None => {\n            print(\"usage\");\n            1\n        },\n        Some(a) => {\n            print(a);\n            0\n        },\n    }\n}\n",
     )
     .expect("write temp source");
     let run = |args: &[&str]| {
@@ -179,8 +179,8 @@ fn run_passes_what_follows_the_separator_to_main() {
 const ECHO_LINES: &str = "import { print, read_line, wrapping_add as + } from builtins;\n\n\
      fn echo(count: i64) !prints !read_stdin -> i64 {\n\
      \x20   match (read_line()) {\n\
-     \x20       none => count, #[allow]\n\
-     \x20       some(line) => {\n\
+     \x20       None => count, #[allow]\n\
+     \x20       Some(line) => {\n\
      \x20           print(`[{line}]`);\n\
      \x20           echo(count + 1)\n\
      \x20       },\n\
@@ -271,10 +271,10 @@ fn get_homedir_reads_the_home_variable_under_the_jit() {
     };
     assert_eq!(
         home_dir_printed(run(), Some("test-home")),
-        "some(\"test-home\")\n"
+        "Some(\"test-home\")\n"
     );
-    assert_eq!(home_dir_printed(run(), Some("")), "none\n");
-    assert_eq!(home_dir_printed(run(), None), "none\n");
+    assert_eq!(home_dir_printed(run(), Some("")), "None\n");
+    assert_eq!(home_dir_printed(run(), None), "None\n");
 }
 
 #[test]
@@ -283,10 +283,10 @@ fn get_homedir_reads_the_home_variable_in_a_built_binary() {
     assert_eq!(code, 0, "stderr:\n{stderr}");
     assert_eq!(
         home_dir_printed(Command::new(&exe), Some("test-home")),
-        "some(\"test-home\")\n"
+        "Some(\"test-home\")\n"
     );
-    assert_eq!(home_dir_printed(Command::new(&exe), Some("")), "none\n");
-    assert_eq!(home_dir_printed(Command::new(&exe), None), "none\n");
+    assert_eq!(home_dir_printed(Command::new(&exe), Some("")), "None\n");
+    assert_eq!(home_dir_printed(Command::new(&exe), None), "None\n");
 }
 
 /// Reads two bytes, the rest of the line, one more byte, then past the end: the
@@ -302,7 +302,7 @@ const READ_BYTES: &str = "import { print, read_byte, read_line, to_str } from bu
 
 /// An arrow key's bytes, a newline, then a letter with nothing after it.
 const BYTES_IN: &str = "\x1b[A\nz";
-const BYTES_OUT: &str = "some(27)\nsome(91)\nsome(\"A\")\nsome(122)\nnone\n";
+const BYTES_OUT: &str = "Some(27)\nSome(91)\nSome(\"A\")\nSome(122)\nNone\n";
 
 #[test]
 fn read_byte_reads_piped_bytes_under_the_jit() {
@@ -335,8 +335,8 @@ const READ_KEYS: &str =
      }\n\n\
      fn show() !prints !read_stdin_raw {\n\
      \x20   match (read_key()) {\n\
-     \x20       none => {},\n\
-     \x20       some(key) => {\n\
+     \x20       None => {},\n\
+     \x20       Some(key) => {\n\
      \x20           print(key.name());\n\
      \x20           show();\n\
      \x20       },\n\

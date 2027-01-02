@@ -3,7 +3,7 @@ import { RandomProvider, equal as == } from builtins;
 # The `random` provider that seeds the generator from the clock, so each run
 # plays out different numbers. Used as the value of a `shim random { .. }` block;
 # see `seeded_with_int` for a repeatable sequence.
-pub fn seeded_with_clock() -> RandomProvider { seed: none }.test({
-    assert(seeded_with_clock() == RandomProvider { seed: none });
-    assert(seeded_with_clock().seed == none);
+pub fn seeded_with_clock() -> RandomProvider { seed: None }.test({
+    assert(seeded_with_clock() == RandomProvider { seed: None });
+    assert(seeded_with_clock().seed == None);
 })

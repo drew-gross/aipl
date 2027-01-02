@@ -10,7 +10,7 @@ fn from_function<T: any>(self: () -> T) -> T { self() }
 
 fn called() -> Linked { from_function(|| Named("b")) }
 
-fn dirty(rule: Rule) -> Linked? { some(rule) }
+fn dirty(rule: Rule) -> Linked? { Some(rule) }
 --- check --compile ---
 error: fn "called": body returns Rule, but the declared return type is Rule without Named throughout: nothing shows it is not Named throughout
   --> ./tests/cases/variants/err_without_throughout_generic.aipl:11:25
@@ -21,5 +21,5 @@ error: fn "called": body returns Rule, but the declared return type is Rule with
 error: fn "dirty": body returns Rule, but the declared return type is Rule without Named throughout: nothing shows it is not Named throughout
   --> ./tests/cases/variants/err_without_throughout_generic.aipl:13:40
    |
-13 | fn dirty(rule: Rule) -> Linked? { some(rule) }
+13 | fn dirty(rule: Rule) -> Linked? { Some(rule) }
    |                                        ^^^^

@@ -20,7 +20,7 @@ import { fold, push, try_map } from lists;
 
 fn digit(self: str) -> i64!str { self.int_parse().value_or_err(`bad {self}`) }
 
-fn total(xs: str[]) -> i64!str { ok(xs.try_map(digit)?.fold(0, |sum, n| sum + n)) }.test({
+fn total(xs: str[]) -> i64!str { Ok(xs.try_map(digit)?.fold(0, |sum, n| sum + n)) }.test({
     assert(total(["1", "2", "3"])? == 6);
     assert(total([])? == 0);
     // The first element that fails is the one reported.
@@ -36,7 +36,7 @@ fn show_all(xs: str[]) !prints -> i64!str {
     for (let n : xs.try_map(digit)?) {
         print(`{n}`);
     }
-    ok(0)
+    Ok(0)
 }.test({
     mut log: str[] = [];
     shim prints {
@@ -56,15 +56,15 @@ fn show_all(xs: str[]) !prints -> i64!str {
 // A consumer that leaves early is not merged: apart, `try_map` runs to its end first, so a failure
 // after the element the loop leaves at is still the answer. (`positive` always returns, so this is
 // the rule about leaving early and not the one about a step that may not return.)
-fn positive(self: i64) -> i64!str { if (self < 0) { err("negative") } else { ok(self) } }
+fn positive(self: i64) -> i64!str { if (self < 0) { Err("negative") } else { Ok(self) } }
 
 fn sum_until_zero(xs: i64[]) -> i64!str {
     mut sum = 0;
     for (let n : xs.try_map(positive)?) {
-        if (n == 0) { return err("zero"); };
+        if (n == 0) { return Err("zero"); };
         set sum += n;
     }
-    ok(sum)
+    Ok(sum)
 }.test({
     assert(sum_until_zero([1, 2])? == 3);
     assert(sum_until_zero([1, 0, 2])!? == "zero");

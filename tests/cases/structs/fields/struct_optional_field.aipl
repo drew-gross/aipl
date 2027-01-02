@@ -1,5 +1,5 @@
 # A struct may hold optional fields (`T?`), stored inline as 16-byte
-# {tag, value} composites. They're built with `some`/`none`, read back with
+# {tag, value} composites. They're built with `some`/`None`, read back with
 # `value_or`, and the whole struct (optionals and all) is returned by value.
 # The `str?` field holds a freshly allocated string to exercise refcounting.
 
@@ -9,14 +9,14 @@ struct Box { item: str?, count: i64? }
 
 fn make(present: bool) -> Box {
     if (present) {
-        Box { item: some(heap_str("here")), count: some(7) }
+        Box { item: Some(heap_str("here")), count: Some(7) }
     } else {
-        Box { item: none, count: none }
+        Box { item: None, count: None }
     }
 }.test({
     let b = make(true);
     assert(b.item? == "here");
     let e = make(false);
-    assert(e.item == none);
+    assert(e.item == None);
     assert(b.count.value_or(0) + e.count.value_or(35) == 42);
 })

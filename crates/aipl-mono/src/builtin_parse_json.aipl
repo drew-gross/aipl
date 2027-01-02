@@ -137,7 +137,7 @@ fn lower_member(src: str, node: Parts, kids: Json[]) -> Json!ParseError {
     let value = kids
         .first()
         .value_or_err(ParseError { message: "a member has no value", span: node.span() })?;
-    ok(Object([Member { key: unquote(src[key]).unescape(), value }]))
+    Ok(Object([Member { key: unquote(src[key]).unescape(), value }]))
 }
 
 # The object holding every member of `members`, each a one-member object, in
@@ -242,7 +242,7 @@ fn parse_document(src: str) -> Json!ParseError {
     lower_with(src, lex_json(src)?, json_grammar(), "value")
 }
 
-# The JSON `self` denotes: `ok(json)`, or `err(message)` saying what was
+# The JSON `self` denotes: `Ok(json)`, or `Err(message)` saying what was
 # expected, what was found and where (the message ends `(at byte N)`).
 #
 # Strict JSON: no trailing commas, no comments, and one value per document.

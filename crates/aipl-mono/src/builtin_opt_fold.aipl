@@ -1,7 +1,7 @@
 # `fold` with a fallible combiner.
 #
 # From the left, `f` is not called again once a step has failed, so the fold's *work* stops at the
-# first `none` — but the walk itself continues (AIPL has no `break`). That keeps the plain `for`,
+# first `None` — but the walk itself continues (AIPL has no `break`). That keeps the plain `for`,
 # whose element access streams a `str` receiver through the char cursor; an index-driven `while`
 # that really exits early reads `self[i]` per element, which costs far more than the leftover
 # `if (ok)` ticks. From the right the walk is index-driven anyway and does exit early. The
@@ -29,17 +29,17 @@ import {
 import { filter, len, push } from lists;
 
 # Combine the elements one at a time with a *fallible* combiner, into an accumulator that starts
-# as `init`: `f` returns `A?`, and the first `none` ends the fold with `none` — the remaining
-# elements are never visited. All-`some` folds to `some(result)`, exactly as `fold` would; an
-# empty array folds to `some(init)`.
+# as `init`: `f` returns `A?`, and the first `None` ends the fold with `None` — the remaining
+# elements are never visited. All-`some` folds to `Some(result)`, exactly as `fold` would; an
+# empty array folds to `Some(init)`.
 #
 # Since the combiner's body may use `?`, a fold that can fail reads as one expression:
-# `s.opt_fold(0, |acc, c| some(acc * 10 + c.to_digit()?))`.
+# `s.opt_fold(0, |acc, c| Some(acc * 10 + c.to_digit()?))`.
 pub fn opt_fold<T: any, A: any>(
     self: T[],
     # The accumulator the first element met is combined with.
     init: A,
-    # Combines the accumulator and an element into the next accumulator, or `none` to end the fold.
+    # Combines the accumulator and an element into the next accumulator, or `None` to end the fold.
     f: (A, T) -> A?,
     # Which end the walk starts at: `Left` (the default) at the first element, `Right` at the last.
     direction: Direction = Left,
@@ -49,9 +49,9 @@ pub fn opt_fold<T: any, A: any>(
     match (direction) {
         Left => {
             for (let x : self) {
-                let step = if (ok) { f(acc, x) } else { none };
+                let step = if (Ok) { f(acc, x) } else { None };
 
-                // Once a step has failed, `step` is `none` every time after, so `ok`
+                // Once a step has failed, `step` is `None` every time after, so `ok`
                 // stays false without an explicit `ok &&`.
                 set ok = step.is_some();
                 set acc = step.value_or(acc);
@@ -68,62 +68,62 @@ pub fn opt_fold<T: any, A: any>(
             while (ok && i > 0) {
                 set i--;
 
-                // `i` is in bounds by construction, so the `none` arm never runs; a
+                // `i` is in bounds by construction, so the `None` arm never runs; a
                 // `map` here would lift a lambda per fold to say the same thing.
                 let step = match (items[i]) {
-                    some(x) => f(acc, x),
-                    none => none,
+                    Some(x) => f(acc, x),
+                    None => None,
                 };
                 set acc = step.value_or(acc);
                 set ok = step.is_some();
             }
         },
     };
-    if (ok) { some(acc) } else { none }
+    if (Ok) { Some(acc) } else { None }
 }.test({
-    fn add(acc: i64, x: i64) -> i64? { some(acc + x) }
+    fn add(acc: i64, x: i64) -> i64? { Some(acc + x) }
     assert(add(1, 2)? == 3);
 
     fn is_big(self: i64) -> bool { self == 99 }
     assert(!is_big(1));
 
     // All-`some`: the same result `fold` would give.
-    assert([1, 2, 3].opt_fold(0, |acc, x| some(acc + x))? == 6);
-    assert(opt_fold([2, 3], 1, |acc, x| some(acc + x))? == 6); // free-call
+    assert([1, 2, 3].opt_fold(0, |acc, x| Some(acc + x))? == 6);
+    assert(opt_fold([2, 3], 1, |acc, x| Some(acc + x))? == 6); // free-call
     assert([1, 2, 3].opt_fold(0, add)? == 6); // a named combiner
 
-    // Empty (a typed empty from `filter`) folds to `some(init)`, untouched.
+    // Empty (a typed empty from `filter`) folds to `Some(init)`, untouched.
     assert([1, 2].filter(is_big).opt_fold(7, add)? == 7);
 
     // A heap accumulator (`str`) is carried across iterations intact.
-    assert(["a", "b", "c"].opt_fold("", |acc, s| some(`{acc}{s}`))? == "abc");
+    assert(["a", "b", "c"].opt_fold("", |acc, s| Some(`{acc}{s}`))? == "abc");
 
-    // The first `none` ends it — including when the very first element fails.
-    assert([1, 2, 3].opt_fold(0, |acc, x| if (x == 2) { none } else { some(acc + x) }) == none);
-    assert([1, 2].opt_fold(0, |acc, x| none) == none);
+    // The first `None` ends it — including when the very first element fails.
+    assert([1, 2, 3].opt_fold(0, |acc, x| if (x == 2) { None } else { Some(acc + x) }) == None);
+    assert([1, 2].opt_fold(0, |acc, x| None) == None);
 
     // A `str` receiver folds its chars.
-    assert("123".opt_fold(0, |acc, c| some(acc * 10 + c.to_digit()?))? == 123);
-    assert("1x3".opt_fold(0, |acc, c| some(acc * 10 + c.to_digit()?)) == none);
+    assert("123".opt_fold(0, |acc, c| Some(acc * 10 + c.to_digit()?))? == 123);
+    assert("1x3".opt_fold(0, |acc, c| Some(acc * 10 + c.to_digit()?)) == None);
 
     let bump = 10;
-    assert([1, 2].opt_fold(0, |acc, x| some(acc + x + bump))? == 23); // a capture
+    assert([1, 2].opt_fold(0, |acc, x| Some(acc + x + bump))? == 23); // a capture
 
     // From the right: the same results for an order-blind combiner, the order visible in a
-    // string, and the first `none` counted from the right ends it.
-    assert([1, 2, 3].opt_fold(0, |acc, x| some(acc + x), direction=Right)? == 6);
+    // string, and the first `None` counted from the right ends it.
+    assert([1, 2, 3].opt_fold(0, |acc, x| Some(acc + x), direction=Right)? == 6);
     assert([1, 2, 3].opt_fold(0, add, direction=Right)? == 6);
     assert([1, 2].filter(is_big).opt_fold(7, add, direction=Right)? == 7);
-    assert(["a", "b", "c"].opt_fold("", |acc, s| some(`{acc}{s}`), direction=Right)? == "cba");
+    assert(["a", "b", "c"].opt_fold("", |acc, s| Some(`{acc}{s}`), direction=Right)? == "cba");
     assert(
         [1, 2, 3].opt_fold(
             0,
-            |acc, x| if (x == 2) { none } else { some(acc + x) },
+            |acc, x| if (x == 2) { None } else { Some(acc + x) },
             direction=Right,
-        ) == none,
+        ) == None,
     );
-    assert([1, 2].opt_fold(0, |acc, x| none, direction=Right) == none);
-    assert([1, 2].opt_fold(0, |acc, x| some(acc + x + bump), direction=Right)? == 23);
+    assert([1, 2].opt_fold(0, |acc, x| None, direction=Right) == None);
+    assert([1, 2].opt_fold(0, |acc, x| Some(acc + x + bump), direction=Right)? == 23);
 
     // A set folds too, from either end.
     assert(#{1, 2, 3}.opt_fold(0, add)? == 6);

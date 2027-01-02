@@ -11,10 +11,10 @@ fn before_two_plain(a: i64?, n: i64, m: i64) -> i64[] { [0, ..a, n, m] }
 fn between(a: i64?, b: i64[], n: i64) -> i64[] { [0, ..a, ..b, n] }
 
 fn main() !prints {
-    print(`{before_plain(some(5), 9)}`);
-    print(`{before_plain(none, 9)}`);
-    print(`{before_two_plain(some(5), 9, 8)}`);
-    print(`{between(some(5), [6, 7], 9)}`);
+    print(`{before_plain(Some(5), 9)}`);
+    print(`{before_plain(None, 9)}`);
+    print(`{before_two_plain(Some(5), 9, 8)}`);
+    print(`{between(Some(5), [6, 7], 9)}`);
 }
 --- stdout ---
 [0, 5, 9]

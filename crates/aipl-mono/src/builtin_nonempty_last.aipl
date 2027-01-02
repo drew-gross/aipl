@@ -1,4 +1,4 @@
-# `nonempty_first`'s mirror, and `last` for an array the type system knows is not empty. The `none`
+# `nonempty_first`'s mirror, and `last` for an array the type system knows is not empty. The `None`
 # arm recurses for the reason `nonempty_first`'s does.
 
 import { equal as ==, wrapping_sub as - } from builtins;
@@ -9,8 +9,8 @@ import { len } from lists;
 # that may be empty.
 pub fn nonempty_last<T: any>(self: T[] without []) -> T {
     match (self[self.len() - 1]) {
-        some(v) => v,
-        none => self.nonempty_last(),
+        Some(v) => v,
+        None => self.nonempty_last(),
     }
 }.test({
     let xs: i64[] without [] = [1, 2, 3];

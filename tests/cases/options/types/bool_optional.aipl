@@ -2,7 +2,7 @@ import { equal as ==, value_or } from builtins;
 import { map } from lists;
 
 fn flag(b: bool?) -> i64 { b.map(|v| if (v) { 1 } else { 0 }).value_or(0) }.test({
-    assert(flag(some(true)) == 1);
-    assert(flag(some(false)) == 0);
-    assert(flag(none) == 0);
+    assert(flag(Some(true)) == 1);
+    assert(flag(Some(false)) == 0);
+    assert(flag(None) == 0);
 })

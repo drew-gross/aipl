@@ -15,7 +15,7 @@ pub fn split_test_sections(src: str) -> (str, str) {
     mut line_start: u64 = 0;
     for (let i, c : src) {
         if (c == '\n') {
-            if (parse_test_section_header(src[line_start..i]) != none) {
+            if (parse_test_section_header(src[line_start..i]) != None) {
                 return (src[..line_start], src[line_start..]);
             };
             set line_start = i + 1;
@@ -25,7 +25,7 @@ pub fn split_test_sections(src: str) -> (str, str) {
     // The final line has no trailing newline; if it's a marker, split there.
     // (When `src` ends in `\n`, `line_start == len` and the trailing empty line
     // is never a marker, so this returns all of `src` with no sections.)
-    if (parse_test_section_header(src[line_start..]) != none) {
+    if (parse_test_section_header(src[line_start..]) != None) {
         (src[..line_start], src[line_start..])
     } else {
         (src, "")

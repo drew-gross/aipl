@@ -1,24 +1,24 @@
 import { equal as ==, less_than_or_equal as <=, logical_not as ! } from builtins;
 
-# True when `self` is `some(x)` and `pred(x)` holds; `false` for `none` (the
+# True when `self` is `Some(x)` and `pred(x)` holds; `false` for `None` (the
 # predicate is not called).
 pub fn is_some_and<T: any>(self: T?, pred: (T) -> bool) -> bool {
     // This is the shape `match_is_some_and` advises writing as `is_some_and`, which is what
     // this *is*. The lint says nothing here, since the file defines that name itself.
     match (self) {
-        some(x) => pred(x),
-        none => false,
+        Some(x) => pred(x),
+        None => false,
     }
 }.test({
     fn is_nine(self: i64) -> bool { self == 9 }
     assert(is_nine(9));
     assert(!is_nine(8));
 
-    assert(some(5).is_some_and(|x| x == 5)); // some, predicate holds
-    assert(!some(5).is_some_and(|x| x == 6)); // some, predicate fails
+    assert(Some(5).is_some_and(|x| x == 5)); // some, predicate holds
+    assert(!Some(5).is_some_and(|x| x == 6)); // some, predicate fails
     assert(!""[0].is_some_and(|c| c == 'a')); // none -> false (char? from index past end)
-    assert(is_some_and(some('a'), |c| c == 'a')); // free-call form, char inner
-    assert(some(9).is_some_and(is_nine)); // a named predicate, no lambda
+    assert(is_some_and(Some('a'), |c| c == 'a')); // free-call form, char inner
+    assert(Some(9).is_some_and(is_nine)); // a named predicate, no lambda
     let limit = 3;
-    assert(some(2).is_some_and(|x| x <= limit)); // a captured bound
+    assert(Some(2).is_some_and(|x| x <= limit)); // a captured bound
 })

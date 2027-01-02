@@ -25,5 +25,5 @@ pub fn remove_index<T: any>(
     let words = ["a", "b", "c"];
     assert(words.remove_index(1) == ["a", "c"]);
     assert(words == ["a", "b", "c"]);
-    assert([some(1), none].remove_index(0) == [none]);
+    assert([Some(1), None].remove_index(0) == [None]);
 })

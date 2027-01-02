@@ -1,8 +1,8 @@
 # It is `find_if` answering a different question: both stop at the first element
 # satisfying `pred`, and where that one hands back the element, this hands back
 # where it was. The optional carries the not-found case, so an empty array needs
-# no special handling — and `none` is a genuinely different answer from
-# `some(0)`, which is why the position cannot be reported as a bare `u64`.
+# no special handling — and `None` is a genuinely different answer from
+# `Some(0)`, which is why the position cannot be reported as a bare `u64`.
 #
 # The shape — an indexed loop returning the first match's position — is what
 # `return_loop_find_index` asks to be written as `find_index`. Here it *is* `find_index`, and
@@ -11,7 +11,7 @@
 import { equal as ==, greater_than as >, is_true, less_than, logical_not as ! } from builtins;
 import { filter, len } from lists;
 
-# The position of the first element of `self` satisfying `pred`, or `none` when
+# The position of the first element of `self` satisfying `pred`, or `None` when
 # none does, stopping at the first match. A `str` receiver iterates its chars,
 # since `str` and `char[]` share a representation.
 #
@@ -21,19 +21,19 @@ import { filter, len } from lists;
 # name. See `any` for the same scan reporting only whether a match existed.
 pub fn find_index<T: any>(self: T[], pred: (T) -> bool) -> u64? {
     for (let i, x : self) {
-        if (pred(x)) { return some(i); };
+        if (pred(x)) { return Some(i); };
     }
-    none
+    None
 }.test({
     fn is_nine(self: i64) -> bool { self == 9 }
     assert(is_nine(9));
     assert(!is_nine(8));
 
     assert([1, 2, 3, 4].find_index(|x| x > 2)? == 2);
-    assert([1, 2, 3].find_index(|x| x > 9) == none); // nothing matches
+    assert([1, 2, 3].find_index(|x| x > 9) == None); // nothing matches
 
     // The *first* match, not the last: it stops there. And position 0 is a
-    // match like any other — distinguishable from `none` only because the
+    // match like any other — distinguishable from `None` only because the
     // answer is an optional.
     assert([5, 1, 7].find_index(|x| x > 2)? == 0);
     assert(find_index([2, 4], |x| x > 3)? == 1); // function-call form too
@@ -43,13 +43,13 @@ pub fn find_index<T: any>(self: T[], pred: (T) -> bool) -> u64? {
     assert(["go", "stop"].find_index(|s| s == "stop")? == 1);
     // A `str` receiver iterates its chars.
     assert("a b".find_index(|c| c == ' ')? == 1);
-    assert("abc".find_index(|c| c == ' ') == none);
+    assert("abc".find_index(|c| c == ' ') == None);
 
     assert([8, 9, 9].find_index(is_nine)? == 1); // a named predicate
     let limit = 3;
     assert([1, 5, 9].find_index(|x| x > limit)? == 1); // a captured bound
-    // `none` on an empty array (a typed empty from `filter`).
-    assert([1, 2].filter(is_nine).find_index(|x| x == 99) == none);
+    // `None` on an empty array (a typed empty from `filter`).
+    assert([1, 2].filter(is_nine).find_index(|x| x == 99) == None);
 
     // A found position indexes the array it came from, so it is always in range.
     let xs = [4, 5, 6];
@@ -58,11 +58,11 @@ pub fn find_index<T: any>(self: T[], pred: (T) -> bool) -> u64? {
     // ... and a parallel array, which is the shape the builtin exists for.
     fn value_for(keys: str[], vals: i64[], k: str) -> i64? {
         match (keys.find_index(|key| key == k)) {
-            some(i) => vals[i],
-            none => none,
+            Some(i) => vals[i],
+            None => None,
         }
     }
     let keys = ["a", "b", "c"];
     assert(value_for(keys, [10, 20, 30], "b")? == 20);
-    assert(value_for(keys, [10, 20, 30], "z") == none);
+    assert(value_for(keys, [10, 20, 30], "z") == None);
 })

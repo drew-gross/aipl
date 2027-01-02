@@ -17,7 +17,7 @@ pub fn reserved_call_arity(Function { body }) -> LintHit[] {
     body.descendants_of_kind::<Call>()$arity_hit().collect_some()
 }.test({
     fn said(src: str) -> str[]!ParseFailure {
-        ok(lint_function_unfilled(src, reserved_call_arity)?.shown())
+        Ok(lint_function_unfilled(src, reserved_call_arity)?.shown())
     }
     assert(said("fn f() { trace(1) }")?.is_empty());
     assert(said("fn f() { trace() }")? == [
@@ -36,16 +36,16 @@ pub fn reserved_call_arity(Function { body }) -> LintHit[] {
 
 # The hit for the call `self`, when it is of a reserved name with other than one argument.
 fn arity_hit(self: Expr<Call>) -> LintHit? {
-    let Call(_, args, some(name), ..) = self.kind else { return none; };
+    let Call(_, args, Some(name), ..) = self.kind else { return None; };
     let takes = if (name == "trace") {
         "the expression to print"
     } else if (name == "assert") {
         "the condition to check"
     } else {
-        return none;
+        return None;
     };
-    if (args.len() == 1) { return none; };
-    some(
+    if (args.len() == 1) { return None; };
+    Some(
         lint_message(
             `\`{name}\` takes exactly one argument: {takes} (got {args.len()})`,
             span=self.span,

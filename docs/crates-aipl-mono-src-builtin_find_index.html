@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_find_index.aipl</code></h1>
 
-      <div class="module-doc"><p>It is <code>find_if</code> answering a different question: both stop at the first element satisfying <code>pred</code>, and where that one hands back the element, this hands back where it was. The optional carries the not-found case, so an empty array needs no special handling — and <code>none</code> is a genuinely different answer from <code>some(0)</code>, which is why the position cannot be reported as a bare <code>u64</code>.</p><p>The shape — an indexed loop returning the first match's position — is what <code>return_loop_find_index</code> asks to be written as <code>find_index</code>. Here it <em>is</em> <code>find_index</code>, and the lint says nothing, since the file defines that name itself.</p></div>
+      <div class="module-doc"><p>It is <code>find_if</code> answering a different question: both stop at the first element satisfying <code>pred</code>, and where that one hands back the element, this hands back where it was. The optional carries the not-found case, so an empty array needs no special handling — and <code>None</code> is a genuinely different answer from <code>Some(0)</code>, which is why the position cannot be reported as a bare <code>u64</code>.</p><p>The shape — an indexed loop returning the first match's position — is what <code>return_loop_find_index</code> asks to be written as <code>find_index</code>. Here it <em>is</em> <code>find_index</code>, and the lint says nothing, since the file defines that name itself.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn find_index&#60;T: any&#62;(self: T[], pred: (T) -&#62; bool) -&#62; u64?</code></pre>
 
-          <div class="doc"><p>The position of the first element of <code>self</code> satisfying <code>pred</code>, or <code>none</code> when none does, stopping at the first match. A <code>str</code> receiver iterates its chars, since <code>str</code> and <code>char[]</code> share a representation.</p><p>The counterpart of <code>find_if</code>, which hands back the element rather than its position. Reach for this one when the position is the answer — to index a parallel array with it, or to record a reference as an offset instead of a name. See <code>any</code> for the same scan reporting only whether a match existed.</p></div>
+          <div class="doc"><p>The position of the first element of <code>self</code> satisfying <code>pred</code>, or <code>None</code> when none does, stopping at the first match. A <code>str</code> receiver iterates its chars, since <code>str</code> and <code>char[]</code> share a representation.</p><p>The counterpart of <code>find_if</code>, which hands back the element rather than its position. Reach for this one when the position is the answer — to index a parallel array with it, or to record a reference as an offset instead of a name. See <code>any</code> for the same scan reporting only whether a match existed.</p></div>
 
 
 

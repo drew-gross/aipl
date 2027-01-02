@@ -72,7 +72,7 @@ pub fn is_builtin_named(
     assert(!Len.is_builtin_named("any"));
 })
 
-# The spelling of `self` in a file with these `items`, or `none` when the file cannot take any.
+# The spelling of `self` in a file with these `items`, or `None` when the file cannot take any.
 pub fn spelled(
     self: BuiltinTag,
     # The file's items.
@@ -81,17 +81,17 @@ pub fn spelled(
     by_name: bool = false,
 ) -> Spelling? { items.spelled_builtin(BUILTINS[self], by_name) }.test({
     fn spelling(src: str, need: BuiltinTag) -> Spelling?!ParseFailure {
-        ok(need.spelled(aipl_parse_surface_file(src)?.program.hoist_test_fns().items))
+        Ok(need.spelled(aipl_parse_surface_file(src)?.program.hoist_test_fns().items))
     }
     fn named_spelling(src: str, need: BuiltinTag) -> Spelling?!ParseFailure {
-        ok(need.spelled(aipl_parse_surface_file(src)?.program.hoist_test_fns().items, by_name=true))
+        Ok(need.spelled(aipl_parse_surface_file(src)?.program.hoist_test_fns().items, by_name=true))
     }
-    fn missing(library: str, item: str) -> Request? { some(Request { library, item }) }
+    fn missing(library: str, item: str) -> Request? { Some(Request { library, item }) }
 
     // Imported already: the name the file gave it, with nothing left to import.
     assert(spelling("import { as_case as isa } from builtins;", AsCase)?? == Spelling {
         text: "isa",
-        request: none,
+        request: None,
     });
 
     // Not imported: its own name, and the import that supplies it, from the library it is in.
@@ -127,7 +127,7 @@ pub fn spelled(
     });
     assert(spelling("import { wrapping_add as + } from builtins;", WrappingAdd)?? == Spelling {
         text: "+",
-        request: none,
+        request: None,
     });
 
     // Imported by name only, it is still not available as an operator.
@@ -137,7 +137,7 @@ pub fn spelled(
     });
 
     // The operator is another flavor's: the spelling is taken.
-    assert(spelling("import { saturating_add as + } from builtins;", WrappingAdd)? == none);
+    assert(spelling("import { saturating_add as + } from builtins;", WrappingAdd)? == None);
 
     // The flavored forms are builtins of their own, imported by name under the operator.
     assert(spelling(
@@ -147,14 +147,14 @@ pub fn spelled(
     assert(spelling(
         "import { saturating_add as +, saturating_increment as ++ } from builtins;",
         SaturatingIncrement,
-    )?? == Spelling { text: "++", request: none });
+    )?? == Spelling { text: "++", request: None });
 
     // The operator is bound to the other flavor.
     assert(
         spelling(
             "import { wrapping_increment as ++ } from builtins;",
             SaturatingIncrement,
-        )? == none,
+        )? == None,
     );
 
     // Asked for by name, an operator builtin is its own name with the import that supplies it, and
@@ -172,7 +172,7 @@ pub fn spelled(
     assert(named_spelling(
         "import { wrapping_add as +, wrapping_add as plus } from builtins;",
         WrappingAdd,
-    )?? == Spelling { text: "plus", request: none });
+    )?? == Spelling { text: "plus", request: None });
 
     // The name is the file's own, for something else: the builtin is imported under another one.
     assert(named_spelling("fn wrapping_add() { }", WrappingAdd)?? == Spelling {
@@ -191,17 +191,17 @@ fn spelled_builtin(
     by_name: bool,
 ) -> Spelling? {
     let library = entry_library.spelling();
-    let operator = if (by_name) { none } else { name.operator_provided() };
+    let operator = if (by_name) { None } else { name.operator_provided() };
     // An operator builtin is usable under its operator spelling, or by name when that is asked for.
     let usable = self
         .imported_under(library, name)
         .filter(|local| match (operator) {
-            some(_) => local.is_operator_name(),
-            none => !by_name || !local.is_operator_name(),
+            Some(_) => local.is_operator_name(),
+            None => !by_name || !local.is_operator_name(),
         });
     match (usable.first()) {
-        some(text) => some(Spelling { text, request: none }),
-        none => self.importable(library, name, operator.value_or(name)),
+        Some(text) => Some(Spelling { text, request: None }),
+        None => self.importable(library, name, operator.value_or(name)),
     }
 }
 
@@ -223,9 +223,9 @@ fn importable(
         self.free_name(`builtin_{name}`)
     };
     // An operator has no other name to take.
-    if (preferred != name && text != preferred) { return none; };
+    if (preferred != name && text != preferred) { return None; };
     let item = if (text == name) { name } else { `{name} as {text}` };
-    some(Spelling { text, request: some(Request { library, item }) })
+    Some(Spelling { text, request: Some(Request { library, item }) })
 }
 
 # `candidate`, or the first name made of it by adding `_` that nothing in the file has.
@@ -239,7 +239,7 @@ fn operator_provided(self: str) -> str? {
 }.test({
     assert("wrapping_add".operator_provided()? == "+");
     assert("saturating_increment".operator_provided()? == "++");
-    assert("len".operator_provided() == none);
+    assert("len".operator_provided() == None);
 })
 
 # Every name the file binds itself: the locals of its imports, whatever they import, and its own

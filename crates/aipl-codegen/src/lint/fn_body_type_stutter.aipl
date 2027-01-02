@@ -20,7 +20,7 @@ import { is_empty, map } from lists;
 
 # The hit for a function whose body is a literal of its return type, or none.
 pub fn fn_body_type_stutter(Function { name as function, shorthand_body, sig, body }) -> LintHit? {
-    if (shorthand_body) { return none; };
+    if (shorthand_body) { return None; };
 
     // The name the return type offers the literal: a generic return contributes its
     // base, since `Pair<i64>` is built as `Pair { .. }`.
@@ -29,31 +29,31 @@ pub fn fn_body_type_stutter(Function { name as function, shorthand_body, sig, bo
     let Construct(name, inits) = kind.as_case::<Construct>()?;
 
     // `{}` has no shorthand (it would read as an empty block).
-    if (name != ret || inits.is_empty()) { return none; };
-    some(lint_message(message(function.text, name, inits.lone_shorthand()), span=span))
+    if (name != ret || inits.is_empty()) { return None; };
+    Some(lint_message(message(function.text, name, inits.lone_shorthand()), span=span))
 }.test({
     let found = lint_function_unfilled(
         "fn f(x: i64) -> P { P { x: x + 1, y: 0 } }",
         fn_body_type_stutter,
     )?;
-    assert(found.shown() == [message("f", "P", none)]);
+    assert(found.shown() == [message("f", "P", None)]);
     assert(found$span == [20..40]);
 
     // A lone shorthand field spells out the trailing comma.
     assert(lint_function_unfilled(
         "fn f(x: i64) -> P { P { x } }",
         fn_body_type_stutter,
-    )?.shown() == [message("f", "P", some("x"))]);
+    )?.shown() == [message("f", "P", Some("x"))]);
     assert(lint_function_unfilled(
         "fn f(x: i64) -> P { P { x: x + 1 } }",
         fn_body_type_stutter,
-    )?.shown() == [message("f", "P", none)]);
+    )?.shown() == [message("f", "P", None)]);
 
     // A generic return is built under its base name.
     assert(lint_function_unfilled(
         "fn f(x: i64) -> Pair<i64> { Pair { a: x, b: x } }",
         fn_body_type_stutter,
-    )?.shown() == [message("f", "Pair", none)]);
+    )?.shown() == [message("f", "Pair", None)]);
 
     // The shorthand body, a literal of another type, a statement before the literal,
     // an empty literal and a field named like the type are all left alone.
@@ -78,7 +78,7 @@ pub fn fn_body_type_stutter(Function { name as function, shorthand_body, sig, bo
     assert(lint_function_unfilled(
         "fn f(P { x }) -> P { P { x: x + 1 } }",
         fn_body_type_stutter,
-    )?.shown() == [message("f", "P", none)]);
+    )?.shown() == [message("f", "P", None)]);
 
     // A range is a synthesized literal.
     assert(
@@ -90,9 +90,9 @@ pub fn fn_body_type_stutter(Function { name as function, shorthand_body, sig, bo
 # The type name a return type offers a literal, if it offers one.
 fn literal_name(self: SuperType?) -> str? {
     match (self) {
-        some(Named(name)) => some(name),
-        some(Generic(base, _)) => some(base),
-        _ => none,
+        Some(Named(name)) => Some(name),
+        Some(Generic(base, _)) => Some(base),
+        _ => None,
     }
 }
 
@@ -100,9 +100,9 @@ fn literal_name(self: SuperType?) -> str? {
 # replacement isn't obvious: `{ x }` reads back as a block whose value is `x`, so the
 # trailing comma is load-bearing and the message spells it out.
 fn lone_shorthand(self: FieldInit[]) -> str? {
-    let [FieldInit { name, value }] = self else { return none; };
-    if (value.kind.is_ident(name)) { return some(name); };
-    none
+    let [FieldInit { name, value }] = self else { return None; };
+    if (value.kind.is_ident(name)) { return Some(name); };
+    None
 }
 
 # What is said of function `name` whose body is a `type_name` literal.

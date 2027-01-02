@@ -57,7 +57,7 @@ fn keyed_by_text(count: i64) -> #{str: i64} {
     assert(d.get("k5")? == 2805);
     assert(d.get("k699")? == 2799);
     assert(d.get("key number 3, padded out so that it does not fit inline")? == 2703);
-    assert(d.get("k700") == none);
+    assert(d.get("k700") == None);
     // Looked up by a key built a different way.
     assert(d.get(`k{2 + 3}`)? == 2805);
 })

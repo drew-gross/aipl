@@ -30,17 +30,17 @@ import { is_empty } from lists;
 # The advice for the call `self`, when it is a `map` whose function is a `$` projection, at that
 # function. It carries the projection as the replacement, written with the call's own arguments.
 pub fn use_field_projection(self: Call) -> LintHit? {
-    let Call(Builtin(Map), [receiver, argument], ..) = self else { return none; };
+    let Call(Builtin(Map), [receiver, argument], ..) = self else { return None; };
     let Projected { replacement, function } = receiver.projection_of(argument)?;
-    some(LintHit {
+    Some(LintHit {
         named: [],
-        tail: if (let some(name) = function) {
+        tail: if (let Some(name) = function) {
             `"map" over the function "{name}"`
         } else {
             `"map" with a lambda that only uses a member of its argument`
         },
         span: argument.span,
-        replacement: some(replacement),
+        replacement: Some(replacement),
     })
 }.test({
     // A member read, a method call with arguments, a chain, a builtin and a function name.

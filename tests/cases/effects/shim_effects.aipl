@@ -44,7 +44,7 @@ fn shimmed_print() {
 }
 
 // ---- read_files
-fn canned_file(path: str) -> str!Error { ok(`contents of {path}`) }
+fn canned_file(path: str) -> str!Error { Ok(`contents of {path}`) }
 
 fn load(path: str) !read_files -> str!Error { read_file_to_string(path) }
 
@@ -53,7 +53,7 @@ fn shimmed_read() -> str {
 }
 
 // ---- write_files: this one refuses, so the failure path is shimmed too.
-fn refuse_write(path: str, contents: str) -> !Error { err(`cannot write {path}`) }
+fn refuse_write(path: str, contents: str) -> !Error { Err(`cannot write {path}`) }
 
 fn save(path: str) !write_files -> !Error { write_string_to_file(path, "data") }
 
@@ -62,7 +62,7 @@ fn shimmed_write() -> str {
 }
 
 // ---- list_files
-fn canned_listing(dir: str) -> str[]!Error { ok([`{dir}/a`, `{dir}/b`]) }
+fn canned_listing(dir: str) -> str[]!Error { Ok([`{dir}/a`, `{dir}/b`]) }
 
 fn listing(dir: str) !list_files -> str[]!Error { list_files(dir) }
 
@@ -71,14 +71,14 @@ fn shimmed_listing() -> str {
 }
 
 // ---- read_stdin: a script of lines, none consumed from the real input.
-fn only_line() -> str? { some("scripted") }
+fn only_line() -> str? { Some("scripted") }
 
 fn prompt() !read_stdin -> str? { read_line() }
 
 fn shimmed_stdin() -> str { shim read_stdin { read_line = only_line } { to_str(prompt()) } }
 
 // ---- read_stdin_raw: a scripted key press, none consumed from the real input.
-fn only_byte() -> u8? { some(65) }
+fn only_byte() -> u8? { Some(65) }
 
 fn press() !read_stdin_raw -> u8? { read_byte() }
 
@@ -111,7 +111,7 @@ fn shimmed_terminal() -> str {
 
 // ---- execute_program
 fn canned_run(program: str, args: str[]) -> ExecResult!Error {
-    ok(ExecResult { stdout: `ran {program}`, stderr: "", exit_code: 3 })
+    Ok(ExecResult { stdout: `ran {program}`, stderr: "", exit_code: 3 })
 }
 
 fn run(program: str) !execute_program -> ExecResult!Error { execute_program(program, args=["x"]) }
@@ -119,15 +119,15 @@ fn run(program: str) !execute_program -> ExecResult!Error { execute_program(prog
 fn shimmed_run() -> str {
     shim execute_program { execute_program = canned_run } {
         match (run("tool")) {
-            ok(r) => `{r.stdout} exit={r.exit_code}`,
-            err(e) => e,
+            Ok(r) => `{r.stdout} exit={r.exit_code}`,
+            Err(e) => e,
         }
     }
 }
 
 // ---- http_get
 fn canned_response(url: str, timeout_seconds: u64) -> HttpResponse!Error {
-    ok(HttpResponse { status: 204, headers: [], body: url })
+    Ok(HttpResponse { status: 204, headers: [], body: url })
 }
 
 fn fetch(url: str) !http_get -> HttpResponse!Error { http_get(url, timeout_seconds=5) }
@@ -135,8 +135,8 @@ fn fetch(url: str) !http_get -> HttpResponse!Error { http_get(url, timeout_secon
 fn shimmed_fetch() -> str {
     shim http_get { http_get = canned_response } {
         match (fetch("http://example.test/")) {
-            ok(r) => `{r.status} {r.body}`,
-            err(e) => e,
+            Ok(r) => `{r.status} {r.body}`,
+            Err(e) => e,
         }
     }
 }
@@ -145,7 +145,7 @@ fn shimmed_fetch() -> str {
 fn home() !get_homedir -> str? { get_homedir() }
 
 fn shimmed_home() -> str {
-    shim get_homedir { get_homedir = || some("scripted-home") } { to_str(home()) }
+    shim get_homedir { get_homedir = || Some("scripted-home") } { to_str(home()) }
 }
 
 // ---- gui
@@ -192,16 +192,16 @@ test({
     };
     assert(out == """
         after the silenced greeting
-        ok("contents of a.txt")
-        err("cannot write out.txt")
-        ok(["d/a", "d/b"])
-        some("scripted")
-        some(65)
+        Ok("contents of a.txt")
+        Err("cannot write out.txt")
+        Ok(["d/a", "d/b"])
+        Some("scripted")
+        Some(65)
         enter, move to 2,5, clear, leave
         ran tool exit=3
         204 http://example.test/
         Greeting: Hello, World!
-        some("scripted-home")
+        Some("scripted-home")
         hello
 
     """);

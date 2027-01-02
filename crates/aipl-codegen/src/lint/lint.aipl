@@ -240,13 +240,13 @@ pub fn lint(program: ResolvedProgram) -> FilledHit[] {
     let compounds = functions.unfilled_hits_of(compound).filled(items).not_at(steps);
     [..others, ..steps, ..compounds]
 }.test({
-    assert(lint(SuperProgram { items: [], doc: none }.resolve_callees()).is_empty());
+    assert(lint(SuperProgram { items: [], doc: None }.resolve_callees()).is_empty());
 })
 
 # The messages every lint reports for the program `src` parses to, which is how a lint's own tests
 # read what it says: they run all the lints, so a snippet must be one no other lint objects to.
 pub fn lint_str(src: str) -> str[]!ParseFailure {
-    ok(lint(aipl_parse_surface_file(src)?.program.hoist_test_fns().resolve_callees())$message)
+    Ok(lint(aipl_parse_surface_file(src)?.program.hoist_test_fns().resolve_callees())$message)
 }.test({
     assert(lint_str("fn main() { }")?.is_empty());
 

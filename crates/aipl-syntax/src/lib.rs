@@ -3441,35 +3441,35 @@ fn __builtin_join<T: any>(
     trailing_sep: bool = false,
 ) -> T[] { [] }
 
-# The file builtins return a Result; the `ok(..)` body coerces to the declared
+# The file builtins return a Result; the `Ok(..)` body coerces to the declared
 # `..!Error` (codegen builds the real ok/err).
-fn __builtin_read_file_to_string(self: str) !read_files -> str!Error { ok("") }
-# Write `contents` to the file at `self`, replacing what was there. `err(..)` if it cannot be written.
-fn __builtin_write_string_to_file(self: str, contents: str) !write_files -> !Error { ok() }
+fn __builtin_read_file_to_string(self: str) !read_files -> str!Error { Ok("") }
+# Write `contents` to the file at `self`, replacing what was there. `Err(..)` if it cannot be written.
+fn __builtin_write_string_to_file(self: str, contents: str) !write_files -> !Error { Ok() }
 # Every file at or below the directory `self`, recursively: each element is the
 # path `self` joined with the entry's path beneath it (`"dir/sub/f.txt"`), in
 # unspecified order. Directories are descended into, not listed; a symlink is a
-# file (never followed). `err(..)` if the tree can't be walked at all — an
+# file (never followed). `Err(..)` if the tree can't be walked at all — an
 # unreadable directory, a non-UTF-8 name, or an entry whose kind the filesystem
 # won't report.
-fn __builtin_list_files(self: str) !list_files -> str[]!Error { ok([]) }
+fn __builtin_list_files(self: str) !list_files -> str[]!Error { Ok([]) }
 # The next line of standard input, without its line ending (`\n`, or `\r\n`):
-# `some(line)` for each line, `none` once input is exhausted. A final line with
-# no newline after it is still a line, and an empty line is `some("")`, so
-# `none` always means end of input. Standard input is read in order across
+# `Some(line)` for each line, `None` once input is exhausted. A final line with
+# no newline after it is still a line, and an empty line is `Some("")`, so
+# `None` always means end of input. Standard input is read in order across
 # calls, and is not echoed or prompted for: print the prompt first.
-fn __builtin_read_line() !read_stdin -> str? { none }
+fn __builtin_read_line() !read_stdin -> str? { None }
 # The home directory of the user running the program, as the system names it (the `HOME`
-# environment variable): `some(path)`, or `none` when the system names none. The path is as the
+# environment variable): `Some(path)`, or `None` when the system names none. The path is as the
 # system gives it, with no trailing `/` added, so a path under it is `` `{home}/Library` ``.
-fn __builtin_get_homedir() !get_homedir -> str? { none }
-# The next byte of standard input, as soon as it is typed: `some(byte)` for each
-# byte, `none` once input is exhausted. While the call waits, a terminal on
+fn __builtin_get_homedir() !get_homedir -> str? { None }
+# The next byte of standard input, as soon as it is typed: `Some(byte)` for each
+# byte, `None` once input is exhausted. While the call waits, a terminal on
 # standard input is taken out of line mode and stops echoing, so a key arrives
 # without Enter (an arrow key is the three bytes `27 91 65`..`68`); the terminal's
 # settings are put back before the call returns. Input that is not a terminal is
 # read as it is. Bytes come from the same stream as `read_line`, in order.
-fn __builtin_read_byte() !read_stdin_raw -> u8? { none }
+fn __builtin_read_byte() !read_stdin_raw -> u8? { None }
 # Erase everything on the terminal and put its cursor at the top left. The terminal
 # is told by the runtime, in the control sequence it understands: no `str` or
 # `char` can hold one, so this and `move_to` are the only ways to send it. Output
@@ -3524,24 +3524,24 @@ fn __builtin_now_nanos() !clock -> u64 { 0 }
 # to measure "how long"; use `now_nanos` for "when".
 fn __builtin_monotonic_now() !clock -> u64 { 0 }
 # Spawn `self` with `args` (no shell involved) and wait for it to finish:
-# `ok(ExecResult)` whenever it was actually launched, whatever it then exited
-# with; `err(message)` only if it couldn't be launched at all (not found,
+# `Ok(ExecResult)` whenever it was actually launched, whatever it then exited
+# with; `Err(message)` only if it couldn't be launched at all (not found,
 # permission denied, ...). `args` is a keyword parameter defaulting to no
 # arguments, so `"true".execute_program()` runs a bare program and
 # `"echo".execute_program(args = ["hi"])` passes argv.
 fn __builtin_execute_program(self: str, args: str[] = []) !execute_program -> __builtin_ExecResult!Error {
-    ok(__builtin_ExecResult { stdout: "", stderr: "", exit_code: 0 })
+    Ok(__builtin_ExecResult { stdout: "", stderr: "", exit_code: 0 })
 }
 
 # Request `self` (a URL) with HTTP GET and wait for the response, following redirects:
-# `ok(HttpResponse)` for any response the server gave, whatever its status (a 404 is an `ok`
-# response with `status == 404`); `err(message)` only when no response was produced (the
+# `Ok(HttpResponse)` for any response the server gave, whatever its status (a 404 is an `ok`
+# response with `status == 404`); `Err(message)` only when no response was produced (the
 # name did not resolve, the connection was refused, TLS failed, the request took longer than
 # `timeout_seconds`, or the body was not text: a `str` holds no NUL byte and only valid UTF-8).
 # `timeout_seconds` is a keyword parameter defaulting to 30, so `url.http_get()` waits at most
 # half a minute and `url.http_get(timeout_seconds = 5)` five seconds.
 fn __builtin_http_get(self: str, timeout_seconds: u64 = 30) !http_get -> __builtin_HttpResponse!Error {
-    ok(__builtin_HttpResponse { status: 0, headers: [], body: "" })
+    Ok(__builtin_HttpResponse { status: 0, headers: [], body: "" })
 }
 
 # Open a window titled `title` that shows `text`, and wait until it is closed. The program stops
@@ -3590,7 +3590,7 @@ fn __builtin_heap_str(self: str) -> str { self }
 fn __builtin_rope_str(self: str, other: str) -> str { self }
 # Internal: `inline_str`'s unchecked half. Content past the inline capacity has
 # no inline form and comes back untouched, so `inline_str` does the length check
-# and answers `none` rather than calling this with content that cannot fit.
+# and answers `None` rather than calling this with content that cannot fit.
 fn __builtin_pack_inline(self: str) -> str { self }
 # Internal: the bound `inline_str` checks against, so nothing hardcodes it.
 fn __builtin_inline_capacity() -> u64 { 0 }
@@ -3613,7 +3613,7 @@ fn __builtin_is_whitespace(self: char) -> bool { false }
 # True if `self` begins / ends with the pattern — `str` bytes or `T[]`
 # elements. The pattern is variadic: the sequence (a `str` for a `str`
 # receiver), one element, or an optional element; the empty pattern — `""`,
-# `[]`, `none` — always matches. Pass a single `char` when that is what is
+# `[]`, `None` — always matches. Pass a single `char` when that is what is
 # being asked (`s.starts_with('#')`, not a one-char str): the char shape is one
 # byte compare in the runtime, where a one-char `str` is a window compare. A str
 # receiver is dispatched in the checker / codegen (the `T[]` signature doesn't
@@ -3636,8 +3636,8 @@ fn __builtin_starts_with_at<T: any>(
 ) -> bool { false }
 # True if `self` contains the needle: a `T[]` (or `str`) needle matches as a
 # contiguous subsequence (substring), a `T` (or `char`) as a single element,
-# and a `T?` as its element when `some` — a `none` needle is nothing to find,
-# so it's `false` (unlike `starts_with`/`ends_with`, whose `none` pattern is
+# and a `T?` as its element when `some` — a `None` needle is nothing to find,
+# so it's `false` (unlike `starts_with`/`ends_with`, whose `None` pattern is
 # the empty pattern and matches). A str receiver is dispatched in the
 # checker / codegen (the `T[]` signature doesn't unify with `str`).
 fn __builtin_contains<T: any>(self: T[], needle: T[]) -> bool { false }
@@ -3674,15 +3674,15 @@ fn __builtin_is_some<T: any>(self: T?) -> bool { false }
 fn __builtin_is_space(self: char) -> bool { false }
 # Character classification: ASCII decimal digit ('0' through '9').
 fn __builtin_is_digit(self: char) -> bool { false }
-# ASCII decimal digit ('0'..'9') to its 0..9 value, `none` for any other char.
-fn __builtin_to_digit(self: char) -> i64? { none }
-# An integer as another integer type, `none` when its value does not fit. The
+# ASCII decimal digit ('0'..'9') to its 0..9 value, `None` for any other char.
+fn __builtin_to_digit(self: char) -> i64? { None }
+# An integer as another integer type, `None` when its value does not fit. The
 # target is the use site's: `let b: u8? = n.narrow();` asks for a `u8`, and
 # the checker locks that expected `u8?` onto the call (see `needs_lock`), as
 # it does a `to_set`'s order. With no integer optional expected there is no
 # target, which is an error. The one way to an integer type that cannot hold
 # every value of the source: a lossless widening needs no call at all.
-fn __builtin_narrow<T: any>(self: T) -> T? { none }
+fn __builtin_narrow<T: any>(self: T) -> T? { None }
 
 # Set ops: membership and union. `#{T}` in a signature takes a set of any
 # order, and a set *returned* takes the receiver's (see `inherit_set_order`).
@@ -3701,7 +3701,7 @@ fn __builtin_to_array<T: any>(self: #{T}) -> T[] { [] }
 fn __builtin_to_set<T: any>(self: T[]) -> #{T} { #{} }
 
 # Dict ops: lookup (none if absent), membership, and removal.
-fn __builtin_get<K: any, V: any>(self: #{K: V}, key: K) -> V? { none }
+fn __builtin_get<K: any, V: any>(self: #{K: V}, key: K) -> V? { None }
 # The entry-finding half of `get`: the address of the value bound to `key`, or 0. Made by known-constructor
 # elimination, never written.
 fn __builtin_dict_slot<K: any, V: any>(self: #{K: V}, key: K) -> u64 { 0 }
@@ -3730,8 +3730,8 @@ fn __builtin_insert_key<K: any, V: any>(
     value: V,
 ) {}
 
-# `map` also takes an optional receiver — `opt.map(f)` is `U?`, `some(f(v))`
-# for `some(v)` and `none` for `none` — which the checker and mono dispatch
+# `map` also takes an optional receiver — `opt.map(f)` is `U?`, `Some(f(v))`
+# for `Some(v)` and `None` for `None` — which the checker and mono dispatch
 # on the receiver's type; this signature is the array form the declaration
 # language can spell.
 fn __builtin_map<T: any, U: any>(self: T[], f: (T) -> U) -> U[] { [] }
@@ -3770,8 +3770,8 @@ fn __builtin_case_ordinal<T: variant>(self: T) -> u64 { 0 }
 fn __builtin_enum_dict_at<K: variant, V: any>(self: __builtin_EnumDict<K, V>, key: K) -> V {
     __builtin_enum_dict_at(self, key)
 }
-fn __builtin_first<T: any>(self: T[]) -> T? { none }
-fn __builtin_last<T: any>(self: T[]) -> T? { none }
+fn __builtin_first<T: any>(self: T[]) -> T? { None }
+fn __builtin_last<T: any>(self: T[]) -> T? { None }
 # `self` as the case `arm` stands for, granted without a test — see `Callee::AssumeCase`. A
 # signature only: the checker types the call, and `erase_refinements` then replaces it with its
 # argument, which is what it is at runtime.
@@ -3783,9 +3783,9 @@ fn __builtin_drop_first<T: any>(self: T[]) -> T[] { self }
 fn __builtin_drop_last<T: any>(self: T[]) -> T[] { self }
 fn __builtin_drop_n<T: any>(self: T[], n: u64) -> T[] { self }
 fn __builtin_drop_last_n<T: any>(self: T[], n: u64) -> T[] { self }
-# A copy of `self` with the element at `index` replaced by `value`, or `none` when
+# A copy of `self` with the element at `index` replaced by `value`, or `None` when
 # `index` is past the end: there is no element to replace, and `self[index]` is
-# `none` there too. Arrays have no element assignment because a write past the end
+# `None` there too. Arrays have no element assignment because a write past the end
 # has nowhere to go; this is the version that answers. The receiver is unchanged
 # as far as anything else can tell, but when `self` has no other owner — a fresh
 # array, or a binding at its last use — it is written in place and handed back,
@@ -3795,11 +3795,11 @@ fn __builtin_drop_last_n<T: any>(self: T[], n: u64) -> T[] { self }
 fn __builtin_with<T: any>(
     self: T[],
     # The element to replace, counted from 0; past the end there is none, and the answer is
-    # `none`.
+    # `None`.
     index: u64,
     # What the element becomes.
     value: T,
-) -> T[]? { none }
+) -> T[]? { None }
 # Replace the element at `index` with `value`, in place: `set xs.try_set(i, v);`.
 # When `index` is past the end there is no element to replace and `xs` is left as
 # it was — a write that misses does nothing, as removing a key that is not there
@@ -3855,7 +3855,7 @@ fn __builtin_reverse<T: any>(self: T[]) -> T[] { [] }
 # Ascending sort. `ord` restricts `T` to comparable elements (integer, char, or
 # str), enforced generically by the checker's bound-checking.
 fn __builtin_sort<T: ord>(self: T[]) -> T[] { [] }
-fn some<T: any>(x: T) -> T? { none }
+fn some<T: any>(x: T) -> T? { None }
 
 // Test-runner hooks. `__assert(cond, loc)` is what `assert(cond)` lowers to
 // inside a `.test({ .. })` body; the other three are called by the synthesized
@@ -3907,9 +3907,9 @@ fn __template_interp<T: any>(self: T) -> str { "" }
 /// valid AIPL, so each has a body that is never read. The side of a result that the argument
 /// does not supply is a type parameter of its own, which nothing in the call fixes.
 pub const PSEUDO_SIGNATURES: &str = r#"
-fn some<T: any>(self: T) -> T? { none }
-fn ok<T: any, E: any>(self: T) -> T!E { err(self) }
-fn err<E: any, T: any>(self: E) -> T!E { ok(self) }
+fn some<T: any>(self: T) -> T? { None }
+fn ok<T: any, E: any>(self: T) -> T!E { Err(self) }
+fn err<E: any, T: any>(self: E) -> T!E { Ok(self) }
 "#;
 
 /// `items` — the parsed [`BUILTIN_SIGNATURES`] — with a declaration added for every

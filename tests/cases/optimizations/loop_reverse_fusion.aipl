@@ -73,7 +73,7 @@ test({
             print(`{i}:{x}`);
         }
     };
-    assert(out == "200 199 198 \ncba\nsome(200)\n0:8\n1:7\n");
+    assert(out == "200 199 198 \ncba\nSome(200)\n0:8\n1:7\n");
 })
 --- report ---
 allocations       28

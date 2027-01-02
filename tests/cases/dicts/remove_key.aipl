@@ -54,7 +54,7 @@ test({
         // Down to empty, and still a dict.
         set d.remove_key("a");
         set d.remove_key("c");
-        print(`{d} {d.len()} {d.get("a") == none}`);
+        print(`{d} {d.len()} {d.get("a") == None}`);
 
         // Value semantics: a binding made before the removal keeps what was
         // removed. The dict is copied first because the removal would otherwise

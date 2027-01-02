@@ -56,13 +56,13 @@ import { is_empty } from lists;
 # either operand order.
 fn compound_of(self: BuiltinTag) -> Compound? {
     match (self) {
-        WrappingAdd => some(Compound { builtin: WrappingAddAssign, commutative: true }),
-        SaturatingAdd => some(Compound { builtin: SaturatingAddAssign, commutative: true }),
-        WrappingSub => some(Compound { builtin: WrappingSubAssign, commutative: false }),
-        SaturatingSub => some(Compound { builtin: SaturatingSubAssign, commutative: false }),
-        WrappingMul => some(Compound { builtin: WrappingMulAssign, commutative: true }),
-        SaturatingDivide => some(Compound { builtin: SaturatingDivideAssign, commutative: false }),
-        _ => none,
+        WrappingAdd => Some(Compound { builtin: WrappingAddAssign, commutative: true }),
+        SaturatingAdd => Some(Compound { builtin: SaturatingAddAssign, commutative: true }),
+        WrappingSub => Some(Compound { builtin: WrappingSubAssign, commutative: false }),
+        SaturatingSub => Some(Compound { builtin: SaturatingSubAssign, commutative: false }),
+        WrappingMul => Some(Compound { builtin: WrappingMulAssign, commutative: true }),
+        SaturatingDivide => Some(Compound { builtin: SaturatingDivideAssign, commutative: false }),
+        _ => None,
     }
 }
 
@@ -72,15 +72,15 @@ struct Compound { builtin: BuiltinTag, commutative: bool }
 pub fn compound_assign(self: Assign(target, value, _)) -> LintHit? {
     let name = target.place_text()?;
     // An operator use is a call of the builtin, whatever the file calls it.
-    let Call(callee, [left, right], ..) = value.kind else { return none; };
+    let Call(callee, [left, right], ..) = value.kind else { return None; };
     let Compound { builtin, commutative } = callee.builtin_tag()?.compound_of()?;
 
     // The receiver on the left works for every operator; on the right only where the operation is
     // commutative, since `k - x` and `k / x` are not accumulations of `x` at all.
     if (!left.is_same_place(target) && !(right.is_same_place(target) && commutative)) {
-        return none;
+        return None;
     };
-    some(LintHit {
+    Some(LintHit {
         named: [
             Named {
                 text: `"{name}" accumulates onto itself — use the compound form "set {name} `,

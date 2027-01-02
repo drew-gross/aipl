@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_collect_some.aipl</code></h1>
 
-      <div class="module-doc"><p>It is the other half of a map whose function may decline: <code>xs$read()</code> is a <code>T?[]</code>, one slot per element, and this keeps the answers. The elements stay in order, and the result is no longer than the receiver. A loop that pushes only when <code>if (let some(v) = f(x))</code> matches is this, written the long way.</p></div>
+      <div class="module-doc"><p>It is the other half of a map whose function may decline: <code>xs$read()</code> is a <code>T?[]</code>, one slot per element, and this keeps the answers. The elements stay in order, and the result is no longer than the receiver. A loop that pushes only when <code>if (let Some(v) = f(x))</code> matches is this, written the long way.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn collect_some&#60;T: any&#62;(self: T?[]) -&#62; T[]</code></pre>
 
-          <div class="doc"><p>The values inside the <code>some</code> elements of <code>self</code>, in order; the <code>none</code>s are dropped.</p></div>
+          <div class="doc"><p>The values inside the <code>some</code> elements of <code>self</code>, in order; the <code>None</code>s are dropped.</p></div>
 
 
 

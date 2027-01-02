@@ -26,8 +26,8 @@ test({
         print(`{by_char.contains_key('b')}`);
     };
     assert(out == """
-        some(27) none 3
-        some("last") 2
+        Some(27) None 3
+        Some("last") 2
         true
 
     """);

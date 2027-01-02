@@ -36,9 +36,9 @@ fn is_dotfile(name: str) -> bool { name.starts_with('.') && !name.ends_with('/')
     assert("hello".starts_with('h')); // char -> "h"
     assert(!"hello".starts_with('e')); // wrong first char
     assert("hello".ends_with('o')); // char suffix
-    assert("hello".starts_with(some('h'))); // some(char) -> "h"
-    assert("hello".starts_with(none)); // none -> "" always matches
-    assert("hello".ends_with(none));
+    assert("hello".starts_with(Some('h'))); // some(char) -> "h"
+    assert("hello".starts_with(None)); // none -> "" always matches
+    assert("hello".ends_with(None));
 
     // A heap view receiver (slice of a long string > 7 bytes).
     let v = "hello, world!"[7..]; // "world!"
@@ -63,8 +63,8 @@ fn is_dotfile(name: str) -> bool { name.starts_with('.') && !name.ends_with('/')
     assert("hello".starts_with_at("he", -1));
     // Variadic here too, and it reads a view receiver like the others.
     assert("hello".starts_with_at('l', 2));
-    assert("hello".starts_with_at(some('l'), 2));
-    assert("hello".starts_with_at(none, 2));
+    assert("hello".starts_with_at(Some('l'), 2));
+    assert("hello".starts_with_at(None, 2));
     assert(v.starts_with_at("rld", 2)); // "world!" from index 2
 
     assert(is_dotfile(".bashrc"));

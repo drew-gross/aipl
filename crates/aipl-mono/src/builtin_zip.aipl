@@ -22,7 +22,7 @@ pub fn zip<T: any, U: any, V: any>(
 ) -> V[] {
     mut out = [];
     for (let i, x : self) {
-        let some(y) = other[i] else { return out; };
+        let Some(y) = other[i] else { return out; };
         set out.push(with(x, y));
     }
     out

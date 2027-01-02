@@ -50,7 +50,7 @@ pub fn companion_files(src: str) -> Companion[]!str {
     if (path != "") {
         set out.push(Companion { path, contents: buf.trim_end_while(|c| c == '\n') });
     };
-    ok(out)
+    Ok(out)
 }.test({
     let one = """
         fn main() {}
@@ -124,18 +124,18 @@ pub fn companion_files(src: str) -> Companion[]!str {
 fn companion_path(header: str) -> str!str {
     let path = header["file:".len()..].trim();
     if (path == "") {
-        err("`file:` section needs a path: `--- file: path/to/it.aipl ---`")
+        Err("`file:` section needs a path: `--- file: path/to/it.aipl ---`")
     } else {
         if (path.contains("""\""")) {
-            err(```use "/" (not "\") in "file:" section paths: {path}```)
+            Err(```use "/" (not "\") in "file:" section paths: {path}```)
         } else {
-            ok(path)
+            Ok(path)
         }
     }
 }.test({
-    assert(companion_path("file: a.txt") == ok("a.txt"));
-    assert(companion_path("file:   spaced.txt   ") == ok("spaced.txt")); // trimmed
-    assert(companion_path("file: sub/b.txt") == ok("sub/b.txt")); // separators kept
+    assert(companion_path("file: a.txt") == Ok("a.txt"));
+    assert(companion_path("file:   spaced.txt   ") == Ok("spaced.txt")); // trimmed
+    assert(companion_path("file: sub/b.txt") == Ok("sub/b.txt")); // separators kept
     // Unusable paths are errors, not silent skips.
     assert(companion_path("file:").is_err_and(|e| e.starts_with("`file:` section needs a path")));
     assert(companion_path("file:    ").is_err_and(|e| e.starts_with(

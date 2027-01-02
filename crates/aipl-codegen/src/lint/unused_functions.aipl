@@ -137,7 +137,7 @@ fn mentions(self: Function) -> Mentions {
 
 # Whether the function `self` describes mentions `name` in a way that keeps it used.
 fn is_mention_of(self: Mentions, name: str) -> bool {
-    self.tested == some(name) || (self.owner != name && self.names.has(name))
+    self.tested == Some(name) || (self.owner != name && self.names.has(name))
 }
 
 # What is said of the function `name`.

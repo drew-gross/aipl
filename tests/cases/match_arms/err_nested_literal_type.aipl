@@ -4,17 +4,17 @@ import { print } from builtins;
 
 fn f(a: i64?) -> str {
     match (a) {
-        some("x") => "one",
+        Some("x") => "one",
         _ => "two",
     }
 }
 
 fn subject() !prints {
-    print(f(some(1)));
+    print(f(Some(1)));
 }
 --- check --compile ---
 error: string-literal pattern matches a str, not i64
  --> ./tests/cases/match_arms/err_nested_literal_type.aipl:7:9
   |
-7 |         some("x") => "one",
+7 |         Some("x") => "one",
   |         ^^^^^^^^^

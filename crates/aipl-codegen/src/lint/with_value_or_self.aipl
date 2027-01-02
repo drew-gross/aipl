@@ -27,11 +27,11 @@ import { is_empty } from lists;
 
 # The hit for `self`, when it is a `with(..)` the call falls back from to the array it replaces in.
 pub fn with_value_or_self(self: Call(callee, arguments, ..)) -> LintHit? {
-    if (callee != Builtin(ValueOr)) { return none; };
-    let [replaced, fallback] = arguments else { return none; };
-    let Call(Builtin(With), [receiver, _, _], ..) = replaced.kind else { return none; };
-    if (!receiver.same_place(fallback)) { return none; };
-    some(LintHit {
+    if (callee != Builtin(ValueOr)) { return None; };
+    let [replaced, fallback] = arguments else { return None; };
+    let Call(Builtin(With), [receiver, _, _], ..) = replaced.kind else { return None; };
+    if (!receiver.same_place(fallback)) { return None; };
+    Some(LintHit {
         named: [
             Named { text: "this `", builtin: ValueOr },
             Named {

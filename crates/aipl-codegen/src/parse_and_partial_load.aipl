@@ -60,20 +60,20 @@ pub fn parse_and_partial_load(src: str) -> PartialLoad!ParseFailure {
     let ParsedFile { program, allows, type_uses } = aipl_parse_surface_file(src)?;
     let hoisted = program.hoist_test_fns();
     let program = hoisted.promote_type_vars().desugar().map_err(|e| ParseFailure { errors: [e] })?;
-    ok(PartialLoad {
+    Ok(PartialLoad {
         program,
         lints: squelch(src, allows, lint(hoisted.resolve_callees())),
         type_uses,
     })
 }.test({
     let shaped = parse_and_partial_load(
-        "fn f(o: i64?) -> bool { match (o) { some(v) => v > 1, none => false } }",
+        "fn f(o: i64?) -> bool { match (o) { Some(v) => v > 1, None => false } }",
     )?;
     assert(shaped.lints$span.len() == 1);
 
     // An `#[allow]` on the hit's line keeps it; one on any other line squelches nothing.
     let kept = parse_and_partial_load(
-        "fn f(o: i64?) -> bool { match (o) { some(v) => v > 1, none => false } } #[allow]",
+        "fn f(o: i64?) -> bool { match (o) { Some(v) => v > 1, None => false } } #[allow]",
     )?;
     assert(kept.lints.is_empty());
     let stale = parse_and_partial_load("fn f() { } #[allow]")?;
@@ -146,7 +146,7 @@ pub fn parse_and_partial_load(src: str) -> PartialLoad!ParseFailure {
 # so nothing on that side has to decide that from the name it was written with.
 pub fn parse_and_resolve(src: str) -> PartialLoad!ParseFailure {
     let load = parse_and_partial_load(src)?;
-    ok(PartialLoad { ..load, program: load.program.resolve_callees(implemented=true) })
+    Ok(PartialLoad { ..load, program: load.program.resolve_callees(implemented=true) })
 }.test({
     // A call to a builtin imported under another name is to that builtin, one to the file's own
     // function is to it, and a call through a local that holds a function says so.
@@ -169,7 +169,7 @@ pub fn parse_and_resolve(src: str) -> PartialLoad!ParseFailure {
 # which only the loader knows. The lints have read the program as written by then.
 pub fn parse_and_bake(src: str, label: str) -> PartialLoad!ParseFailure {
     let load = parse_and_partial_load(src)?;
-    ok(PartialLoad { ..load, program: load.program.baked(src, label) })
+    Ok(PartialLoad { ..load, program: load.program.baked(src, label) })
 }.test({
     // A test's `assert` carries the place it was written, behind the file's name.
     let PartialLoad { program } = parse_and_bake("fn f() { }.test({ assert(true); })", "./f.aipl")?;

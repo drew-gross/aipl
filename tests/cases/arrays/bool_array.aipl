@@ -17,5 +17,5 @@ fn count_true(bs: bool[]) -> i64 {
     assert(len(bs) == 4);
     // Indexing yields an optional element.
     assert(bs[1]? == false);
-    assert(bs[9] == none);
+    assert(bs[9] == None);
 })

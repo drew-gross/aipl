@@ -35,18 +35,18 @@ fn reduction_steps() -> (str, str)[] {
 # `<T: ord>(self: T, other: T) -> T` makes `<T: ord>(self: T[]) -> T?`. A step that is not declared,
 # or is not of the shape `(A, A) -> A`, is a fault in the table, and is said to be.
 fn reduction_declared(name: str, step: str, declared: Function[]) -> Function!str {
-    let some(found) = declared.find_if(|function| function.name.text == step) else {
-        return err(
+    let Some(found) = declared.find_if(|function| function.name.text == step) else {
+        return Err(
             `{name} is a reduction by {step}, which has no declaration to take its signature from`,
         );
     };
     let [first, second] = found.sig.params.ordered() else {
-        return err(`{name}'s step {step} must have the shape (A, A) -> A`);
+        return Err(`{name}'s step {step} must have the shape (A, A) -> A`);
     };
-    if (first.ty != second.ty || found.sig.return_ty != some(first.ty)) {
-        return err(`{name}'s step {step} must have the shape (A, A) -> A`);
+    if (first.ty != second.ty || found.sig.return_ty != Some(first.ty)) {
+        return Err(`{name}'s step {step} must have the shape (A, A) -> A`);
     };
-    ok(Function {
+    Ok(Function {
         name: SpanStr { text: name, span: 0..0 },
         visibility: BuiltinDeclaration,
         sig: Signature {
@@ -58,19 +58,19 @@ fn reduction_declared(name: str, step: str, declared: Function[]) -> Function!st
                         ty: Array(first.ty),
                         mutable: false,
                         arity: One,
-                        default: none,
+                        default: None,
                         implicit_some: false,
                     },
                 ],
             },
             effects: found.sig.effects,
-            return_ty: some(Optional(first.ty)),
+            return_ty: Some(Optional(first.ty)),
             is_method: true,
         },
-        // A declaration only: the checker reads the signature, and the body is never run. `none`
+        // A declaration only: the checker reads the signature, and the body is never run. `None`
         // is a well-typed body for an optional result.
         body: NoneLiteral.at(0..0),
-        doc: none,
+        doc: None,
     })
 }
 
@@ -89,7 +89,7 @@ pub fn builtin_declarations(signatures: str) -> DeclaredItem[]!str {
     for (let (name, step) : reduction_steps()) {
         set items.push(LoweredFn(reduction_declared(name, step, functions)?));
     }
-    ok(items)
+    Ok(items)
 }.test({
     let items = builtin_declarations("""
         fn __builtin_min<T: ord>(self: T, other: T) -> T { self }

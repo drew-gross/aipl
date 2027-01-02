@@ -11,7 +11,7 @@ fn is_lone<T: any>(xs: T[]) -> bool { xs.len() == 1 }
 
 fn pair<A: any, B: any>(a: A, b: B) -> (A, B) { (a, b) }
 
-fn checked<T: any>(x: T) -> T!str { ok(x) }
+fn checked<T: any>(x: T) -> T!str { Ok(x) }
 
 // A user-defined higher-order function takes one the same way.
 fn twice<T: any>(x: T, f: (T) -> T) -> T { f(f(x)) }
@@ -36,8 +36,8 @@ test({
         print(`{[[1], [2, 3], [4]].filter(is_lone)}`);
         print(`{zip([1, 2], ["x", "y"], with=pair)}`);
         match ([1, 2].try_map(checked)) {
-            ok(xs) => print(`{xs}`),
-            err(e) => print(e),
+            Ok(xs) => print(`{xs}`),
+            Err(e) => print(e),
         };
         print(`{twice(1, add_one)}`);
         // A generic function forwarded to a generic parameter.

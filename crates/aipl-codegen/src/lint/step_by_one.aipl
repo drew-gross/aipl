@@ -56,29 +56,29 @@ struct Step { builtin: BuiltinTag, adds: bool, commutative: bool }
 # The step the operator builtin `self` becomes, if it adds or subtracts.
 pub fn step_of(self: BuiltinTag) -> Step? {
     match (self) {
-        WrappingAdd => some(Step { builtin: WrappingIncrement, adds: true, commutative: true }),
-        SaturatingAdd => some(Step { builtin: SaturatingIncrement, adds: true, commutative: true }),
-        WrappingAddAssign => some(Step {
+        WrappingAdd => Some(Step { builtin: WrappingIncrement, adds: true, commutative: true }),
+        SaturatingAdd => Some(Step { builtin: SaturatingIncrement, adds: true, commutative: true }),
+        WrappingAddAssign => Some(Step {
             builtin: WrappingIncrement,
             adds: true,
             commutative: false,
         }),
-        SaturatingAddAssign => some(Step {
+        SaturatingAddAssign => Some(Step {
             builtin: SaturatingIncrement,
             adds: true,
             commutative: false,
         }),
-        WrappingSub | WrappingSubAssign => some(Step {
+        WrappingSub | WrappingSubAssign => Some(Step {
             builtin: WrappingDecrement,
             adds: false,
             commutative: false,
         }),
-        SaturatingSub | SaturatingSubAssign => some(Step {
+        SaturatingSub | SaturatingSubAssign => Some(Step {
             builtin: SaturatingDecrement,
             adds: false,
             commutative: false,
         }),
-        _ => none,
+        _ => None,
     }
 }
 
@@ -88,7 +88,7 @@ pub fn step_by_one(self: Assign(target, value, _)) -> LintHit? {
 
     // An operator use is a call of the builtin, whatever the file calls it: `+` and `+=` want
     // different advice and are told apart by their tags.
-    let Call(callee, [left, right], ..) = value.kind else { return none; };
+    let Call(callee, [left, right], ..) = value.kind else { return None; };
     let Step { builtin, adds, commutative } = callee.builtin_tag()?.step_of()?;
     let stepped = if (left.is_same_place(target)) {
         right.is_one()
@@ -97,13 +97,13 @@ pub fn step_by_one(self: Assign(target, value, _)) -> LintHit? {
         // `x`, `1 - x` does not subtract one from it.
         commutative && left.is_one() && right.is_same_place(target)
     };
-    if (!stepped) { return none; };
+    if (!stepped) { return None; };
     let (what, form) = if (adds) {
         (`adding 1 to "{name}"`, "increment")
     } else {
         (`subtracting 1 from "{name}"`, "decrement")
     };
-    some(LintHit {
+    Some(LintHit {
         named: [Named { text: `{what} — use the {form} form "set {name}`, builtin }],
         tail: `;"`,
     })

@@ -15,9 +15,9 @@ pub fn fill_or_add_sections_file(
     write_string_to_file(path, fill_or_add_sections(contents, fills))
 }.test({
     // Stand-in files: a read that fails, and a read-then-write round trip.
-    shim read_files { read_file_to_string = |path| err("could not read file") } {
-        shim write_files { write_string_to_file = |path, contents| ok() } {
-            assert(fill_or_add_sections_file("no_such_file_xyz_12345.aipl", #{"foo": "bar"}) == err(
+    shim read_files { read_file_to_string = |path| Err("could not read file") } {
+        shim write_files { write_string_to_file = |path, contents| Ok() } {
+            assert(fill_or_add_sections_file("no_such_file_xyz_12345.aipl", #{"foo": "bar"}) == Err(
                 "could not read file",
             ));
         };
@@ -26,11 +26,11 @@ pub fn fill_or_add_sections_file(
     shim write_files {
         write_string_to_file = |path, contents| {
             set written.push(contents);
-            ok()
+            Ok()
         },
     } {
-        shim read_files { read_file_to_string = |path| ok("fn f() {}\n") } {
-            assert(fill_or_add_sections_file("x.aipl", #{"stdout": "hi"}) == ok());
+        shim read_files { read_file_to_string = |path| Ok("fn f() {}\n") } {
+            assert(fill_or_add_sections_file("x.aipl", #{"stdout": "hi"}) == Ok());
         };
     };
     assert(written == [fill_or_add_sections("fn f() {}\n", #{"stdout": "hi"})]);

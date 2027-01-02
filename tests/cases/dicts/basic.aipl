@@ -12,8 +12,8 @@ fn ints() -> #{i64: str} { #{1: "one", 2: "two", 3: "three"} }.test({
     assert(len(d) == 3);
     assert(d.get(2)? == "two");
     assert(d.get(2)? == "two");
-    assert(d.get(9) == none); // absent
-    assert(d.get(9) == none);
+    assert(d.get(9) == None); // absent
+    assert(d.get(9) == None);
     assert(d.contains_key(1));
     assert(!d.contains_key(9));
 })
@@ -39,6 +39,6 @@ fn dedup() -> #{i64: str} {
 fn make_empty() -> #{i64: str} { #{} }.test({
     let d = make_empty();
     assert(d.is_empty());
-    assert(d.get(1) == none); // absent
-    assert(d.get(1) == none);
+    assert(d.get(1) == None); // absent
+    assert(d.get(1) == None);
 })

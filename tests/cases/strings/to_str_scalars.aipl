@@ -24,7 +24,7 @@ test({
         print(to_str('c')); // c
         print(to_str("hi")); // hi
         print(to_str(["a", "b"])); // ["a", "b"]
-        print(to_str(some('c'))); // some('c')
+        print(to_str(Some('c'))); // some('c')
         print((1 + 2).to_str()); // 3 (method form)
         print(`x = {5}`); // x = 5
     };
@@ -36,7 +36,7 @@ test({
         c
         hi
         ["a", "b"]
-        some('c')
+        Some('c')
         3
         x = 5
 

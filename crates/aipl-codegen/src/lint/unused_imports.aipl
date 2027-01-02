@@ -67,7 +67,7 @@ pub fn unused_imports(program: Program) -> LintHit[] {
         """
             import { Q, R, some } from "../other.aipl";
             fn f(x: i64) -> i64 {
-                if (let some(v) = x) { v } else { match (x) { Q.Z => 1, _ => 2 } }
+                if (let Some(v) = x) { v } else { match (x) { Q.Z => 1, _ => 2 } }
             }
         """,
         unused_imports,

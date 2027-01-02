@@ -108,7 +108,7 @@ fn record_text(self: Record { win, loss, draw }) -> str { `{win}-{loss}-{draw}` 
 })
 
 # What a cell centred on (`x`, `y`) shows of `self`: its win rate and, smaller beneath, its record.
-# An archetype against itself (`none`) and a pairing that never met show only a `-`.
+# An archetype against itself (`None`) and a pairing that never met show only a `-`.
 fn cell_labels(
     # The cell's centre across.
     x: u64,
@@ -116,17 +116,17 @@ fn cell_labels(
     y: u64,
     self: Record?,
 ) -> str {
-    let some(record) = self else { return `<text x="{x}" y="{y}">-</text>`; };
+    let Some(record) = self else { return `<text x="{x}" y="{y}">-</text>`; };
     if (record.win + record.loss + record.draw == 0) { return `<text x="{x}" y="{y}">-</text>`; };
     `<text x="{x}" y="{y - 7}">{record.rate_text()}</text><text class="detail" x="{x}" y="{y + 9}">{record.record_text()}</text>`
 }.test({
-    assert(cell_labels(10, 20, none) == `<text x="10" y="20">-</text>`);
-    assert(cell_labels(10, 20, some(Record {})) == `<text x="10" y="20">-</text>`);
+    assert(cell_labels(10, 20, None) == `<text x="10" y="20">-</text>`);
+    assert(cell_labels(10, 20, Some(Record {})) == `<text x="10" y="20">-</text>`);
     assert(
         cell_labels(
             10,
             20,
-            some(Record { win: 3, draw: 1 }),
+            Some(Record { win: 3, draw: 1 }),
         ) == `<text x="10" y="13">88%</text><text class="detail" x="10" y="29">3-0-1</text>`,
     );
 })
@@ -140,25 +140,25 @@ fn describe(
     cell: Cell?,
 ) -> str {
     match (cell) {
-        some(found) => `{row} vs {column}: {found.record.rate_text()} ({found.record.record_text()})`,
-        none => `{row} against itself is not counted`,
+        Some(found) => `{row} vs {column}: {found.record.rate_text()} ({found.record.record_text()})`,
+        None => `{row} against itself is not counted`,
     }
 }.test({
     assert(
         describe(
             "A",
             "B",
-            some(Cell { record: Record { win: 2, loss: 1 }, rounds: [], brackets: [] }),
+            Some(Cell { record: Record { win: 2, loss: 1 }, rounds: [], brackets: [] }),
         ) == "A vs B: 67% (2-1-0)",
     );
     assert(
         describe(
             "A",
             "B",
-            some(Cell { record: Record { draw: 1 }, rounds: [Record {}], brackets: [] }),
+            Some(Cell { record: Record { draw: 1 }, rounds: [Record {}], brackets: [] }),
         ) == "A vs B: 50% (0-0-1)",
     );
-    assert(describe("A", "A", none) == "A against itself is not counted");
+    assert(describe("A", "A", None) == "A against itself is not counted");
 })
 
 # What the panel shows of the cell, as the attributes it carries: the `title`, a `summary` of
@@ -1164,10 +1164,10 @@ pub fn winrate_svg(self: Matrix, name: str) -> str {
             games,
         );
         set parts.push(
-            `<g class="cell overall"{hidden} data-row="{row}" data-info="{overall_info}" {overall_panel}><title>{overall_info}</title><rect x="{overall_left}" y="{y}" width="{CELL}" height="{CELL}" fill="{total.record.colour()}"/>{cell_labels(overall_left + CELL / 2, y + CELL / 2, some(total.record))}</g>`,
+            `<g class="cell overall"{hidden} data-row="{row}" data-info="{overall_info}" {overall_panel}><title>{overall_info}</title><rect x="{overall_left}" y="{y}" width="{CELL}" height="{CELL}" fill="{total.record.colour()}"/>{cell_labels(overall_left + CELL / 2, y + CELL / 2, Some(total.record))}</g>`,
         );
         set parts.push(
-            `<g class="cell projected"{hidden} data-row="{row}"><title>{row_name.xml_escape()} without the removed archetypes' matches</title><rect x="{projected_left}" y="{y}" width="{CELL}" height="{CELL}" fill="{total.record.colour()}"/>{cell_labels(projected_left + CELL / 2, y + CELL / 2, some(total.record))}</g>`,
+            `<g class="cell projected"{hidden} data-row="{row}"><title>{row_name.xml_escape()} without the removed archetypes' matches</title><rect x="{projected_left}" y="{y}" width="{CELL}" height="{CELL}" fill="{total.record.colour()}"/>{cell_labels(projected_left + CELL / 2, y + CELL / 2, Some(total.record))}</g>`,
         );
         for (let column, cell : row_cells[row].value_or([])) {
             let column_name = names[column].value_or("");
@@ -1175,18 +1175,18 @@ pub fn winrate_svg(self: Matrix, name: str) -> str {
             let x = grid_left + column * CELL;
             let fill = cell$record.value_or(Record {}).colour();
             let attributes = match (cell) {
-                some(found) => panel_attributes(
+                Some(found) => panel_attributes(
                     `{row_name} vs {column_name}`,
                     found,
                     shown,
                     slot_matches,
                     games,
                 ),
-                none => `data-title="{row_name.xml_escape()} against itself" data-summary="Not counted: every match between two decks of it is a win for one and a loss for the other." data-rounds="" data-brackets=""`,
+                None => `data-title="{row_name.xml_escape()} against itself" data-summary="Not counted: every match between two decks of it is a win for one and a loss for the other." data-rounds="" data-brackets=""`,
             };
             let shown_cell = cell$record;
             set parts.push(
-                `<g class="cell"{hidden} data-row="{row}" data-column="{column}" data-info="{info}" {attributes}><title>{info}</title><rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" fill="{if (cell == none) { "rgb(255,255,255)" } else { fill }}"/>{cell_labels(x + CELL / 2, y + CELL / 2, shown_cell)}</g>`,
+                `<g class="cell"{hidden} data-row="{row}" data-column="{column}" data-info="{info}" {attributes}><title>{info}</title><rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" fill="{if (cell == None) { "rgb(255,255,255)" } else { fill }}"/>{cell_labels(x + CELL / 2, y + CELL / 2, shown_cell)}</g>`,
             );
         }
     }
@@ -1215,20 +1215,20 @@ pub fn winrate_svg(self: Matrix, name: str) -> str {
         brackets: [Bracket { win: 0, loss: 0 }],
         rows: [
             [
-                none,
-                some(Cell {
+                None,
+                Some(Cell {
                     record: Record { win: 1 },
                     rounds: [Record { win: 1 }, Record {}],
                     brackets: [Record { win: 1 }],
                 }),
             ],
             [
-                some(Cell {
+                Some(Cell {
                     record: Record { loss: 1 },
                     rounds: [Record { loss: 1 }, Record {}],
                     brackets: [Record {}],
                 }),
-                none,
+                None,
             ],
         ],
         overall: [
@@ -1320,7 +1320,7 @@ pub fn winrate_svg(self: Matrix, name: str) -> str {
         name: "X & Y",
         definition: "Z",
         count: 2,
-        cells: [some(Cell { record: Record { win: 1 }, rounds: [], brackets: [] }), none],
+        cells: [Some(Cell { record: Record { win: 1 }, rounds: [], brackets: [] }), None],
         overall: Cell { record: Record { win: 1 }, rounds: [], brackets: [] },
     };
     let expandable = winrate_svg(Matrix { ..matrix, sub_archetypes: [sub] }, "m");

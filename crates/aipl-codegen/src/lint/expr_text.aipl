@@ -125,7 +125,7 @@ pub fn expr_text(self: Expr) -> str {
         Str(text) => text.escaped_quoted('"').requote(),
         Char(c) => `{c}`.escaped_quoted('\''),
         Ident(name, _) | UnresolvedName(name) => name,
-        NoneLiteral => "none",
+        NoneLiteral => "None",
         Continue => "continue",
         Unit => "()",
         Call(..) => k.call_text(),
@@ -145,8 +145,8 @@ pub fn expr_text(self: Expr) -> str {
         TypeArgs(inner, types) => `{inner.operand_text()}{types.written_type_args()}`,
         Field(receiver, name) => `{receiver.operand_text()}.{name.slot_shown()}`,
         Projection(receiver, name, args, type_args, _, kwargs) => match (args) {
-            none => `{receiver.operand_text()}${name.slot_shown()}`,
-            some(arguments) => {
+            None => `{receiver.operand_text()}${name.slot_shown()}`,
+            Some(arguments) => {
                 let written = if (type_args.is_empty()) {
                     ""
                 } else {
@@ -217,7 +217,7 @@ pub fn expr_text(self: Expr) -> str {
     assert(text("true")? == ["true"]);
     assert(text("p.a.b")? == ["p.a.b"]);
     assert(text("t.0")? == ["t.0"]);
-    assert(text("none")? == ["none"]);
+    assert(text("None")? == ["None"]);
 
     // Strings are written the way the formatter spells them, chars with the escapes their text needs.
     assert(text(`"a b"`)? == [`"a b"`]);
@@ -274,10 +274,10 @@ pub fn expr_text(self: Expr) -> str {
         "if (c) { a } else if (d) { b } else { e }",
     ]);
     assert(text("(if (c) { a } else { b }).f()")? == ["(if (c) { a } else { b }).f()"]);
-    assert(text("if (let some(v) = o) { v } else { 0 }")? == [
-        "if (let some(v) = o) { v } else { 0 }",
+    assert(text("if (let Some(v) = o) { v } else { 0 }")? == [
+        "if (let Some(v) = o) { v } else { 0 }",
     ]);
-    assert(text("match (x) { some(v) => v, _ => 0 }")? == ["match (x) { some(v) => v, _ => 0 }"]);
+    assert(text("match (x) { Some(v) => v, _ => 0 }")? == ["match (x) { Some(v) => v, _ => 0 }"]);
     assert(text("""match (s) { "a" => 1, _ => 2 }""")? == ["""match (s) { "a" => 1, _ => 2 }"""]);
     assert(text("|x| { let y = x; y }")? == ["|x| { let y = x; y }"]);
     assert(text("|x| { mut y: i64 = x; set y++; y }")? == ["|x| { mut y: i64 = x; set y++; y }"]);
@@ -292,22 +292,22 @@ pub fn expr_text(self: Expr) -> str {
     assert(text("|x| { return x; }")? == ["|x| { return x; }"]);
     assert(text("|x| { let (a, b) = x; a }")? == ["|x| { let (a, b) = x; a }"]);
     assert(text("|x| { if (c) { f(x); } }")? == ["|x| if (c) { f(x); }"]);
-    assert(text("|x| { match (x) { some(v) => { f(v); }, _ => {} }; }")? == [
-        "|x| { match (x) { some(v) => { f(v); }, _ => {} }; }",
+    assert(text("|x| { match (x) { Some(v) => { f(v); }, _ => {} }; }")? == [
+        "|x| { match (x) { Some(v) => { f(v); }, _ => {} }; }",
     ]);
     assert(text("|x| { shim prints { print = f } { g(x); }; }")? == [
         "|x| { shim prints { print = f } { g(x); }; }",
     ]);
     // An indexed assignment is written as it was, with the handler braced.
-    assert(text("|x| { set xs[i] = x else { return none; }; }")? == [
-        "|x| { set xs[i] = x else { return none; }; }",
+    assert(text("|x| { set xs[i] = x else { return None; }; }")? == [
+        "|x| { set xs[i] = x else { return None; }; }",
     ]);
     // A template is written as it was, its text runs escaped.
     assert(text("`a{x}b`")? == ["`a{x}b`"]);
     assert(text("""`{x}\{`""")? == ["""`{x}\{`"""]);
     // `let .. else` is the `if let` the parser made of it.
-    assert(text("|x| { let Circle(r) = x else { return none; }; r }")? == [
-        "|x| if (let Circle(r) = x) { r } else { return none; }",
+    assert(text("|x| { let Circle(r) = x else { return None; }; r }")? == [
+        "|x| if (let Circle(r) = x) { r } else { return None; }",
     ]);
 })
 
@@ -387,7 +387,7 @@ fn keyword_text(self: KeywordArgument, name: str) -> str {
 # otherwise, with its type arguments (`::<T>`, or nothing) after the name.
 fn call_text(self: Call(callee, args, written, method_style, kwargs, type_args)) -> str {
     let types = type_args.written_type_args();
-    let some(name) = written else { return callee.synthesized_call_text(args, kwargs, types); };
+    let Some(name) = written else { return callee.synthesized_call_text(args, kwargs, types); };
     name.spelled_call_text(args, kwargs, method_style, types)
 }
 
@@ -424,7 +424,7 @@ fn synthesized_call_text(
     type_args: str,
 ) -> str {
     if (self == Builtin(ErrorOf)) {
-        if (let some(operand) = args.first()) { return `{operand.operand_text()}!`; };
+        if (let Some(operand) = args.first()) { return `{operand.operand_text()}!`; };
     };
     self.internal_name().plain_call_text(args, kwargs, false, type_args)
 }
@@ -547,7 +547,7 @@ fn statement_text(self: Expr) -> str {
 fn set_text(self: Expr, value: Expr) -> str {
     let target = self.expr_text();
     let longhand = `set {target} = {value.expr_text()};`;
-    let Call(_, args, some(name), method_style, ..) = value.kind else { return longhand; };
+    let Call(_, args, Some(name), method_style, ..) = value.kind else { return longhand; };
     match (args) {
         [receiver, ..] => if (receiver.expr_text() != target) {
             longhand
@@ -584,11 +584,11 @@ fn arm_text(self: MatchArm) -> str { `{self.pattern.pat_text()} => {self.body.bo
 
 # The `: T` that follows a binding annotated with a type.
 fn annotation_text(self: SuperType?) -> str {
-    if (let some(ty) = self) { `: {ty.type_text()}` } else { "" }
+    if (let Some(ty) = self) { `: {ty.type_text()}` } else { "" }
 }
 
 # What a loop's index binder adds before the element binder: `i, `.
-fn index_text(self: str?) -> str { if (let some(index) = self) { `{index}, ` } else { "" } }
+fn index_text(self: str?) -> str { if (let Some(index) = self) { `{index}, ` } else { "" } }
 
 # What a `let`, a `for` or a parameter binds, as written.
 pub fn binding_text(self: Binding) -> str {
@@ -602,8 +602,8 @@ pub fn binding_text(self: Binding) -> str {
 fn captures_text(self: Capture[]) -> str {
     if (self.is_empty()) { return ""; };
     let entries = self.map(|Capture { init as c_init, name }| match (c_init) {
-        some(init) => `mut {name} = {init.expr_text()}`,
-        none => `mut {name}`,
+        Some(init) => `mut {name} = {init.expr_text()}`,
+        None => `mut {name}`,
     });
     `[{entries.join(sep=", ")}] `
 }

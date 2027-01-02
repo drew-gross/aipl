@@ -4,12 +4,12 @@ import { collect_ok } from lists;
 import { set_map } from sets;
 
 fn f(xs: #{str}) -> u64 {
-    for (let x : xs.set_map(some).collect_ok()) {}
+    for (let x : xs.set_map(Some).collect_ok()) {}
     0
 }
 --- check --compile ---
 error: an argument to "collect_ok": str? is not _!_
  --> ./tests/cases/generics/err_unsettled_type_shows_as_hole.aipl:7:18
   |
-7 |     for (let x : xs.set_map(some).collect_ok()) {}
+7 |     for (let x : xs.set_map(Some).collect_ok()) {}
   |                  ^^^^^^^^^^^^^^^^

@@ -30,14 +30,14 @@ pub fn value_block_close(self: str, base: u64, open: u64, Expr { kind, span }) -
     let needs_braces = matches (kind) {
         Let(..) | Assign(..) | Seq(..) | For(..) | While(..) | Return(..)
     };
-    if (needs_braces) { return none; };
+    if (needs_braces) { return None; };
     // A body with no text of its own (an empty block) is not a value written between braces.
-    if (span.start < base + open + 1) { return none; };
+    if (span.start < base + open + 1) { return None; };
     // Anything but blanks between the braces and the value is a comment.
-    if (self[open + 1..span.start - base].trim_while(is_whitespace) != "") { return none; };
+    if (self[open + 1..span.start - base].trim_while(is_whitespace) != "") { return None; };
     let close = self.blank_end(span.end - base);
-    if (!self[close..].starts_with("}")) { return none; };
-    some(close)
+    if (!self[close..].starts_with("}")) { return None; };
+    Some(close)
 }
 
 # The index in `self` of the first character at or after `start` that is not blank.

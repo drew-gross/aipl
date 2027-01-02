@@ -114,7 +114,7 @@ pub struct Expr<K = ExprKind> {
     value_span: Span,
     name_span: Span,
     source: str,
-    written: WrittenNames? = none,
+    written: WrittenNames? = None,
 }
 
 # One field of a struct literal. A `..base` spread rides as an init with an
@@ -140,7 +140,7 @@ pub struct LambdaParam {
     # The annotation from `|x: i64| ..`, absent for the bare `|x| ..` form.
     ty: SuperType?,
     span: Span,
-    written: WrittenNames? = none,
+    written: WrittenNames? = None,
 }
 
 # One entry of the capture list in front of a lambda, `[mut total, mut n = 0] |x| ..`: a variable
@@ -156,7 +156,7 @@ pub struct KeywordArgument { value: Expr, forwarded: bool, span: Span, name_span
 
 # The name of the parameter `self` lowers to: see `name_at`.
 pub fn synthesized_name(self: LambdaParam) -> str { self.binding.name_at(self.span) }.test({
-    let plain = LambdaParam { binding: Name("x"), ty: none, span: 4..5 };
+    let plain = LambdaParam { binding: Name("x"), ty: None, span: 4..5 };
     assert(plain.synthesized_name() == "x");
     assert(LambdaParam { ..plain, binding: ByTuple(["a", "b"]) }.synthesized_name() == "__tpat$4");
     assert(LambdaParam { ..plain, binding: ByCase("W", ["c"]) }.synthesized_name() == "__cpat$4");
@@ -191,7 +191,7 @@ pub fn name_at(self: Binding, Span { start }) -> str {
 
 # One name as it is written in a pattern, and where. A case written after a variant
 # (`Shape.Circle`) also names the `owner` it was qualified by.
-pub struct WrittenName { text: str, span: Span, owner: str? = none }
+pub struct WrittenName { text: str, span: Span, owner: str? = None }
 
 # One entry of a braced list that can rename what it names, as written: `a` or `a as b`. An import
 # list (`{ map, len as size }`) and a struct pattern (`P { x, y as py }`) read the same way: `name`
@@ -206,12 +206,12 @@ pub fn bound(self: AliasableEntry) -> SpanStr { self.alias.value_or(self.name) }
 })
 
 # The entry that writes `text` with no alias, and no place.
-pub fn entry(text: str) -> AliasableEntry { name: SpanStr { text, span: 0..0 }, alias: none }
+pub fn entry(text: str) -> AliasableEntry { name: SpanStr { text, span: 0..0 }, alias: None }
 
 # The entry that writes `text as alias`, and no place.
 pub fn renamed(text: str, alias: str) -> AliasableEntry {
     name: SpanStr { text, span: 0..0 },
-    alias: some(SpanStr { text: alias, span: 0..0 }),
+    alias: Some(SpanStr { text: alias, span: 0..0 }),
 }
 
 # The entry as one line: `a`, or `a as b` when it is renamed.
@@ -251,7 +251,7 @@ pub fn binder_span(self: WrittenNames, text: str) -> Span {
     self.structs.join().find_if(|entry| entry.bound().text == text)$bound()$span.value_or(0..0)
 }.test({
     let direct = WrittenName { text: "a", span: 1..2 };
-    let inner = AliasableEntry { name: SpanStr { text: "x", span: 6..7 }, alias: none };
+    let inner = AliasableEntry { name: SpanStr { text: "x", span: 6..7 }, alias: None };
     let names = WrittenNames { cases: [], binders: [direct], structs: [[inner]] };
     assert(names.binder_span("a") == 1..2);
     assert(names.binder_span("x") == 6..7);
@@ -276,7 +276,7 @@ pub struct MatchArm {
     # everything it does.
     span: Span,
     # Where the pattern's names are written.
-    written: WrittenNames? = none,
+    written: WrittenNames? = None,
 }
 
 # Where `self`'s pattern writes its names; nothing for an arm a pass made up.
@@ -290,7 +290,7 @@ pub fn names_written(self: MatchArm) -> WrittenNames {
         binders: [],
         structs: [],
     };
-    assert(MatchArm { ..arm, written: some(named) }.names_written() == named);
+    assert(MatchArm { ..arm, written: Some(named) }.names_written() == named);
 })
 
 # An expression, as `aipl_syntax::ast::ExprKind` is on the Rust side.
@@ -333,9 +333,9 @@ pub variant ExprKind =
         callee: Callee,
         # The arguments in order, the receiver first for a `method_style` call.
         args: Expr[],
-        # What the file wrote for the call, `none` for one the compiler made. The name a function
+        # What the file wrote for the call, `None` for one the compiler made. The name a function
         # needs to be linked under is made from the callee where it is needed, not recorded here.
-        name: str? = none,
+        name: str? = None,
         # `recv.f(a)` rather than `f(recv, a)`.
         method_style: bool = false,
         # The keyword arguments the call was written with, by name, after the positional ones. The
@@ -350,7 +350,7 @@ pub variant ExprKind =
     | PositionalCall(
         callee: Callee,
         args: Expr[],
-        name: str? = none,
+        name: str? = None,
         method_style: bool = false,
         type_args: SuperType[] = []
     )
@@ -367,7 +367,7 @@ pub variant ExprKind =
         # The rest of the block.
         body: Expr,
         # The annotation, when one was written (`let name: T = value;`).
-        ty: SuperType? = none,
+        ty: SuperType? = None,
         # `mut name = value; body` rather than `let`.
         mutable: bool = false
     )
@@ -379,10 +379,10 @@ pub variant ExprKind =
         name: str,
         iterable: Expr,
         body: Expr,
-        # The index binder of `for (let index, name : iterable)`, `none` for the plain form. What an
+        # The index binder of `for (let index, name : iterable)`, `None` for the plain form. What an
         # index is depends on what is walked (a position in an array, the key in a dict), so it is
         # kept until mono, which lowers it.
-        index: str? = none
+        index: str? = None
     )
     # `while (cond) { body }`.
     | While(cond: Expr, body: Expr)
@@ -394,14 +394,14 @@ pub variant ExprKind =
         bindings: (str, str)[],
         body: Expr
     )
-    # `none`.
+    # `None`.
     | NoneLiteral
     # `match (scrutinee) { arms }`.
     | Match(Expr, MatchArm[])
     # `if (let pattern = scrutinee) { body } else { otherwise }`: the arm holds the pattern and the
     # body, then the scrutinee, then the `else` branch (`Unit` when there is none).
     | IfLet(MatchArm, Expr, Expr)
-    # `let ok(x) = y else (err(e)) { .. };`: the arm whose body is the rest of the block, the
+    # `let Ok(x) = y else (Err(e)) { .. };`: the arm whose body is the rest of the block, the
     # value, and the arm the `else` is. Lowered by `desugar.aipl` to a `match`.
     | LetElse(MatchArm, Expr, MatchArm)
     # `[a, b]`.
@@ -412,20 +412,20 @@ pub variant ExprKind =
     | SetLit(Expr[], SetOrder)
     # `#{key: value, ..}`.
     | DictLit((Expr, Expr)[])
-    # `receiver[index]`: the element, or `none` when there is none. An index that is a range
+    # `receiver[index]`: the element, or `None` when there is none. An index that is a range
     # (`receiver[start..end]`, `receiver[start..]`, `receiver[..end]`) picks a sub-range of the
     # receiver instead, which is the same kind of container, each bound clamped to it.
     | Index(Expr, Expr)
-    # `operand?`: the operand is an optional or a result. On `some(v)` or `ok(v)` it is `v`; on
-    # `none` or `err(e)` it leaves the enclosing function at once, after releasing everything live
-    # in it, returning `none` or `err(e)`, so it is an early exit in the way `Return` is.
+    # `operand?`: the operand is an optional or a result. On `Some(v)` or `Ok(v)` it is `v`; on
+    # `None` or `Err(e)` it leaves the enclosing function at once, after releasing everything live
+    # in it, returning `None` or `Err(e)`, so it is an early exit in the way `Return` is.
     #
     # Which of the two it is, and what the early exit does, depends on types and on where it sits,
     # none of which is known before type inference, so `Try` is not lowered to a `match` and a
     # `return` the way a `let .. else` is. The checker requires an enclosing function that returns
     # the same kind (a result with the same error type), or a lambda whose return type is still
     # open, which the operand's kind then fixes. Codegen emits it directly. In a `.test` body a
-    # `none` or `err` fails the test with its message instead of returning, and in a
+    # `None` or `err` fails the test with its message instead of returning, and in a
     # `main -> !Error` an `err` prints `error: <message>` and exits 1.
     | Try(Expr)
     # `()`: no value, which is also what a block that ends in `;` is and what a missing `else` is.
@@ -451,7 +451,7 @@ pub variant ExprKind =
     | LetPattern(binding: Binding, value: Expr, body: Expr)
     # `for (let (a, b) : xs) { .. }` and its struct and case twins, with the optional index
     # binder. Lowered like `LetPattern`.
-    | ForPattern(binding: Binding, iterable: Expr, body: Expr, index: str? = none)
+    | ForPattern(binding: Binding, iterable: Expr, body: Expr, index: str? = None)
     # `shim random seeded_with_int(n) { .. }`: the provider the author named, its arguments and the
     # body. Lowered to the shim of the runtime's generator seeded as the provider says. The block
     # form `shim random { p } { .. }` is the provider `seeded_with_provider` applied to `p`.
@@ -466,13 +466,13 @@ pub variant ExprKind =
     | Projection(
         receiver: Expr,
         name: str,
-        # `none` for the field read, `some` for the method call.
+        # `None` for the field read, `some` for the method call.
         args: Expr[]?,
         type_args: SuperType[] = [],
         # For a lint's advice: the builtin the step was made up from, with `name` empty. The advice
         # is written as the file would spell that builtin, which only the framework that shows it
         # knows (`with_spellings` in `lint_hit.aipl`). A step the author wrote has none.
-        step: BuiltinTag? = none,
+        step: BuiltinTag? = None,
         kwargs: #{str: KeywordArgument} = #{}
     )
     # A template, `a{x}b{y}`. Lowered to the `__template_interp` calls and the `join` of the pieces.
@@ -484,12 +484,12 @@ pub variant ExprKind =
         values: Expr[]
     )
     # `start..end`, or `start..` and `..end` in an index, the only place a bound may be left out
-    # (`receiver[..]` is not a form). A bound left out is `none` rather than a stand-in value, so a
+    # (`receiver[..]` is not a form). A bound left out is `None` rather than a stand-in value, so a
     # bound that is present is one the author wrote. Lowered to `__builtin_Span { start, end }`.
     | Range(
-        # `none` for `..end`: the receiver's own beginning.
+        # `None` for `..end`: the receiver's own beginning.
         start: Expr?,
-        # `none` for `start..`: the receiver's own end.
+        # `None` for `start..`: the receiver's own end.
         end: Expr?
     )
     # `matches (scrutinee) { P | Q }`: whether the scrutinee is any of the patterns. Each
@@ -508,7 +508,7 @@ pub variant ExprKind =
         # Runs when the index is off the end.
         handler: Expr
     )
-    # `receiver[row, column]`: the cell of a grid, or `none` off the grid. Lowered to the `grid_get`
+    # `receiver[row, column]`: the cell of a grid, or `None` off the grid. Lowered to the `grid_get`
     # call.
     | GridIndex(receiver: Expr, row: Expr, column: Expr)
     # `continue;`: go on to the next iteration of the innermost loop. The loops lower it where they
@@ -611,12 +611,12 @@ pub fn show_expr(self: Expr) -> str {
         ),
         Assign(lhs, value, body) => `set {lhs.show_expr()} = {value.show_expr()};`.then(body),
         For(name, iterable, body, index) => match (index) {
-            some(i) => `for (let {i}, {name} : {iterable.show_expr()}) {body.show_block()}`,
-            none => `for (let {name} : {iterable.show_expr()}) {body.show_block()}`,
+            Some(i) => `for (let {i}, {name} : {iterable.show_expr()}) {body.show_block()}`,
+            None => `for (let {name} : {iterable.show_expr()}) {body.show_block()}`,
         },
         While(cond, body) => `while ({cond.show_expr()}) {body.show_block()}`,
         Shim(effect, bindings, body) => `shim {effect} {braced(show_binds(bindings))} {body.show_block()}`,
-        NoneLiteral => "none",
+        NoneLiteral => "None",
         Match(e, arms) => `match ({e.show_expr()}) {braced(show_arms(arms))}`,
         IfLet(arm, e, f) => {
             let head = `if (let {arm.pattern.show_pat()} = {e.show_expr()}) {arm.body.show_block()}`;
@@ -654,13 +654,13 @@ pub fn show_expr(self: Expr) -> str {
                 `::<{type_args$type_text().join(sep=", ")}>`
             };
             match (args) {
-                none => `{receiver.operand()}${name}`,
-                some(arguments) => `{receiver.operand()}${name}{written}({show_arguments(arguments, kwargs)})`,
+                None => `{receiver.operand()}${name}`,
+                Some(arguments) => `{receiver.operand()}${name}{written}({show_arguments(arguments, kwargs)})`,
             }
         },
         ForPattern(binding, iterable, body, index) => match (index) {
-            some(i) => `for (let {i}, {binding.show_binding()} : {iterable.show_expr()}) {body.show_block()}`,
-            none => `for (let {binding.show_binding()} : {iterable.show_expr()}) {body.show_block()}`,
+            Some(i) => `for (let {i}, {binding.show_binding()} : {iterable.show_expr()}) {body.show_block()}`,
+            None => `for (let {binding.show_binding()} : {iterable.show_expr()}) {body.show_block()}`,
         },
     }
 }.test({
@@ -672,7 +672,7 @@ pub fn show_expr(self: Expr) -> str {
     assert(expr(Char('c')).show_expr() == "'c'");
     assert(expr(Char('\'')).show_expr() == """'\''""");
     assert(expr(Bool(true)).show_expr() == "true");
-    assert(expr(NoneLiteral).show_expr() == "none");
+    assert(expr(NoneLiteral).show_expr() == "None");
     assert(expr(Unit).show_expr() == "()");
     assert(expr(Try(three)).show_expr() == "3?");
     assert(expr(Continue).show_expr() == "continue");
@@ -692,7 +692,7 @@ pub fn show_expr(self: Expr) -> str {
     assert(expr(Field(ident("p"), "x")).show_expr() == "p.x");
     assert(expr(Field(sum, "x")).show_expr() == "(3 + 3).x");
     assert(expr(Spread(ident("xs"))).show_expr() == "..xs");
-    assert(expr(Range(some(num(0)), some(ident("n")))).show_expr() == "0..n");
+    assert(expr(Range(Some(num(0)), Some(ident("n")))).show_expr() == "0..n");
     assert(expr(Index(ident("a"), three)).show_expr() == "a[3]");
     assert(
         expr(IndexedAssign(
@@ -710,9 +710,9 @@ pub fn show_expr(self: Expr) -> str {
     assert(expr(SetLit([three], Desc)).show_expr() == "#>{3}");
     assert(expr(SetLit([], Asc)).show_expr() == "#<{}");
     assert(expr(DictLit([(three, ident("v"))])).show_expr() == "#{3: v}");
-    assert(expr(Index(ident("s"), expr(Range(some(three), none)))).show_expr() == "s[3..]");
-    assert(expr(Index(ident("s"), expr(Range(none, some(three))))).show_expr() == "s[..3]");
-    assert(expr(Index(ident("s"), expr(Range(some(three), some(three))))).show_expr() == "s[3..3]");
+    assert(expr(Index(ident("s"), expr(Range(Some(three), None)))).show_expr() == "s[3..]");
+    assert(expr(Index(ident("s"), expr(Range(None, Some(three))))).show_expr() == "s[..3]");
+    assert(expr(Index(ident("s"), expr(Range(Some(three), Some(three))))).show_expr() == "s[3..3]");
     assert(
         expr(Construct("P", [FieldInit { name: "x", value: three }])).show_expr() == "P { x: 3 }",
     );
@@ -739,7 +739,7 @@ pub fn show_expr(self: Expr) -> str {
             "x",
             ident("xs"),
             ident("a"),
-            index=some("i"),
+            index=Some("i"),
         )).show_expr() == "for (let i, x : xs) { a }",
     );
     assert(expr(Return(three)).show_expr() == "return 3");
@@ -766,7 +766,7 @@ pub fn show_expr(self: Expr) -> str {
             "x",
             three,
             ident("x"),
-            ty=some(i64_ty),
+            ty=Some(i64_ty),
             mutable=true,
         )).show_expr() == "mut x: i64 = 3; x",
     );
@@ -779,17 +779,17 @@ pub fn show_expr(self: Expr) -> str {
         )).show_expr() == "shim prints { print = p } { 3 }",
     );
     let arm = MatchArm { pattern: Ctor("some", bindings=["v"]), body: ident("v"), span: 0..0 };
-    assert(expr(Match(ident("o"), [arm])).show_expr() == "match (o) { some(v) => v }");
-    assert(expr(IfLet(arm, ident("o"), expr(Unit))).show_expr() == "if (let some(v) = o) { v }");
+    assert(expr(Match(ident("o"), [arm])).show_expr() == "match (o) { Some(v) => v }");
+    assert(expr(IfLet(arm, ident("o"), expr(Unit))).show_expr() == "if (let Some(v) = o) { v }");
     assert(
         expr(Lambda(
-            [LambdaParam { binding: Name("x"), ty: none, span: 0..0 }],
+            [LambdaParam { binding: Name("x"), ty: None, span: 0..0 }],
             three,
         )).show_expr() == "|x| 3",
     );
     assert(
         expr(Lambda(
-            [LambdaParam { binding: Name("x"), ty: some(i64_ty), span: 0..0 }],
+            [LambdaParam { binding: Name("x"), ty: Some(i64_ty), span: 0..0 }],
             three,
         )).show_expr() == "|x: i64| 3",
     );
@@ -815,13 +815,13 @@ pub fn show_expr(self: Expr) -> str {
             kwargs=#{"sep": keyword(ident("o"), true)},
         )).show_expr() == "xs.f(sep?=o)",
     );
-    assert(expr(Projection(ident("xs"), "f", some([three]))).show_expr() == "xs$f(3)");
-    assert(expr(Projection(ident("xs"), "name", none)).show_expr() == "xs$name");
+    assert(expr(Projection(ident("xs"), "f", Some([three]))).show_expr() == "xs$f(3)");
+    assert(expr(Projection(ident("xs"), "name", None)).show_expr() == "xs$name");
     assert(
         expr(Projection(
             ident("xs"),
             "f",
-            some([]),
+            Some([]),
             type_args=[UnitTy],
         )).show_expr() == "xs$f::<()>()",
     );
@@ -961,13 +961,13 @@ pub fn local_ident(name: str) -> Expr { expr(Ident(name, Local(name))) }
 # The name `self` is, when it is a name used as a value: one a file wrote or one resolved.
 pub fn ident_name(self: ExprKind) -> str? {
     match (self) {
-        Ident(name, _) | UnresolvedName(name) => some(name),
-        _ => none,
+        Ident(name, _) | UnresolvedName(name) => Some(name),
+        _ => None,
     }
 }.test({
     assert(UnresolvedName("x").ident_name()? == "x");
     assert(Ident("x", Local("x")).ident_name()? == "x");
-    assert(Num(1).ident_name() == none);
+    assert(Num(1).ident_name() == None);
 })
 
 # Whether `self` is the name `name` used as a value, whatever it is resolved to.
@@ -986,11 +986,11 @@ pub fn is_ident(self: ExprKind, name: str) -> bool {
 # The literal `self` is, when it is `true` or `false`.
 pub fn bool_value(self: Expr) -> bool? {
     let Bool(value) = self.kind.as_case::<Bool>()?;
-    some(value)
+    Some(value)
 }.test({
     assert(expr(Bool(true)).bool_value()? == true);
     assert(expr(Bool(false)).bool_value()? == false);
-    assert(ident("b").bool_value() == none);
+    assert(ident("b").bool_value() == None);
 })
 
 # One match arm as `pattern => body`.
@@ -1001,9 +1001,9 @@ fn show_arms(self: MatchArm[]) -> str { self$show_arm().join(sep=", ") }
 # The text for a call's name: the one written, or for a call the compiler made the case of its
 # callee in angle brackets.
 fn shown(self: str?, callee: Callee) -> str { self.value_or(`<{callee.arm_name()}>`) }.test({
-    assert(some("f").shown(Builtin(Len)) == "f");
-    assert(none.shown(TemplateInterp) == "<TemplateInterp>");
-    assert(none.shown(Builtin(Len)) == "<Len>");
+    assert(Some("f").shown(Builtin(Len)) == "f");
+    assert(None.shown(TemplateInterp) == "<TemplateInterp>");
+    assert(None.shown(Builtin(Len)) == "<Len>");
 })
 
 # `self`, type arguments, as written after a name: `::<i64, str>`, or nothing when there are none.
@@ -1243,7 +1243,7 @@ pub fn mapped<X: cases>(
             for (let c : written) {
                 set captures.push(Capture {
                     name: c.name,
-                    init: if (let some(e) = c.init) { some(f(e)) } else { none },
+                    init: if (let Some(e) = c.init) { Some(f(e)) } else { None },
                     span: c.span,
                 });
             }
@@ -1324,20 +1324,20 @@ pub fn map_subexprs(self: Expr, f: (Expr) -> Expr) -> Expr {
         ))),
     );
     // An optional child is mapped when present and left absent otherwise.
-    let open = expr(Range(some(num(1)), none));
-    assert(open.map_subexprs(wrap).show_expr() == show_expr(expr(Range(some(wrap(num(1))), none))));
-    let closed = expr(Range(some(num(1)), some(num(2))));
+    let open = expr(Range(Some(num(1)), None));
+    assert(open.map_subexprs(wrap).show_expr() == show_expr(expr(Range(Some(wrap(num(1))), None))));
+    let closed = expr(Range(Some(num(1)), Some(num(2))));
     assert(
         closed.map_subexprs(wrap).show_expr() == show_expr(expr(Range(
-            some(wrap(num(1))),
-            some(wrap(num(2))),
+            Some(wrap(num(1))),
+            Some(wrap(num(2))),
         ))),
     );
-    let unbounded_start = expr(Range(none, some(num(2))));
+    let unbounded_start = expr(Range(None, Some(num(2))));
     assert(
         unbounded_start.map_subexprs(wrap).show_expr() == show_expr(expr(Range(
-            none,
-            some(wrap(num(2))),
+            None,
+            Some(wrap(num(2))),
         ))),
     );
     // A match arm's body is mapped; its pattern is not.
@@ -1421,9 +1421,9 @@ pub fn subexprs(self: Expr) -> Expr[] {
     ));
     assert(arms.subexprs() == [ident("s"), ident("v")]);
     assert(expr(DictLit([(ident("k"), ident("v"))])).subexprs() == [ident("k"), ident("v")]);
-    assert(expr(Range(some(num(1)), none)).subexprs() == [num(1)]);
-    assert(expr(Range(none, some(num(2)))).subexprs() == [num(2)]);
-    assert(expr(Range(some(num(1)), some(num(2)))).subexprs() == [num(1), num(2)]);
+    assert(expr(Range(Some(num(1)), None)).subexprs() == [num(1)]);
+    assert(expr(Range(None, Some(num(2)))).subexprs() == [num(2)]);
+    assert(expr(Range(Some(num(1)), Some(num(2)))).subexprs() == [num(1), num(2)]);
 })
 
 # `self` with `f` applied to each keyword's value, and nothing else changed.
@@ -1516,11 +1516,11 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
                 )
             },
             Range(start, end) => Range(
-                if (start.is_some()) { some(kid(0)) } else { none },
+                if (start.is_some()) { Some(kid(0)) } else { None },
                 if (end.is_some()) {
-                    some(kid(if (start.is_some()) { 1 } else { 0 }))
+                    Some(kid(if (start.is_some()) { 1 } else { 0 }))
                 } else {
-                    none
+                    None
                 },
             ),
             Field(_, name) => Field(kid(0), name),
@@ -1536,7 +1536,7 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
                 mut rebuilt: Capture[] = [];
                 for (let capture : captures) {
                     if (capture.init.is_some()) {
-                        set rebuilt.push(Capture { ..capture, init: some(kid(at)) });
+                        set rebuilt.push(Capture { ..capture, init: Some(kid(at)) });
                         set at++;
                     } else {
                         set rebuilt.push(capture);
@@ -1586,12 +1586,12 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
             [MatchArm { pattern: Ctor("some", bindings=["v"]), body: ident("v"), span: 0..0 }],
         )),
         expr(DictLit([(ident("k"), ident("v"))])),
-        expr(Range(none, some(num(2)))),
-        expr(Range(some(num(1)), some(num(2)))),
+        expr(Range(None, Some(num(2)))),
+        expr(Range(Some(num(1)), Some(num(2)))),
         expr(Lambda(
             [],
             ident("b"),
-            captures=[Capture { name: "c", init: some(num(3)), span: 0..0 }],
+            captures=[Capture { name: "c", init: Some(num(3)), span: 0..0 }],
         )),
         expr(Construct("P", [FieldInit { name: "x", value: ident("a") }])),
         expr(If(ident("c"), ident("a"), ident("b"))),
@@ -1632,18 +1632,18 @@ pub fn promoted_annotations(self: Expr, vars: #{str}) -> Expr {
     Expr { ..self, kind }.map_subexprs(|child| child.promoted_annotations(vars))
 }.test({
     let vars = #{"T"};
-    let annotated = expr(Let("x", ident("a"), ident("b"), ty=some(Array(Named("T")))));
+    let annotated = expr(Let("x", ident("a"), ident("b"), ty=Some(Array(Named("T")))));
     assert(
         annotated.promoted_annotations(vars).show_expr() == show_expr(expr(Let(
             "x",
             ident("a"),
             ident("b"),
-            ty=some(Array(TypeVar("T"))),
+            ty=Some(Array(TypeVar("T"))),
         ))),
     );
     // A lambda's parameter, nested under a binding with no annotation.
     let lambda = expr(Lambda(
-        [LambdaParam { binding: Name("p"), ty: some(Named("T")), span: 0..0 }],
+        [LambdaParam { binding: Name("p"), ty: Some(Named("T")), span: 0..0 }],
         ident("p"),
     ));
     let nested = expr(Let("f", lambda, ident("f")));
@@ -1651,7 +1651,7 @@ pub fn promoted_annotations(self: Expr, vars: #{str}) -> Expr {
         nested.promoted_annotations(vars).show_expr() == show_expr(expr(Let(
             "f",
             expr(Lambda(
-                [LambdaParam { binding: Name("p"), ty: some(TypeVar("T")), span: 0..0 }],
+                [LambdaParam { binding: Name("p"), ty: Some(TypeVar("T")), span: 0..0 }],
                 ident("p"),
             )),
             ident("f"),
@@ -1715,12 +1715,12 @@ pub fn mutable_bindings(self: Expr) -> Expr<Let>[] {
 pub fn read(self: Expr) -> Read? {
     let Field(base, field) = self.kind.as_case::<Field>()?;
     let name = base.kind.ident_name()?;
-    some(Read { field, base: name })
+    Some(Read { field, base: name })
 }.test({
     assert(expr(Field(ident("p"), "x")).read()? == Read { field: "x", base: "p" });
     // Only a plain name has fields read off it here.
-    assert(expr(Field(expr(Field(ident("p"), "q")), "x")).read() == none);
-    assert(ident("p").read() == none);
+    assert(expr(Field(expr(Field(ident("p"), "q")), "x")).read() == None);
+    assert(ident("p").read() == None);
 })
 
 # Every field `self` and the expressions under it read off a plain name, with a

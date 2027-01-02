@@ -171,11 +171,11 @@ fn threads_running_programs_in_different_directories_see_their_own_files() {
         "import { equal as ==, read_file_to_string, write_string_to_file } from builtins;
         fn main() !read_files !write_files -> i64 {
             match (write_string_to_file(\"copy.txt\", \"written\")) {
-                ok => match (read_file_to_string(\"note.txt\")) {
-                    ok(text) => if (text == \"A\") { 10 } else { 20 },
-                    err(..) => 30,
+                Ok => match (read_file_to_string(\"note.txt\")) {
+                    Ok(text) => if (text == \"A\") { 10 } else { 20 },
+                    Err(..) => 30,
                 },
-                err(..) => 40,
+                Err(..) => 40,
             }
         }";
     let process_dir = std::env::current_dir().expect("a working directory");

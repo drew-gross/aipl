@@ -155,6 +155,6 @@ test({
         }
     };
     assert(
-        out == `1:alpha 2:beta 3: 4:gamma \n2 1 4 \n4 \n2\n-1\n1:one 2:two 3:three \n16 17 \nsome("beta") of 3\n[alpha][beta][gamma]\n0:x\n1:y\n`,
+        out == `1:alpha 2:beta 3: 4:gamma \n2 1 4 \n4 \n2\n-1\n1:one 2:two 3:three \n16 17 \nSome("beta") of 3\n[alpha][beta][gamma]\n0:x\n1:y\n`,
     );
 })

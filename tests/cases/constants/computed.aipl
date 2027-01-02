@@ -39,7 +39,7 @@ fn vowels() -> char[] { "aeiou" }
 # A character class built from a computed receiver is cached as the bitfield it is.
 let VOWELS: #{char} = vowels().to_set();
 
-let MAYBE: u64? = some(COUNT);
+let MAYBE: u64? = Some(COUNT);
 
 fn total() -> u64 { TABLE.squares.len() + SQUARES.len() + NAME.len() + COUNT }.test({
     assert(total() == 15);
@@ -84,7 +84,7 @@ test({
         15 15
         ([16, 25, 36, 7], [16, 25, 36]) [16, 25, 36] ([16, 25, 36, 7], [16, 25, 36])
         changed t2 [1, 4, 9]
-        15 some(4) true false
+        15 Some(4) true false
 
     """);
 })

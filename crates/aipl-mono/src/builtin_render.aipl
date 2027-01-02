@@ -57,15 +57,15 @@ pub fn render<T: any>(
     # float's exact value (halves to even: `0.25` is `0.2` to one digit, `2.5` is `2` to none), so
     # `render(1.0 / 3.0, digits=3)` is `0.333`. A count past the 1074 digits a float's exact value
     # has gives the rest as zeros. `NaN` and `inf` have no digits.
-    digits?: u64 = none,
+    digits?: u64 = None,
     # For a float, write that many significant digits, correctly rounded from the exact value the
     # same way (a count of 0 is 1), with zeros where the digits run out before the point:
     # `12345.0` is `12000` to two, `12.345` is `12`, `1.2345` is `1.2` and `0.0012345` is
     # `0.0012`. Trailing zeros are kept (`1.0`), and zero is `0`. It is used instead of `digits`
     # when both are given.
-    significant?: u64 = none,
+    significant?: u64 = None,
 ) -> str {
-    if (let some(count) = significant) {
+    if (let Some(count) = significant) {
         let exact = self.to_fixed(1074);
         let negative = exact.starts_with("-");
         let unsigned = if (negative) { exact[1..] } else { exact };
@@ -74,7 +74,7 @@ pub fn render<T: any>(
         let rounded = unsigned.round_significant(max(count, 1));
         return if (negative) { `-{rounded}` } else { rounded };
     };
-    let some(wanted) = digits else { return to_str(self); };
+    let Some(wanted) = digits else { return to_str(self); };
     let shown = min(wanted, 1074);
     let text = self.to_fixed(shown);
     if (wanted == shown) { text } else { `{text}{"0".repeat(saturating_sub(wanted, shown))}` }
@@ -174,7 +174,7 @@ fn round_significant(self: str, count: u64) -> str {
     for (let character : `{whole}{fraction}`) {
         set digits.push(character.to_digit().value_or(0));
     }
-    let some(first_digit) = digits.find_index(|d| d != 0) else { return "0"; };
+    let Some(first_digit) = digits.find_index(|d| d != 0) else { return "0"; };
     let stop = min(wrapping_add(first_digit, count), digits.len());
     let missing = saturating_sub(count, saturating_sub(stop, first_digit));
     let kept = digits[first_digit..stop];

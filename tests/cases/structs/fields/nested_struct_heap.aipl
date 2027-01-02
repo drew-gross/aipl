@@ -13,7 +13,7 @@ struct Contact { name: Name, nick: str? }
 fn full_first(Contact { name }) -> str { name.first }.test({
     let c = Contact {
         name: Name { first: heap_str("Ada"), last: heap_str("Lovelace") },
-        nick: some(heap_str("Countess")),
+        nick: Some(heap_str("Countess")),
     };
     assert(full_first(c) == "Ada"); // heap str through two struct levels
     assert(c.name.last == "Lovelace");

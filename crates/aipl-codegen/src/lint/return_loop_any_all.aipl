@@ -60,32 +60,32 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
             // An *indexed* loop is not this shape: `any`/`all` pass each element and have
             // no index to pass with it, so the rewrite would silently drop whatever the
             // body did with it.
-            if (index.is_some() || !condition.is_lambda_safe()) { return none; };
-            let Bool(returned) = found_returned.kind else { return none; };
+            if (index.is_some() || !condition.is_lambda_safe()) { return None; };
+            let Bool(returned) = found_returned.kind else { return None; };
 
             // What the loop falls through to: a bare `true`/`false` as the block's tail,
             // or an explicit `return true;`. Anything else, and the fall-through does
             // work neither builtin would do.
             let answer = match (rest.kind) {
-                Bool(literal) => some(literal),
+                Bool(literal) => Some(literal),
                 Seq(statement, _) => if (let Return(value) = statement.kind) {
-                    if (let Bool(literal) = value.kind) { some(literal) } else { none }
+                    if (let Bool(literal) = value.kind) { Some(literal) } else { None }
                 } else {
-                    none
+                    None
                 },
-                _ => none,
+                _ => None,
             };
-            let some(fell_through) = answer else { return none; };
+            let Some(fell_through) = answer else { return None; };
 
             // The two literals must disagree: `return true` above a `true` tail answers
             // the same thing either way and folds to a constant, not to `any`.
-            if (returned == fell_through) { return none; };
+            if (returned == fell_through) { return None; };
 
             // `return true` / `false` is `any` of the condition as written; `return
             // false` / `true` is `all` of it with the negation lifted off.
             if (!returned) {
-                let Call(Builtin(LogicalNot), operands, ..) = condition.kind else { return none; };
-                if (operands.len() != 1) { return none; };
+                let Call(Builtin(LogicalNot), operands, ..) = condition.kind else { return None; };
+                if (operands.len() != 1) { return None; };
             };
             let what = if (returned) {
                 "whether any element passes a test"
@@ -97,7 +97,7 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
             // part of the advice a reader could get backwards, so it is said.
             let note = if (returned) { "" } else { ` (the condition with its "!" removed)` };
             let advice = `this loop reports {what} — write "return {iterable.iterable_text()}.`;
-            some(LintHit {
+            Some(LintHit {
                 named: [
                     Named { text: advice, builtin: Map },
                     Named {
@@ -240,10 +240,10 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
                 fn first_big(xs: i64[], lo: i64) -> i64? {
                     for (let x : xs) {
                         if (x > lo) {
-                            return some(x); #[allow]
+                            return Some(x); #[allow]
                         };
                     }
-                    none
+                    None
                 }
             """,
             return_loop_any_all,

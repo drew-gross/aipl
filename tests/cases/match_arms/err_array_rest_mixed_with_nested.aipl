@@ -3,7 +3,7 @@
 
 fn f(xs: i64?[]) -> i64 {
     match (xs) {
-        [some(a), none] => a,
+        [Some(a), None] => a,
         [_, ..] => 1,
         _ => 0,
     }

@@ -30,9 +30,9 @@ fn has_header(xs: i64[]) -> bool { xs.starts_with([0, 0]) }.test({
     assert(xs.starts_with(1)); // single i64 -> [1]
     assert(!xs.starts_with(2)); // 2 isn't the first element
     assert(xs.ends_with(4)); // single i64 suffix
-    assert(xs.starts_with(some(1))); // some(v) -> [v]
-    assert(xs.starts_with(none)); // none -> [] always matches
-    assert(!xs.ends_with(some(3))); // 3 isn't the last element
+    assert(xs.starts_with(Some(1))); // some(v) -> [v]
+    assert(xs.starts_with(None)); // none -> [] always matches
+    assert(!xs.ends_with(Some(3))); // 3 isn't the last element
 
     // Both empty (untyped) — length-fits is the whole answer.
     assert([].starts_with([]));
@@ -62,8 +62,8 @@ fn has_header(xs: i64[]) -> bool { xs.starts_with([0, 0]) }.test({
     assert(xs.starts_with_at([1, 2], -1));
     // Variadic here too, and elements compare structurally as always.
     assert(xs.starts_with_at(3, 2));
-    assert(xs.starts_with_at(some(3), 2));
-    assert(xs.starts_with_at(none, 2));
+    assert(xs.starts_with_at(Some(3), 2));
+    assert(xs.starts_with_at(None, 2));
     assert(["a", "bc", "d"].starts_with_at(["bc", "d"], 1));
     assert([[1], [2, 3]].starts_with_at([[2, 3]], 1));
 

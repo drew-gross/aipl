@@ -17,7 +17,7 @@
 # It is the optional-guard sibling of `push_loop_pipeline`, which reads a boolean guard
 # and so a `filter`; the two are disjoint by the kind of `if`. The shape is held to the
 # same discipline: the loop body is the one `if let` around the one push, it has no
-# `else`, the pattern is a plain `some(v)`, and neither the scrutinee nor the pushed
+# `else`, the pattern is a plain `Some(v)`, and neither the scrutinee nor the pushed
 # element may mention `out` (see `is_liftable`). An indexed loop is left alone, since
 # `map` has no index to pass, and a `str` or set receiver is the blind spot
 # `push_loop_pipeline` documents: `#[allow]` is the answer there.
@@ -38,48 +38,48 @@ import { collect_some, is_empty, is_nonempty, only } from lists;
 pub fn push_loop_collect_some(self: Let) -> LintHit? {
     let looped = self.plain_seeded_loop()?;
     let ArrayLit(elements) = looped.seed.kind.as_case::<ArrayLit>()?;
-    if (elements.is_nonempty()) { return none; };
+    if (elements.is_nonempty()) { return None; };
     let IfLet(arm, scrutinee, otherwise) = looped.body.lone_statement()?.kind.as_case::<IfLet>()?;
-    if (otherwise.kind != Unit || !arm.pattern.names_case("some")) { return none; };
-    // `some` binds exactly its payload: `some(..)` binds nothing, and `_` is no name.
+    if (otherwise.kind != Unit || !arm.pattern.names_case("some")) { return None; };
+    // `some` binds exactly its payload: `Some(..)` binds nothing, and `_` is no name.
     let bound = arm.pattern.payload_binders()?.only()?;
-    if (bound == "_") { return none; };
+    if (bound == "_") { return None; };
     let element = arm.body.lone_statement()?.pushed(looped.name, Push)?.element;
-    if (!scrutinee.is_liftable(looped.name) || !element.is_liftable(looped.name)) { return none; };
+    if (!scrutinee.is_liftable(looped.name) || !element.is_liftable(looped.name)) { return None; };
 
     // Asking nothing of the element — the iterable already holds the optionals — leaves no
     // first `map` to write, and pushing the bound name itself needs no second one.
     let asks: (BuiltinTag, str)? = if (!scrutinee.kind.is_ident(looped.variable)) {
-        some((Map, `(|{looped.variable}| ..)`))
+        Some((Map, `(|{looped.variable}| ..)`))
     } else {
-        none
+        None
     };
     let maps: (BuiltinTag, str)? = if (!element.kind.is_ident(bound)) {
-        some((Map, `(|{bound}| ..)`))
+        Some((Map, `(|{bound}| ..)`))
     } else {
-        none
+        None
     };
-    some(looped.pipeline_hit(
+    Some(looped.pipeline_hit(
         "filled by this loop with the answers that exist and nothing else",
         "",
-        [asks, some((CollectSome, "()")), maps].collect_some(),
+        [asks, Some((CollectSome, "()")), maps].collect_some(),
     ))
 }.test({
     // An answer asked of each element and mapped, asked only, and the optionals themselves.
     assert(lint_with_unfilled(
-        "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(g(v)); }; } out }",
+        "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let Some(v) = f(x)) { set out.push(g(v)); }; } out }",
         OfMutableLet(push_loop_collect_some),
     )?.shown() == [
         `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.map(|x| ..).collect_some().map(|v| ..);" and drop the loop`,
     ]);
     assert(lint_with_unfilled(
-        "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(v); }; } out }",
+        "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let Some(v) = f(x)) { set out.push(v); }; } out }",
         OfMutableLet(push_loop_collect_some),
     )?.shown() == [
         `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.map(|x| ..).collect_some();" and drop the loop`,
     ]);
     assert(lint_with_unfilled(
-        "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = x) { set out.push(v); }; } out }",
+        "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let Some(v) = x) { set out.push(v); }; } out }",
         OfMutableLet(push_loop_collect_some),
     )?.shown() == [
         `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.collect_some();" and drop the loop`,
@@ -88,48 +88,48 @@ pub fn push_loop_collect_some(self: Let) -> LintHit? {
     // Imports the file lacks are named once, and an alias is followed; a range is its own
     // placeholder.
 
-    // Not the shape: an `else`, a pattern that is not a plain `some(v)`, an indexed loop, a
+    // Not the shape: an `else`, a pattern that is not a plain `Some(v)`, an indexed loop, a
     // pushed element or scrutinee that reads the array, a second statement, a seed with
     // elements, and a `push` the file never imported.
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(v); } else { g(); }; } out }",
+            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let Some(v) = f(x)) { set out.push(v); } else { g(); }; } out }",
             OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(..) = f(x)) { set out.push(x); }; } out }",
+            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let Some(..) = f(x)) { set out.push(x); }; } out }",
             OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { if (let some(v) = f(x)) { set out.push(v); }; } out }",
+            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { if (let Some(v) = f(x)) { set out.push(v); }; } out }",
             OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(out.len()); }; } out }",
+            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let Some(v) = f(x)) { set out.push(out.len()); }; } out }",
             OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(out)) { set out.push(v); }; } out }",
+            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let Some(v) = f(out)) { set out.push(v); }; } out }",
             OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { g(x); if (let some(v) = f(x)) { set out.push(v); }; } out }",
+            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { g(x); if (let Some(v) = f(x)) { set out.push(v); }; } out }",
             OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64[] { mut out = [1]; for (let x : xs) { if (let some(v) = f(x)) { set out.push(v); }; } out }",
+            "fn f(xs: i64[]) -> i64[] { mut out = [1]; for (let x : xs) { if (let Some(v) = f(x)) { set out.push(v); }; } out }",
             OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
@@ -154,7 +154,7 @@ pub fn push_loop_collect_some(self: Let) -> LintHit? {
                 fn parsed_or_zero(words: str[]) -> i64[] {
                     mut out: i64[] = [];
                     for (let word : words) {
-                        if (let some(n) = word.int_parse()) {
+                        if (let Some(n) = word.int_parse()) {
                             set out.push(n);
                         } else {
                             set out.push(0);
@@ -174,7 +174,7 @@ pub fn push_loop_collect_some(self: Let) -> LintHit? {
                     mut out: i64[] = [];
                     for (let word : words) {
                         print(word);
-                        if (let some(n) = word.int_parse()) { set out.push(n); };
+                        if (let Some(n) = word.int_parse()) { set out.push(n); };
                     }
                     out
                 }
@@ -191,7 +191,7 @@ pub fn push_loop_collect_some(self: Let) -> LintHit? {
                 fn limited(words: str[]) -> i64[] {
                     mut out: i64[] = [];
                     for (let word : words) {
-                        if (let some(n) = word.int_parse()) { if (out.len() < 2) { set out.push(n); }; };
+                        if (let Some(n) = word.int_parse()) { if (out.len() < 2) { set out.push(n); }; };
                     }
                     out
                 }
@@ -206,7 +206,7 @@ pub fn push_loop_collect_some(self: Let) -> LintHit? {
                 fn at_even(words: str[]) -> u64[] {
                     mut out: u64[] = [];
                     for (let i, word : words) {
-                        if (let some(_) = word.int_parse()) { set out.push(word.len() + i); };
+                        if (let Some(_) = word.int_parse()) { set out.push(word.len() + i); };
                     }
                     out
                 }

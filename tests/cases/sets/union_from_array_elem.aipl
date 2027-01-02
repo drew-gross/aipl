@@ -42,11 +42,11 @@ test({
         let ls: #{i64}[] = [#{1}, #{2}];
         mut acc: #{i64} = #{9};
         match (ls[0]) {
-            some(s) => {
+            Some(s) => {
                 set acc = acc.union(s);
                 print(acc.len().to_str());
             },
-            none => print("unreachable"),
+            None => print("unreachable"),
         };
         // The assignment outlives the arm that made it.
         print(acc.len().to_str());

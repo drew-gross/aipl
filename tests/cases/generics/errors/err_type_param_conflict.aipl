@@ -3,15 +3,15 @@
 
 fn value_or<T: any>(self: T?, default: T) -> T {
     match (self) {
-        some(v) => v,
-        none => default,
+        Some(v) => v,
+        None => default,
     }
 }
 
-fn main() -> i64 { value_or(some(7), 'z') }
+fn main() -> i64 { value_or(Some(7), 'z') }
 --- check --compile ---
 error: fn "value_or" arg 1: expected i64, got char
   --> ./tests/cases/generics/errors/err_type_param_conflict.aipl:11:38
    |
-11 | fn main() -> i64 { value_or(some(7), 'z') }
+11 | fn main() -> i64 { value_or(Some(7), 'z') }
    |                                      ^^^

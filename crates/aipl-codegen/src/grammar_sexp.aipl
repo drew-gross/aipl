@@ -87,8 +87,8 @@ fn sexp_rules() -> TokenRule<SexpKind>[] {
 # bare token, whose spelling is the node's own text with trivia dropped.
 fn lower_item(src: str, node: Parts, kids: Sexp[]) -> Sexp {
     match (kids.first()) {
-        some(inner) => inner,
-        none => AtomNode(node.all_token_text(src)),
+        Some(inner) => inner,
+        None => AtomNode(node.all_token_text(src)),
     }
 }
 
@@ -154,7 +154,7 @@ pub fn sexp_cst(src: str) -> Cst!ParseError {
     // The concrete tree, rendered against the production names — the debug view a
     // tree assertion reads better as than a nested `CTree` literal.
     fn shown(src: str) -> str!ParseError {
-        ok(sexp_cst(src)?.show(src, prod_names(sexp_grammar())))
+        Ok(sexp_cst(src)?.show(src, prod_names(sexp_grammar())))
     }
 
     // The tree the two productions build: one `item` node per element, and a

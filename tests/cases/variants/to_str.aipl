@@ -21,24 +21,24 @@ test({
         print(to_str(I(5))); // I(5)
         print(to_str(S("hi"))); // S("hi")
         print(to_str(Arr([1, 2, 3]))); // Arr([1, 2, 3])
-        print(to_str(Opt(some(7)))); // Opt(some(7))
-        print(to_str(Opt(none))); // Opt(none)
+        print(to_str(Opt(Some(7)))); // Opt(some(7))
+        print(to_str(Opt(None))); // Opt(none)
         print(to_str(Pt(P { x: 1, y: 2 }))); // Pt(P { x: 1, y: 2 })
         print(to_str(Nil)); // Nil
 
         // And nested inside other composites.
-        print(to_str(some(I(9)))); // some(I(9))
+        print(to_str(Some(I(9)))); // some(I(9))
         print(to_str([I(1), Nil, S("z")])); // [I(1), Nil, S("z")]
     };
     assert(out == """
         I(5)
         S("hi")
         Arr([1, 2, 3])
-        Opt(some(7))
-        Opt(none)
+        Opt(Some(7))
+        Opt(None)
         Pt(P { x: 1, y: 2 })
         Nil
-        some(I(9))
+        Some(I(9))
         [I(1), Nil, S("z")]
 
     """);

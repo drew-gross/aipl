@@ -5,17 +5,17 @@ import { equal as ==, heap_str } from builtins;
 import { collect_ok, collect_some, len } from lists;
 
 test({
-    let found: (str!str)[] = [ok(heap_str("one")), err(heap_str("lost")), ok(heap_str("two"))];
+    let found: (str!str)[] = [Ok(heap_str("one")), Err(heap_str("lost")), Ok(heap_str("two"))];
     assert(found.collect_ok() == ["one", "two"]);
 
     // A dict keeps each value that succeeded under its key.
     let named: #{str: str!str} = #{
-        heap_str("a"): ok(heap_str("kept")),
-        heap_str("b"): err(heap_str("lost")),
+        heap_str("a"): Ok(heap_str("kept")),
+        heap_str("b"): Err(heap_str("lost")),
     };
     assert(named.collect_ok() == #{"a": "kept"});
     // The receiver is not changed.
     assert(named.len() == 2);
 
-    assert([some(heap_str("one")), none].collect_some() == ["one"]);
+    assert([Some(heap_str("one")), None].collect_some() == ["one"]);
 })

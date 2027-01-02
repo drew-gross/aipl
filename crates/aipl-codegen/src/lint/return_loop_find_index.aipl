@@ -8,14 +8,14 @@
 #     none
 #
 # — a loop that hands back the *position* of the first element passing a test, and
-# `none` when no element does. That is `xs.find_index(|x| matches(x))`.
+# `None` when no element does. That is `xs.find_index(|x| matches(x))`.
 # `return_loop_find_if` asks the same of the same loop shape returning the element; this
 # one is its indexed twin. The two are disjoint by construction: that one matches a loop
 # with no index binder and this one a loop with one, so no loop is a candidate for both.
 #
 # The shape has to be *exactly* this, for the same reasons the element form gives: the
 # loop body is an else-less `if` around a lone `return`, the returned value is `some` of
-# the index binding itself, and the loop is immediately followed by the `none` that
+# the index binding itself, and the loop is immediately followed by the `None` that
 # makes falling off the end the not-found answer.
 #
 # One condition this form needs that the element form does not: **the test may not
@@ -25,7 +25,7 @@
 #
 # The hit points at the `return`, not the loop: `#[allow]` is line-scoped, and a hit
 # spanning the loop could only be squelched from the `for (..) {` header, which the
-# formatter relocates a marker off. `return some(i);` is one line, and it is the line
+# formatter relocates a marker off. `return Some(i);` is one line, and it is the line
 # that makes this a search for the first match.
 
 import { equal as ==, less_than as <, logical_not as !, logical_or as ||, to_str } from builtins;
@@ -49,72 +49,72 @@ pub fn return_loop_find_index(Function { body }) -> LintHit[] {
     body
         .search_loops()
         .map(|SearchLoop { index as found_index, rest, returned, condition, iterable, variable, statement }| {
-            let some(index) = found_index else { return none; };
+            let Some(index) = found_index else { return None; };
             if (!rest.answers_none() || !returned.passes_through(
                 SomeConstructor,
                 index,
             ) || condition.mentions_any(index) || !condition.is_lambda_safe()) {
-                return none;
+                return None;
             };
-            some(unfilled(
+            Some(unfilled(
                 FindIndex,
-                `this loop returns the position of the first element passing a test, and "none" otherwise — write "return {iterable.iterable_text()}.`,
+                `this loop returns the position of the first element passing a test, and "None" otherwise — write "return {iterable.iterable_text()}.`,
                 `(|{variable}| ..);" and drop the loop`,
                 statement.span,
             ))
         })
         .collect_some()
 }.test({
-    // The `return` is what the advice points at, with `none` at the end of the block or
+    // The `return` is what the advice points at, with `None` at the end of the block or
     // returned.
     assert(lint_function_unfilled(
-        "fn f(xs: i64[]) -> u64? { for (let i, x : xs) { if (x > 1) { return some(i); }; } none }",
+        "fn f(xs: i64[]) -> u64? { for (let i, x : xs) { if (x > 1) { return Some(i); }; } None }",
         return_loop_find_index,
     )?.shown() == [
-        `this loop returns the position of the first element passing a test, and "none" otherwise — write "return xs.find_index(|x| ..);" and drop the loop`,
+        `this loop returns the position of the first element passing a test, and "None" otherwise — write "return xs.find_index(|x| ..);" and drop the loop`,
     ]);
     assert(lint_function_unfilled(
-        "fn f(xs: i64[]) -> u64? { for (let i, x : xs) { if (x > 1) { return some(i); }; } return none; }",
+        "fn f(xs: i64[]) -> u64? { for (let i, x : xs) { if (x > 1) { return Some(i); }; } return None; }",
         return_loop_find_index,
     )?.shown() == [
-        `this loop returns the position of the first element passing a test, and "none" otherwise — write "return xs.find_index(|x| ..);" and drop the loop`,
+        `this loop returns the position of the first element passing a test, and "None" otherwise — write "return xs.find_index(|x| ..);" and drop the loop`,
     ]);
     assert(lint_function_unfilled(
-        "fn f() -> u64? { for (let i, x : g()) { if (x > 1) { return some(i); }; } none }",
+        "fn f() -> u64? { for (let i, x : g()) { if (x > 1) { return Some(i); }; } None }",
         return_loop_find_index,
     )?.shown() == [
-        `this loop returns the position of the first element passing a test, and "none" otherwise — write "return <iterable>.find_index(|x| ..);" and drop the loop`,
+        `this loop returns the position of the first element passing a test, and "None" otherwise — write "return <iterable>.find_index(|x| ..);" and drop the loop`,
     ]);
 
     // Not the shape: the element's loop, an adjusted index, a test that reads the index,
     // work after the loop, and a test that propagates with `?`.
     assert(
         lint_function_unfilled(
-            "fn f(xs: i64[]) -> i64? { for (let x : xs) { if (x > 1) { return some(x); }; } none }",
+            "fn f(xs: i64[]) -> i64? { for (let x : xs) { if (x > 1) { return Some(x); }; } None }",
             return_loop_find_index,
         )?.is_empty(),
     );
     assert(
         lint_function_unfilled(
-            "fn f(xs: i64[]) -> u64? { for (let i, x : xs) { if (x > 1) { return some(i + 1); }; } none }",
+            "fn f(xs: i64[]) -> u64? { for (let i, x : xs) { if (x > 1) { return Some(i + 1); }; } None }",
             return_loop_find_index,
         )?.is_empty(),
     );
     assert(
         lint_function_unfilled(
-            "fn f(xs: i64[]) -> u64? { for (let i, x : xs) { if (i > 0 && x > 1) { return some(i); }; } none }",
+            "fn f(xs: i64[]) -> u64? { for (let i, x : xs) { if (i > 0 && x > 1) { return Some(i); }; } None }",
             return_loop_find_index,
         )?.is_empty(),
     );
     assert(
         lint_function_unfilled(
-            "fn f(xs: i64[]) -> u64? { for (let i, x : xs) { if (x > 1) { return some(i); }; } g(); none }",
+            "fn f(xs: i64[]) -> u64? { for (let i, x : xs) { if (x > 1) { return Some(i); }; } g(); None }",
             return_loop_find_index,
         )?.is_empty(),
     );
     assert(
         lint_function_unfilled(
-            "fn f(xs: i64[]) -> u64? { for (let i, x : xs) { if (g(x)?) { return some(i); }; } none }",
+            "fn f(xs: i64[]) -> u64? { for (let i, x : xs) { if (g(x)?) { return Some(i); }; } None }",
             return_loop_find_index,
         )?.is_empty(),
     );
@@ -128,9 +128,9 @@ pub fn return_loop_find_index(Function { body }) -> LintHit[] {
             """
                 fn later_big(xs: i64[], lo: i64) -> u64? {
                     for (let i, x : xs) {
-                        if (0 < i && lo < x) { return some(i); };
+                        if (0 < i && lo < x) { return Some(i); };
                     }
-                    none
+                    None
                 }
             """,
             return_loop_find_index,
@@ -144,9 +144,9 @@ pub fn return_loop_find_index(Function { body }) -> LintHit[] {
             """
                 fn one_past_big(xs: i64[], lo: i64) -> u64? {
                     for (let i, x : xs) {
-                        if (lo < x) { return some(i + 1); };
+                        if (lo < x) { return Some(i + 1); };
                     }
-                    none
+                    None
                 }
             """,
             return_loop_find_index,
@@ -161,9 +161,9 @@ pub fn return_loop_find_index(Function { body }) -> LintHit[] {
             """
                 fn first_big(xs: i64[], lo: i64) -> i64? {
                     for (let i, x : xs) {
-                        if (lo < x) { return some(x); };
+                        if (lo < x) { return Some(x); };
                     }
-                    none
+                    None
                 }
             """,
             return_loop_find_index,
@@ -178,12 +178,12 @@ pub fn return_loop_find_index(Function { body }) -> LintHit[] {
                 fn head_sign(xs: i64[]) -> u64? {
                     for (let i, x : xs) {
                         if (0 < x) {
-                            return some(i);
+                            return Some(i);
                         } else {
-                            return some(0);
+                            return Some(0);
                         };
                     }
-                    none
+                    None
                 }
             """,
             return_loop_find_index,
@@ -196,9 +196,9 @@ pub fn return_loop_find_index(Function { body }) -> LintHit[] {
                 fn noisy(xs: i64[], lo: i64) !prints -> u64? {
                     for (let i, x : xs) {
                         print(x.to_str());
-                        if (lo < x) { return some(i); };
+                        if (lo < x) { return Some(i); };
                     }
-                    none
+                    None
                 }
             """,
             return_loop_find_index,
@@ -212,9 +212,9 @@ pub fn return_loop_find_index(Function { body }) -> LintHit[] {
             """
                 fn index_or_len(xs: i64[], lo: i64) -> u64? {
                     for (let i, x : xs) {
-                        if (lo < x) { return some(i); };
+                        if (lo < x) { return Some(i); };
                     }
-                    some(xs.len())
+                    Some(xs.len())
                 }
             """,
             return_loop_find_index,
@@ -229,10 +229,10 @@ pub fn return_loop_find_index(Function { body }) -> LintHit[] {
                 fn count_to_big(xs: i64[], lo: i64) -> u64? {
                     mut n: u64 = 0;
                     for (let x : xs) {
-                        if (lo < x) { return some(n); };
+                        if (lo < x) { return Some(n); };
                         set n++;
                     }
-                    none
+                    None
                 }
             """,
             return_loop_find_index,
@@ -247,35 +247,35 @@ pub fn return_loop_find_index(Function { body }) -> LintHit[] {
     );
 
     // Shapes the lint flags, and what it says of them.
-    // The `none` as the block's tail.
+    // The `None` as the block's tail.
     assert(lint_function_unfilled(
         """
             fn index_of_big(xs: i64[], lo: i64) -> u64? {
                 for (let i, x : xs) {
-                    if (lo < x) { return some(i); };
+                    if (lo < x) { return Some(i); };
                 }
-                none
+                None
             }
         """,
         return_loop_find_index,
     )?.shown() == [
-        `this loop returns the position of the first element passing a test, and "none" otherwise — write "return xs.find_index(|x| ..);" and drop the loop`,
+        `this loop returns the position of the first element passing a test, and "None" otherwise — write "return xs.find_index(|x| ..);" and drop the loop`,
     ]);
 
-    // An explicit `return none;` is the same shape — a reader can't tell the two
+    // An explicit `return None;` is the same shape — a reader can't tell the two
     // apart either — so it is flagged the same way.
     assert(lint_function_unfilled(
         """
             fn index_of_go(names: str[]) -> u64? {
                 for (let i, n : names) {
-                    if (n == "go") { return some(i); };
+                    if (n == "go") { return Some(i); };
                 }
-                return none;
+                return None;
             }
         """,
         return_loop_find_index,
     )?.shown() == [
-        `this loop returns the position of the first element passing a test, and "none" otherwise — write "return names.find_index(|n| ..);" and drop the loop`,
+        `this loop returns the position of the first element passing a test, and "None" otherwise — write "return names.find_index(|n| ..);" and drop the loop`,
     ]);
     assert(
         lint_function_unfilled(
@@ -290,35 +290,35 @@ pub fn return_loop_find_index(Function { body }) -> LintHit[] {
         """
             fn index_of_even_over(n: i64, lo: i64) -> u64? {
                 for (let i, x : evens(n)) {
-                    if (lo < x) { return some(i); };
+                    if (lo < x) { return Some(i); };
                 }
-                none
+                None
             }
         """,
         return_loop_find_index,
     )?.shown() == [
-        `this loop returns the position of the first element passing a test, and "none" otherwise — write "return <iterable>.find_index(|x| ..);" and drop the loop`,
+        `this loop returns the position of the first element passing a test, and "None" otherwise — write "return <iterable>.find_index(|x| ..);" and drop the loop`,
     ]);
 
     // `#[allow]` keeps the longhand and the rewrite agrees with it.
     fn index_of_big_loop(xs: i64[], lo: i64) -> u64? {
         for (let i, x : xs) {
             if (lo < x) {
-                return some(i); #[allow]
+                return Some(i); #[allow]
             };
         }
-        none
+        None
     }
     fn index_of_big(xs: i64[], lo: i64) -> u64? { xs.find_index(|x| lo < x) }
     let xs = [1, 5, 9];
-    assert(index_of_big_loop(xs, 2).to_str() == "some(1)");
-    assert(index_of_big(xs, 2).to_str() == "some(1)");
+    assert(index_of_big_loop(xs, 2).to_str() == "Some(1)");
+    assert(index_of_big(xs, 2).to_str() == "Some(1)");
 
     // Found at the front, and not found at all — the two answers a sentinel
     // would conflate.
-    assert(index_of_big_loop(xs, 0).to_str() == "some(0)");
-    assert(index_of_big(xs, 0).to_str() == "some(0)");
-    assert(index_of_big_loop(xs, 99).to_str() == "none");
-    assert(index_of_big(xs, 99).to_str() == "none");
+    assert(index_of_big_loop(xs, 0).to_str() == "Some(0)");
+    assert(index_of_big(xs, 0).to_str() == "Some(0)");
+    assert(index_of_big_loop(xs, 99).to_str() == "None");
+    assert(index_of_big(xs, 99).to_str() == "None");
     assert((index_of_big_loop(xs, 2) == index_of_big(xs, 2)).to_str() == "true");
 })

@@ -5,7 +5,7 @@
 import { equal as ==, print, to_str, value_or } from builtins;
 import { map } from lists;
 
-fn lookup(want: bool) -> (i64, str)? { if (want) { some((7, "seven")) } else { none } }
+fn lookup(want: bool) -> (i64, str)? { if (want) { Some((7, "seven")) } else { None } }
 
 // It works as a parameter too. It does *not* chain into further suffixes:
 // `(A, B)?[]` is a parse error, because the `?` production yields a whole type
@@ -24,8 +24,8 @@ test({
     } {
         print(describe(lookup(true)));
         print(describe(lookup(false)));
-        print((lookup(true) == some((7, "seven"))).to_str());
-        print((lookup(false) == none).to_str());
+        print((lookup(true) == Some((7, "seven"))).to_str());
+        print((lookup(false) == None).to_str());
     };
     assert(out == """
         7=seven

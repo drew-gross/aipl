@@ -44,8 +44,8 @@ import { is_empty } from lists;
 # fills it.
 pub fn push_loop_pipeline(self: Let) -> LintHit? {
     let filling = self.plain_seeded_loop()?.accumulation(Push)?;
-    if (!filling.is_advisable()) { return none; };
-    some(filling.filled_hit(filling.element_stages()))
+    if (!filling.is_advisable()) { return None; };
+    Some(filling.filled_hit(filling.element_stages()))
 }.test({
     // Both halves, the guard only, the push only, and neither.
     assert(lint_with_unfilled(

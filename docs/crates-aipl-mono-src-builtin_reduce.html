@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn reduce&#60;T: any&#62;(self: T[], step: (T, T) -&#62; T) -&#62; T?</code></pre>
 
-          <div class="doc"><p>The elements combined left to right with <code>step</code>, seeded by the first: for <code>[a, b, c]</code>, <code>some(step(step(a, b), c))</code>. <code>step</code> is never called on fewer than two elements; one element is itself, and an empty receiver is <code>none</code>.</p></div>
+          <div class="doc"><p>The elements combined left to right with <code>step</code>, seeded by the first: for <code>[a, b, c]</code>, <code>Some(step(step(a, b), c))</code>. <code>step</code> is never called on fewer than two elements; one element is itself, and an empty receiver is <code>None</code>.</p></div>
 
 
 

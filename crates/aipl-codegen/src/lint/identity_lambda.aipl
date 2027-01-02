@@ -100,7 +100,7 @@ pub fn identity_lambda(Function { body }) -> LintHit[] {
 # *nothing* — `|x| to_str(x)` against `to_str`.
 fn forwarded(self: Expr<Lambda>, advised: #{Span}) -> LintHit? {
     let Lambda(parameters, body, _) = self.kind;
-    if (advised.has(self.span)) { return none; };
+    if (advised.has(self.span)) { return None; };
     let Call(_, arguments, spelled, _, kwargs, type_args) = body.kind.as_case::<Call>()?;
     let name = spelled?;
 
@@ -109,19 +109,19 @@ fn forwarded(self: Expr<Lambda>, advised: #{Span}) -> LintHit? {
     if (kwargs.is_nonempty() || type_args.is_nonempty() || name.is_operator_name() || parameters
         .map(|parameter| parameter.synthesized_name() == name)
         .any()) {
-        return none;
+        return None;
     };
     // A call with more or fewer arguments than the lambda has parameters is not a forward.
-    let some(forwards) = arguments.zip_exact(
+    let Some(forwards) = arguments.zip_exact(
         parameters,
         with=|argument: Expr, parameter: LambdaParam| {
             argument.kind.is_ident(parameter.synthesized_name())
         },
     ) else {
-        return none;
+        return None;
     };
-    if (!forwards.all()) { return none; };
-    some(lint_message(
+    if (!forwards.all()) { return None; };
+    Some(lint_message(
         `lambda only forwards its argument(s) to "{name}" — pass "{name}" directly`,
         span=self.span,
     ))

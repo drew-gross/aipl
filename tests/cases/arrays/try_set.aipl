@@ -2,7 +2,7 @@
 # index is past the end: `set xs.try_set(i, v);` leaves `xs` with element `i` set
 # to `v`, or as it was when there is no element `i`. Like `push` it is a mutating
 # method, so as an expression `xs.try_set(i, v)` is the updated copy and `xs` is
-# untouched. `with` is the form that says which happened (`some(copy)` or `none`).
+# untouched. `with` is the form that says which happened (`Some(copy)` or `None`).
 # The pinned report is the claim that it writes in place: a hundred updates of a
 # 64-element array allocate the array once.
 

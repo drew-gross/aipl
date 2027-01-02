@@ -39,17 +39,17 @@ import { is_empty } from lists;
 # The hit for the call `self`, when it is a `map` whose function compares its argument with
 # something.
 pub fn map_equal_projection(self: Call(callee, arguments, ..)) -> LintHit? {
-    if (callee != Builtin(Map)) { return none; };
-    let [receiver, lambda] = arguments else { return none; };
-    let Lambda([parameter], body, []) = lambda.kind else { return none; };
-    if (parameter.ty.is_some()) { return none; };
+    if (callee != Builtin(Map)) { return None; };
+    let [receiver, lambda] = arguments else { return None; };
+    let Lambda([parameter], body, []) = lambda.kind else { return None; };
+    if (parameter.ty.is_some()) { return None; };
     let Call(Builtin(Equal), [compared, other], spelled, ..) = body.kind.as_case::<Call>()? else {
-        return none;
+        return None;
     };
-    if (!spelled?.is_operator_name()) { return none; };
+    if (!spelled?.is_operator_name()) { return None; };
     let name = parameter.synthesized_name();
-    if (!compared.kind.is_ident(name) || other.mentions_any(name)) { return none; };
-    some(LintHit {
+    if (!compared.kind.is_ident(name) || other.mentions_any(name)) { return None; };
+    Some(LintHit {
         named: [
             Named { text: `"`, builtin: Map },
             Named {

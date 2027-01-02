@@ -1,21 +1,21 @@
 # An arm every value of which an earlier arm already takes is dead code, and
-# refused: `(x, y)` matches everything, so `(0, none)` can never run.
+# refused: `(x, y)` matches everything, so `(0, None)` can never run.
 
 import { print } from builtins;
 
 fn f(a: i64, b: i64?) -> str {
     match (a, b) {
         (x, y) => "b",
-        (0, none) => "c",
+        (0, None) => "c",
     }
 }
 
 fn subject() !prints {
-    print(f(1, none));
+    print(f(1, None));
 }
 --- check --compile ---
 error: unreachable arm: every value it matches is matched by an arm above it
  --> ./tests/cases/match_arms/err_nested_unreachable.aipl:9:9
   |
-9 |         (0, none) => "c",
+9 |         (0, None) => "c",
   |         ^^^^^^^^^

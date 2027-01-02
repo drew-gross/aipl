@@ -173,10 +173,10 @@ fn call_values_marshals_optional_return() {
     // `T?` over a scalar/str core is returned through a hidden sret pointer and
     // marshaled back as `FfiValue::Opt`. (Bool params take `Int` 0/1.)
     let src = "\
-pub fn maybe_int(present: bool) -> i64? { if (present) { some(42) } else { none } }
-pub fn maybe_str(present: bool) -> str? { if (present) { some(\"a long present string\") } else { none } }
+pub fn maybe_int(present: bool) -> i64? { if (present) { Some(42) } else { None } }
+pub fn maybe_str(present: bool) -> str? { if (present) { Some(\"a long present string\") } else { None } }
 pub fn nested(outer: bool, inner: bool) -> str?? {
-    if (outer) { if (inner) { some(some(\"deep\")) } else { some(none) } } else { none }
+    if (outer) { if (inner) { Some(Some(\"deep\")) } else { Some(None) } } else { None }
 }";
     let e = Engine::compile(src, &["maybe_int", "maybe_str", "nested"]).unwrap();
     use aipl::FfiValue::{Int, Opt, Str};
@@ -264,7 +264,7 @@ fn call_values_marshals_optional_struct_return() {
     let src = "\
 struct Span { start: i64, end: i64 }
 pub fn span(present: bool, a: i64, b: i64) -> Span? {
-    if (present) { some(Span { start: a, end: b }) } else { none }
+    if (present) { Some(Span { start: a, end: b }) } else { None }
 }";
     let e = Engine::compile(src, &["span"]).unwrap();
     use aipl::FfiValue::{Int, Opt, Struct};
@@ -467,7 +467,7 @@ pub fn count_of(t: Token) -> i64 {
     }
 }
 pub fn maybe_tok(present: bool) -> Token? {
-    if (present) { some(Count(7)) } else { none }
+    if (present) { Some(Count(7)) } else { None }
 }";
 
 #[test]
@@ -631,8 +631,8 @@ fn at(k: Kind, s: i64, e: i64) -> Expr { kind: k, span: Span { start: s, end: e 
 pub fn tree() -> Expr {
     at(Call(\"f\", [at(Num(1), 2, 3), at(Neg(at(Num(4), 5, 6)), 7, 8)]), 0, 9)
 }
-pub fn empty_tail() -> Expr { at(Tail(none), 0, 1) }
-pub fn some_tail() -> Expr { at(Tail(some(at(Num(2), 3, 4))), 0, 5) }";
+pub fn empty_tail() -> Expr { at(Tail(None), 0, 1) }
+pub fn some_tail() -> Expr { at(Tail(Some(at(Num(2), 3, 4))), 0, 5) }";
     let e = Engine::compile(src, &["tree", "empty_tail", "some_tail"]).unwrap();
     use aipl::FfiValue::{Array, Int, Opt, Str, Struct, Variant};
 
@@ -728,7 +728,7 @@ pub fn chars() -> char[] { ['a', 'b', 'c'] }
 pub fn nested() -> i64[][] { [[1, 2], [], [3]] }
 pub fn spans() -> Span[] { [Span { start: 1, end: 2 }, Span { start: 3, end: 4 }] }
 pub fn tokens() -> Token[] { [Eof, Ident(\"a heap identifier\"), Count(7)] }
-pub fn maybe(present: bool) -> i64[]? { if (present) { some([1, 2]) } else { none } }";
+pub fn maybe(present: bool) -> i64[]? { if (present) { Some([1, 2]) } else { None } }";
 
 #[test]
 fn call_values_marshals_array_return() {
@@ -1106,29 +1106,29 @@ pub fn note_width(n: Note) -> i64 { n.span.end - n.span.start } #[allow]
 pub fn note_text(n: Note) -> str { n.message } #[allow]
 pub fn span_end(s: Span?) -> i64 {
     match (s) {
-        some(v) => v.end,
-        none => -1, #[allow]
+        Some(v) => v.end,
+        None => -1, #[allow]
     }
 }
 pub fn depth(n: i64??) -> i64 {
     match (n) {
-        some(inner) => match (inner) {
-            some(v) => v, #[allow]
-            none => -1,
+        Some(inner) => match (inner) {
+            Some(v) => v, #[allow]
+            None => -1,
         },
-        none => -2, #[allow]
+        None => -2, #[allow]
     }
 }
 pub fn or_zero(r: i64!str) -> i64 {
     match (r) {
-        ok(v) => v,
-        err(e) => 0,
+        Ok(v) => v,
+        Err(e) => 0,
     }
 }
 pub fn why(r: i64!str) -> str {
     match (r) {
-        ok(v) => \"\",
-        err(e) => e,
+        Ok(v) => \"\",
+        Err(e) => e,
     }
 }";
     let e = Engine::compile(

@@ -1,19 +1,19 @@
 import { equal as ==, wrapping_add as + } from builtins;
 
-fn add2(a: i64?, b: i64?) -> i64? { some(a? + b?) }.test({
+fn add2(a: i64?, b: i64?) -> i64? { Some(a? + b?) }.test({
     // The postfix `?` unwraps an optional inside a function that itself returns one:
-    // `some` continues with the inner value, `none` early-returns `none` — the value
-    // analog of `?`-propagates-`err` on a result. Chaining threads the first `none`
+    // `some` continues with the inner value, `None` early-returns `None` — the value
+    // analog of `?`-propagates-`err` on a result. Chaining threads the first `None`
     // straight out. The `str` payload exercises refcounting on both paths (the perf
     // section's balanced alloc/dealloc counts are the check).
     fn bang(o: str?) -> str? {
         let s = o?;
-        some(`{s}!`)
+        Some(`{s}!`)
     }
 
-    assert(bang(some("hi"))? == "hi!"); // some: unwrap and continue
-    assert(bang(none) == none); // none: early return
-    assert(add2(some(3), some(4))? == 7); // both some
-    assert(add2(some(3), none) == none); // second none propagates
-    assert(add2(none, some(4)) == none); // first none propagates
+    assert(bang(Some("hi"))? == "hi!"); // some: unwrap and continue
+    assert(bang(None) == None); // none: early return
+    assert(add2(Some(3), Some(4))? == 7); // both some
+    assert(add2(Some(3), None) == None); // second none propagates
+    assert(add2(None, Some(4)) == None); // first none propagates
 })

@@ -1,5 +1,5 @@
 # With no `--- cli ---` section the argument array is empty, so indexing it
-# yields `none` and `value_or` supplies the fallback.
+# yields `None` and `value_or` supplies the fallback.
 
 import { print, value_or } from builtins;
 

@@ -32,7 +32,7 @@ fn guard(self: Expr) -> bool? {
     let Seq(first, _) = self.kind.as_case::<Seq>()?;
     let If(condition, _) = first.kind.as_case::<If>()?;
     let reads = condition.names_of();
-    some([self].map(|node| node.names_of() == reads).any())
+    Some([self].map(|node| node.names_of() == reads).any())
 }
 
 fn name() -> Expr { kind: Name, source: "" }
@@ -40,13 +40,13 @@ fn name() -> Expr { kind: Name, source: "" }
 fn build() -> Expr? {
     let ifs = [name(), name()];
     let seqs = [Expr { kind: If(ifs[0]?, ifs[1]?), source: "" }, name()];
-    some(Expr { kind: Seq(seqs[0]?, seqs[1]?), source: "" })
+    Some(Expr { kind: Seq(seqs[0]?, seqs[1]?), source: "" })
 }
 
 fn main() !prints {
-    if (let some(tree) = build()) { print(`{tree.guard()}`); };
+    if (let Some(tree) = build()) { print(`{tree.guard()}`); };
     print(`{name().names()}`);
 }
 --- stdout ---
-some(false)
+Some(false)
 [""]

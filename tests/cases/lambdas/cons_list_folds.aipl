@@ -20,11 +20,11 @@ fn to_list(xs: i64[]) -> List { xs.fold(Nil, |rest, x| { Cons(x, rest) }, direct
 fn to_nonzero_list(xs: i64[]) -> List? {
     xs.opt_fold(
         Nil,
-        |rest, x| { if (x == 0) { none } else { some(Cons(x, rest)) } },
+        |rest, x| { if (x == 0) { None } else { Some(Cons(x, rest)) } },
         direction=Right,
     )
 }.test({
     assert(to_nonzero_list([1, 2, 3])? == Cons(1, Cons(2, Cons(3, Nil))));
-    assert(to_nonzero_list([])? == Nil); // empty folds to `some(init)`
-    assert(to_nonzero_list([1, 0, 3]) == none); // the rejected element ends it
+    assert(to_nonzero_list([])? == Nil); // empty folds to `Some(init)`
+    assert(to_nonzero_list([1, 0, 3]) == None); // the rejected element ends it
 })

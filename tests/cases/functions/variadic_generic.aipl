@@ -28,8 +28,8 @@ test({
     } {
         print(to_str(total([1, 2], 3)));
         print(to_str(total([1, 2], [3, 4])));
-        print(to_str(total([1, 2], some(3))));
-        print(to_str(total([1, 2], none)));
+        print(to_str(total([1, 2], Some(3))));
+        print(to_str(total([1, 2], None)));
         print(to_str(total(["a"], "b")));
     };
     assert(out == """

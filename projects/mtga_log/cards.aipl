@@ -56,38 +56,38 @@ pub fn card_names(raw_directories: str[]) !list_files !execute_program -> #{u64:
         database,
         QUERY,
     ])?;
-    if (exit_code != 0) { return err(`sqlite3 failed: {stderr}`); };
+    if (exit_code != 0) { return Err(`sqlite3 failed: {stderr}`); };
     stdout.names_from_rows()
 }.test({
     shim list_files {
-        list_files = |dir| ok([`{dir}/Raw_altArtCredits_1.mtga`, `{dir}/Raw_CardDatabase_2.mtga`]),
+        list_files = |dir| Ok([`{dir}/Raw_altArtCredits_1.mtga`, `{dir}/Raw_CardDatabase_2.mtga`]),
     } {
         // The database is the one file named for it, read with the query as the last argument.
         shim execute_program {
-            execute_program = |program, args| ok(ExecResult {
+            execute_program = |program, args| Ok(ExecResult {
                 stdout: `[\{"id":7,"name":"{program} {args.drop_last().join(sep=" ")}"\}]`,
                 stderr: "",
                 exit_code: 0,
             }),
         } {
-            assert(card_names(["raw"]) == ok(#{
+            assert(card_names(["raw"]) == Ok(#{
                 7: "sqlite3 -readonly -json raw/Raw_CardDatabase_2.mtga",
             }));
         };
         shim execute_program {
-            execute_program = |program, args| ok(ExecResult {
+            execute_program = |program, args| Ok(ExecResult {
                 stdout: "",
                 stderr: "no such table",
                 exit_code: 1,
             }),
         } {
-            assert(card_names(["raw"]) == err("sqlite3 failed: no such table"));
+            assert(card_names(["raw"]) == Err("sqlite3 failed: no such table"));
         };
     };
     // Of two databases the newer is read, however the directories are ordered.
-    shim list_files { list_files = |dir| ok([`{dir}/Raw_CardDatabase_1.mtga`]) } {
+    shim list_files { list_files = |dir| Ok([`{dir}/Raw_CardDatabase_1.mtga`]) } {
         shim execute_program {
-            execute_program = |program, args| ok(ExecResult {
+            execute_program = |program, args| Ok(ExecResult {
                 stdout: if (program == "stat") {
                     "100\tnew/Raw_CardDatabase_1.mtga\n90\told/Raw_CardDatabase_1.mtga\n"
                 } else {
@@ -97,20 +97,20 @@ pub fn card_names(raw_directories: str[]) !list_files !execute_program -> #{u64:
                 exit_code: 0,
             }),
         } {
-            assert(card_names(["old", "new"]) == ok(#{1: "new/Raw_CardDatabase_1.mtga"}));
+            assert(card_names(["old", "new"]) == Ok(#{1: "new/Raw_CardDatabase_1.mtga"}));
         };
     };
 
     // Without a database in the listing, `sqlite3` is never run; a directory that cannot be listed
     // is passed over.
-    shim list_files { list_files = |dir| ok(["a.txt"]) } {
-        shim execute_program { execute_program = |program, args| err("run") } {
-            assert(card_names(["raw", "more"]) == err("no card database in raw, more"));
+    shim list_files { list_files = |dir| Ok(["a.txt"]) } {
+        shim execute_program { execute_program = |program, args| Err("run") } {
+            assert(card_names(["raw", "more"]) == Err("no card database in raw, more"));
         };
     };
-    shim list_files { list_files = |dir| err("cannot list") } {
-        shim execute_program { execute_program = |program, args| err("run") } {
-            assert(card_names(["raw"]) == err("no card database in raw"));
+    shim list_files { list_files = |dir| Err("cannot list") } {
+        shim execute_program { execute_program = |program, args| Err("run") } {
+            assert(card_names(["raw"]) == Err("no card database in raw"));
         };
     };
 })
@@ -120,20 +120,20 @@ fn newest_card_database(self: str[]) !list_files !execute_program -> str!str {
     mut databases: str[] = [];
     for (let directory : self) {
         match (list_files(directory)) {
-            ok(files) => {
+            Ok(files) => {
                 set databases.extend(files.filter(is_card_database));
             },
-            err(_) => {},
+            Err(_) => {},
         };
     }
-    if (databases.is_empty()) { return err(`no card database in {self.join(sep=", ")}`); };
+    if (databases.is_empty()) { return Err(`no card database in {self.join(sep=", ")}`); };
     if (databases.len() == 1) { return databases.first().value_or_err("no card database"); };
     let ExecResult { stdout, stderr, exit_code } = "stat".execute_program(args=[
         "-f",
         "%m\t%N",
         ..databases,
     ])?;
-    if (exit_code != 0) { return err(`stat failed: {stderr}`); };
+    if (exit_code != 0) { return Err(`stat failed: {stderr}`); };
     mut newest: str = "";
     mut newest_time: i64 = -1;
     for (let line : stdout.lines().filter(is_nonempty)) {
@@ -143,21 +143,21 @@ fn newest_card_database(self: str[]) !list_files !execute_program -> str!str {
             set newest_time = seconds;
         };
     }
-    ok(newest)
+    Ok(newest)
 }
 
 # The modification time in seconds and the path in a line `<seconds>\t<path>` of `stat`.
 fn modified(self: str) -> (i64, str)? {
     let parts = self.split("\t");
-    some((parts.first()?.int_parse()?, parts[1]?))
+    Some((parts.first()?.int_parse()?, parts[1]?))
 }.test({
     assert("1765892400\t/a b/Raw_CardDatabase_1.mtga".modified()? == (
         1765892400,
         "/a b/Raw_CardDatabase_1.mtga",
     ));
-    assert("".modified() == none);
-    assert("12".modified() == none);
-    assert("x\tp".modified() == none);
+    assert("".modified() == None);
+    assert("12".modified() == None);
+    assert("x\tp".modified() == None);
 })
 
 # Whether the path `self` is Arena's card database.
@@ -173,20 +173,20 @@ fn is_card_database(self: str) -> bool {
 fn names_from_rows(self: str) -> #{u64: str}!str {
     let rows = parse(self)?.elements().value_or_err("the card database's rows are not a list")?;
     let entries = rows.try_map(|row| row.entry().value_or_err("a card has no id or no name"))?;
-    ok(entries.to_dict())
+    Ok(entries.to_dict())
 }.test({
-    assert("""[{"id":95066,"name":"Sunbillow Verge"},{"id":95067,"name":"Swiftwater Cliffs"}]""".names_from_rows() == ok(#{
+    assert("""[{"id":95066,"name":"Sunbillow Verge"},{"id":95067,"name":"Swiftwater Cliffs"}]""".names_from_rows() == Ok(#{
         95066: "Sunbillow Verge",
         95067: "Swiftwater Cliffs",
     }));
-    assert("[]".names_from_rows() == ok(#{}));
-    assert("""{"id":1}""".names_from_rows() == err("the card database's rows are not a list"));
-    assert("""[{"id":1}]""".names_from_rows() == err("a card has no id or no name"));
-    assert("""[{"id":"1","name":"x"}]""".names_from_rows() == err("a card has no id or no name"));
-    assert("".names_from_rows() == err("expected a JSON value, found end of input (at byte 0)"));
+    assert("[]".names_from_rows() == Ok(#{}));
+    assert("""{"id":1}""".names_from_rows() == Err("the card database's rows are not a list"));
+    assert("""[{"id":1}]""".names_from_rows() == Err("a card has no id or no name"));
+    assert("""[{"id":"1","name":"x"}]""".names_from_rows() == Err("a card has no id or no name"));
+    assert("".names_from_rows() == Err("expected a JSON value, found end of input (at byte 0)"));
 })
 
 # One row as its id and name.
 fn entry(self: Json) -> (u64, str)? {
-    some((self.field("id")?.unsigned()?, self.field("name")?.text()?))
+    Some((self.field("id")?.unsigned()?, self.field("name")?.text()?))
 }

@@ -326,22 +326,22 @@ pub fn matcher_pat(
     ));
 })
 
-# The plain regex `m` matches, or `none` when `m` scans between delimiters and
+# The plain regex `m` matches, or `None` when `m` scans between delimiters and
 # needs a whole region rather than one expression. The way to reuse a rule's
 # own character classes in a pattern written by hand — a `fn NAME` declaration
 # accepting exactly the names the identifier rule accepts.
 pub fn matcher_regex(m: Matcher) -> str? {
     match (matcher_pat(m, "", "")) {
-        Match(re, _) => some(re),
-        Caps(..) | Region(..) | Include(..) => none,
+        Match(re, _) => Some(re),
+        Caps(..) | Region(..) | Include(..) => None,
     }
 }.test({
     assert((matcher_regex(Exact("->")))? == "->");
     assert((matcher_regex(CharRun("ab1".to_set(), first=#{'a', 'b'})))? == "[ab][1ab]*");
     // The four delimiter-scanning matchers have no single-expression form.
-    assert(matcher_regex(Delimited(`"`.to_set(), escaped=#{'n', 't'})) == none);
-    assert(matcher_regex(Between("<", ">")) == none);
-    assert(matcher_regex(Nested("/*", "*/")) == none);
+    assert(matcher_regex(Delimited(`"`.to_set(), escaped=#{'n', 't'})) == None);
+    assert(matcher_regex(Between("<", ">")) == None);
+    assert(matcher_regex(Nested("/*", "*/")) == None);
 })
 
 # A backslash followed by one of `escapes` — what a delimited scan treats as an
@@ -532,7 +532,7 @@ fn merge_runs(items: Item[]) -> Item[] {
         let rest = items[i..];
         let n = run_len(rest);
         match (rest.first()) {
-            some(it) => {
+            Some(it) => {
                 if (n == 1) {
                     set out.push(it);
                 } else {
@@ -540,7 +540,7 @@ fn merge_runs(items: Item[]) -> Item[] {
                     set out.push(Item { ..it, re, pat: Match(re, it.scope) });
                 };
             },
-            none => {},
+            None => {},
         };
         set i += n;
     }

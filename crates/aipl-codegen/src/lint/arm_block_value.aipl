@@ -156,11 +156,11 @@ fn block_hit(self: MatchArm, within: Expr) -> LintHit? {
     let source = within.source;
     let base = within.span.start;
     let arrow = source.blank_end(self.span.end - base);
-    if (!source[arrow..].starts_with("=>")) { return none; };
+    if (!source[arrow..].starts_with("=>")) { return None; };
     let open = source.blank_end(arrow + 2);
-    if (!source[open..].starts_with("{")) { return none; };
+    if (!source[open..].starts_with("{")) { return None; };
     let close = source.value_block_close(base, open, self.body)?;
-    some(lint_message(MESSAGE, span=base + close..base + close + 1))
+    Some(lint_message(MESSAGE, span=base + close..base + close + 1))
 }
 
 let MESSAGE: str = "this arm's block holds nothing but its value — write the value as the arm's body, without the braces";

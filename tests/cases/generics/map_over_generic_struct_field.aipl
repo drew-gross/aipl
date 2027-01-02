@@ -19,7 +19,7 @@ struct Step<K> { tok: Tok<K>?, plain: Tok<K>, label: str }
 // type an unresolved application. Constructing `Step { .. }` directly always
 // worked, because the construction infers a concrete instance.
 fn step<K: any>(k: K, text: str) -> Step<K> {
-    tok: some(Tok { kind: k, text }),
+    tok: Some(Tok { kind: k, text }),
     plain: Tok { kind: k, text: "plain" },
     label: "L",
 }.test({
@@ -39,7 +39,7 @@ fn step<K: any>(k: K, text: str) -> Step<K> {
     assert(n.tok$kind? == 7);
     assert(n.tok$text? == "num");
 
-    // An absent one still maps to `none` rather than to the default's type.
-    let e: Step<Kind> = Step { tok: none, plain: Tok { kind: Num, text: "p" }, label: "L" };
-    assert(e.tok$text == none);
+    // An absent one still maps to `None` rather than to the default's type.
+    let e: Step<Kind> = Step { tok: None, plain: Tok { kind: Num, text: "p" }, label: "L" };
+    assert(e.tok$text == None);
 })

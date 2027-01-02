@@ -112,7 +112,7 @@
 
             <li id="item-Try"><code>Try((str) -&#62; K!str)</code>
 
-              <div class="doc"><p><code>Of</code>'s fallible sibling: the function returns <code>K!str</code> — a kind, or an error <em>message</em>. Interpreting a match can fail (a numeric literal that overflows i64, a single-quoted string that isn't exactly one char), and on <code>err(msg)</code> the library pairs the message with the token's whole span to build a <code>LexError</code> (see <code>apply_emit</code>). The token span is the right location for a whole-token verdict like overflow; a matcher-level, byte-precise error (an unterminated string, an unknown escape) still comes from scanning, not the emit.</p></div>
+              <div class="doc"><p><code>Of</code>'s fallible sibling: the function returns <code>K!str</code> — a kind, or an error <em>message</em>. Interpreting a match can fail (a numeric literal that overflows i64, a single-quoted string that isn't exactly one char), and on <code>Err(msg)</code> the library pairs the message with the token's whole span to build a <code>LexError</code> (see <code>apply_emit</code>). The token span is the right location for a whole-token verdict like overflow; a matcher-level, byte-precise error (an unterminated string, an unknown escape) still comes from scanning, not the emit.</p></div>
 
 
             </li>
@@ -473,7 +473,7 @@
           </h3>
           <pre class="signature"><code>fn transition(push: i64, pop: bool) -&#62; Transition</code></pre>
 
-          <div class="doc"><p>A rule's <code>push</code>/<code>pop</code> pair read as the one decision it is. The flags are a pair because a struct field's default must be a literal, so a <code>Transition</code> constructor cannot sit on <code>TokenRule</code>; classifying them here means the stack is driven by an exhaustive <code>match</code> on three cases rather than by two booleans checked in the right order at each site. (<code>Transition? = none</code> would be legal now that a field may be an optional of a variant — <code>none</code> is a literal — at the cost of an unwrap at each use.)</p></div>
+          <div class="doc"><p>A rule's <code>push</code>/<code>pop</code> pair read as the one decision it is. The flags are a pair because a struct field's default must be a literal, so a <code>Transition</code> constructor cannot sit on <code>TokenRule</code>; classifying them here means the stack is driven by an exhaustive <code>match</code> on three cases rather than by two booleans checked in the right order at each site. (<code>Transition? = None</code> would be legal now that a field may be an optional of a variant — <code>None</code> is a literal — at the cost of an unwrap at each use.)</p></div>
 
 
           <ul class="slots">
@@ -975,7 +975,7 @@
 
           <ul class="slots">
 
-            <li><code>token: Token&#60;K&#62;? = none</code>
+            <li><code>token: Token&#60;K&#62;? = None</code>
 
             </li>
 
@@ -1069,7 +1069,7 @@
     unterminated: str,
 ) -&#62; u64!LexError</code></pre>
 
-          <div class="doc"><p>How far this matcher reaches at <code>at</code> in <code>src</code> — the number of chars it consumes, or 0 for a decline. No matcher matches empty input, so a nonzero length always means progress.</p><p>This is the whole of what the matchers differ by, which is the point: one arm per matcher naming its own <code>*_len</code> helper and nothing else, so adding a matcher is one line here beside one <code>*_len</code> function. <code>unterminated</code> is the rule's message for a construct still open at the end of the source, which only the bracketing matchers can report; <code>at</code> is passed alongside <code>rest</code> for the same reason, since a <code>LexError</code> is spanned in the whole source rather than in the slice being scanned.</p><p>The <code>ok(..)</code> on the infallible arms is the seam between the two kinds of helper — a length that cannot fail and a <code>u64!LexError</code> — in the one place that has to know the difference, exactly as <code>apply_emit</code> wraps its <code>Of</code> arm.</p></div>
+          <div class="doc"><p>How far this matcher reaches at <code>at</code> in <code>src</code> — the number of chars it consumes, or 0 for a decline. No matcher matches empty input, so a nonzero length always means progress.</p><p>This is the whole of what the matchers differ by, which is the point: one arm per matcher naming its own <code>*_len</code> helper and nothing else, so adding a matcher is one line here beside one <code>*_len</code> function. <code>unterminated</code> is the rule's message for a construct still open at the end of the source, which only the bracketing matchers can report; <code>at</code> is passed alongside <code>rest</code> for the same reason, since a <code>LexError</code> is spanned in the whole source rather than in the slice being scanned.</p><p>The <code>Ok(..)</code> on the infallible arms is the seam between the two kinds of helper — a length that cannot fail and a <code>u64!LexError</code> — in the one place that has to know the difference, exactly as <code>apply_emit</code> wraps its <code>Of</code> arm.</p></div>
 
 
           <ul class="slots">

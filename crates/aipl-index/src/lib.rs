@@ -860,11 +860,11 @@ fn helper(n: i64) !prints -> i64 {
         // Keyword parameters show their defaults as written, and an omittable
         // one keeps its `?` on the name rather than becoming a `T?`.
         hosted();
-        let kw = "fn clamp(x: u64, lo: u64 = 0, hi?: u64 = none, name: str = \"x\") -> u64 { x }\n";
+        let kw = "fn clamp(x: u64, lo: u64 = 0, hi?: u64 = None, name: str = \"x\") -> u64 { x }\n";
         let idx2 = FileIndex::parse("src/k.aipl", kw).expect("indexes");
         assert_eq!(
             idx2.define("clamp").expect("clamp").detail,
-            "fn clamp(x: u64, lo: u64 = 0, hi?: u64 = none, name: str = \"x\") -> u64"
+            "fn clamp(x: u64, lo: u64 = 0, hi?: u64 = None, name: str = \"x\") -> u64"
         );
 
         // Generic parameters and their bounds show in the heading.
@@ -912,11 +912,11 @@ fn helper(n: i64) !prints -> i64 {
         // omittable one keeps the `?` on the name, with the type the caller
         // supplies rather than the optional the body sees.
         let named =
-            "variant R = Many(inner: i64, min: u64 = 0, max?: u64 = none, sep: str = \"a, b\") | Plain(str)\n";
+            "variant R = Many(inner: i64, min: u64 = 0, max?: u64 = None, sep: str = \"a, b\") | Plain(str)\n";
         let idx2 = FileIndex::parse("src/n.aipl", named).expect("indexes");
         assert_eq!(
             idx2.define("Many").expect("Many").detail,
-            "Many(inner: i64, min: u64 = 0, max?: u64 = none, sep: str = \"a, b\")"
+            "Many(inner: i64, min: u64 = 0, max?: u64 = None, sep: str = \"a, b\")"
         );
         assert_eq!(idx2.define("Plain").expect("Plain").detail, "Plain(str)");
         // A nullary case is just its name — and the one after a payload case,
@@ -1022,7 +1022,7 @@ fn helper(n: i64) !prints -> i64 {
         assert_eq!(first.symbol.detail, "pub fn first<T: any>(self: T[]) -> T?");
         assert_eq!(
             first.symbol.doc.as_deref(),
-            Some("The first element, or `none` if the array is empty.")
+            Some("The first element, or `None` if the array is empty.")
         );
         assert_eq!(&source[first.symbol.name_span.clone()], "first");
     }

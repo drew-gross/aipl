@@ -31,10 +31,10 @@ import { filter } from lists;
 pub fn find_if<T: any>(self: T[], pred: (T) -> bool) -> T? {
     for (let x : self) {
         if (pred(x)) {
-            return some(x);
+            return Some(x);
         };
     }
-    none
+    None
 }.test({ .. })
 ```
 
@@ -81,7 +81,7 @@ Run it in a second: `cargo run -q -- check crates/aipl-mono/src/builtin_<name>.a
 
 | file | edit |
 |---|---|
-| `crates/aipl-codegen/src/builtin_table.aipl` | a `BuiltinTag` case (after the last importable one; the step and compound operator flavors stay last) and its entry in `BUILTINS`: the literal is total, so a missing entry is a compile error; `embed` the file's text and give the entry `source: some(..)` for a builtin written in AIPL |
+| `crates/aipl-codegen/src/builtin_table.aipl` | a `BuiltinTag` case (after the last importable one; the step and compound operator flavors stay last) and its entry in `BUILTINS`: the literal is total, so a missing entry is a compile error; `embed` the file's text and give the entry `source: Some(..)` for a builtin written in AIPL |
 | `crates/aipl-syntax/src/callee.rs` | a `Callee::<Name>` arm and its `"__builtin_<name>"` in `Callee::name` |
 | `crates/aipl-syntax/src/builtin.rs` | `Builtin::aipl(Callee::<Name>, "builtin_<name>.aipl")` in `BUILTINS` — the one table of everything about a builtin: which callee, and where its signature and docs are |
 | `crates/aipl-syntax/src/lib.rs` | `<name>` in the `// NOTE:` list of AIPL-implemented builtins in `BUILTIN_SIGNATURES` |
@@ -187,7 +187,7 @@ comment saying *why*.
 line-scoped, so a span covering a multi-line construct can never be squelched —
 and an unsquelchable lint that fires on an AIPL-implemented builtin **is a compile
 error in every program that reaches that builtin**. Point at a short
-statement inside the shape (the `mut acc = [];` seed; the `return some(x);`).
+statement inside the shape (the `mut acc = [];` seed; the `return Some(x);`).
 Your own new builtin will usually trip the new lint — it *is* the longhand — so
 squelch it there with a trailing `#[allow]` and a comment saying why, then
 confirm `aipl check --fix` keeps the marker on that line.

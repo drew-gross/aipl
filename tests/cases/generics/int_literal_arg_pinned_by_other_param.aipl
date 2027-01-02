@@ -27,8 +27,8 @@ test({
             set out = `{out}{text}`;
         },
     } {
-        print(to_str(widths(none, none))); // 200
-        print(to_str(widths(some(7), some(9)))); // 7 (and 9 from inside)
+        print(to_str(widths(None, None))); // 200
+        print(to_str(widths(Some(7), Some(9)))); // 7 (and 9 from inside)
     };
     assert(out == """
         200

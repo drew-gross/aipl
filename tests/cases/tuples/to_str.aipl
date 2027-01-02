@@ -20,14 +20,14 @@ test({
         print(`{t}`);
         print(`{(1, (2, 3), [4])}`);
         print(`{[(1, 'x'), (2, 'y')]}`);
-        print(`{some((true, "yes"))}`);
+        print(`{Some((true, "yes"))}`);
     };
     assert(out == """
         (1, "a")
         (1, "a")
         (1, (2, 3), [4])
         [(1, 'x'), (2, 'y')]
-        some((true, "yes"))
+        Some((true, "yes"))
 
     """);
 })

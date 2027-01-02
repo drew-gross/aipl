@@ -146,18 +146,18 @@ pub fn lambda_block_construct(Call(_, arguments, _, _, kwargs, _)) -> LintHit[] 
 # The hit for the lambda `self` when its body is a struct literal written inside a block of its own.
 fn block_hit(self: Expr) -> LintHit? {
     let Lambda(_, body, _) = self.kind.as_case::<Lambda>()?;
-    if (!body.kind.is_case::<Construct>()) { return none; };
+    if (!body.kind.is_case::<Construct>()) { return None; };
     let source = self.source;
     let base = self.span.start;
 
     // The block's `{` is the last thing before the literal, and the `|` closing the parameter
     // list the last thing before that.
     let before = source[..body.span.start - base].trim_end_while(is_whitespace);
-    if (!before.ends_with("{")) { return none; };
+    if (!before.ends_with("{")) { return None; };
     let open = before.len() - 1;
-    if (!source[..open].trim_end_while(is_whitespace).ends_with("|")) { return none; };
+    if (!source[..open].trim_end_while(is_whitespace).ends_with("|")) { return None; };
     let close = source.value_block_close(base, open, body)?;
-    some(lint_message(MESSAGE, span=base + close..base + close + 1))
+    Some(lint_message(MESSAGE, span=base + close..base + close + 1))
 }
 
 let MESSAGE: str = "this lambda's block holds nothing but a struct literal — write the literal as the lambda's body, without the braces";

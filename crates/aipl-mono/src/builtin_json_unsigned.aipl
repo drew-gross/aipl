@@ -8,11 +8,11 @@ pub fn unsigned(self: Json) -> u64? {
             let whole: u64? = written.int_parse()?.narrow();
             whole
         },
-        Null | Bool(..) | String(..) | Array(..) | Object(..) => none,
+        Null | Bool(..) | String(..) | Array(..) | Object(..) => None,
     }
 }.test({
     assert(Number("7").unsigned()? == 7);
-    assert(Number("-7").unsigned() == none);
-    assert(Number("1.5").unsigned() == none);
-    assert(String("7").unsigned() == none);
+    assert(Number("-7").unsigned() == None);
+    assert(Number("1.5").unsigned() == None);
+    assert(String("7").unsigned() == None);
 })

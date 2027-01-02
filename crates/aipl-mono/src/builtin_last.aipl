@@ -1,17 +1,17 @@
 # `first`'s mirror.
 #
-# On an empty array `len() - 1` wraps, and an out-of-range index is `none` —
+# On an empty array `len() - 1` wraps, and an out-of-range index is `None` —
 # the same answer the empty case wants, by the ordinary index rule rather than
 # a special case.
 
 import { equal as ==, wrapping_sub as - } from builtins;
 import { len } from lists;
 
-# The last element, or `none` if the array is empty.
+# The last element, or `None` if the array is empty.
 pub fn last<T: any>(self: T[]) -> T? { self[self.len() - 1] }.test({
     assert([1, 2, 3].last()? == 3);
     assert([7].last()? == 7);
     assert(last(["a", "b"])? == "b"); // free-call form
-    // Empty: `len() - 1` wraps, and an out-of-range index is `none`.
-    assert([1, 2][..0].last() == none);
+    // Empty: `len() - 1` wraps, and an out-of-range index is `None`.
+    assert([1, 2][..0].last() == None);
 })

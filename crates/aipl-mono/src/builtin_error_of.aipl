@@ -3,25 +3,25 @@
 # It is the result-world way to ask what went wrong, as `is_err_and` is the way to ask whether a
 # given thing did. It exists mainly for tests that assert on a failure: `==` doesn't span the
 # two sides of a result, so without it every such assertion needs a hand-written `match` helper
-# per type. `parse(src)! == some("unexpected end")` reads as it means.
+# per type. `parse(src)! == Some("unexpected end")` reads as it means.
 
 import { equal as ==, less_than as < } from builtins;
 
-# The error `self` holds, or `none` when it is an `ok`. Written as the postfix `!`.
+# The error `self` holds, or `None` when it is an `ok`. Written as the postfix `!`.
 pub fn error_of<T: any, E: any>(self: T!E) -> E? {
     match (self) {
-        ok(_) => none,
-        err(e) => some(e),
+        Ok(_) => None,
+        Err(e) => Some(e),
     }
 }.test({
-    fn half(n: i64) -> i64!str { if (n < 0) { err("negative") } else { ok(n) } }
-    assert(half(4).error_of() == none);
+    fn half(n: i64) -> i64!str { if (n < 0) { Err("negative") } else { Ok(n) } }
+    assert(half(4).error_of() == None);
     assert(half(-1).error_of()? == "negative");
     assert(error_of(half(-2))? == "negative");
 
     // The error side may be any type, and `ok` has none to give.
-    let nothing: i64!bool = ok(1);
-    assert(nothing.error_of() == none);
-    let failed: i64!bool = err(false);
+    let nothing: i64!bool = Ok(1);
+    assert(nothing.error_of() == None);
+    let failed: i64!bool = Err(false);
     assert(failed.error_of()? == false);
 })

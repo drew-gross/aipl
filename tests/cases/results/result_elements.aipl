@@ -42,48 +42,48 @@ fn heap_results(n: i64) -> (str!str)[] {
     mut out: (str!str)[] = [];
     for (let i : 0..n) {
         if (i % 2 == 0) {
-            set out.push(ok(`ok{i}`));
+            set out.push(Ok(`ok{i}`));
         } else {
-            set out.push(err(`bad{i}`));
+            set out.push(Err(`bad{i}`));
         };
     }
     out
 }.test({
     let xs = heap_results(4);
     assert(xs.len() == 4);
-    assert(xs[0]? == ok("ok0"));
-    assert(xs[3]? == err("bad3"));
-    assert(xs == [ok("ok0"), err("bad1"), ok("ok2"), err("bad3")]);
-    assert(`{xs}` == `[ok("ok0"), err("bad1"), ok("ok2"), err("bad3")]`);
+    assert(xs[0]? == Ok("ok0"));
+    assert(xs[3]? == Err("bad3"));
+    assert(xs == [Ok("ok0"), Err("bad1"), Ok("ok2"), Err("bad3")]);
+    assert(`{xs}` == `[Ok("ok0"), Err("bad1"), Ok("ok2"), Err("bad3")]`);
 })
 
 fn is_good(self: str!i64) -> bool { self.is_ok() }
 
-fn sample() -> (str!i64)[] { [ok("a"), err(1), ok("c")] }
+fn sample() -> (str!i64)[] { [Ok("a"), Err(1), Ok("c")] }
 
-fn spread(xs: (str!i64)[]) -> (str!i64)[] { [..xs, err(9), ..xs] }.test({
+fn spread(xs: (str!i64)[]) -> (str!i64)[] { [..xs, Err(9), ..xs] }.test({
     assert(spread(sample()).len() == 7);
-    assert(spread(sample())[3]? == err(9));
+    assert(spread(sample())[3]? == Err(9));
 })
 
 fn array_operations() -> u64 {
     let xs = sample();
     mut grown = xs;
-    set grown.extend([err(2)]);
-    set grown.push(ok("z"));
+    set grown.extend([Err(2)]);
+    set grown.push(Ok("z"));
     xs.reverse().len() + xs.drop_last().len() + xs.filter(is_good).len() + grown.len() #[allow]
 }.test({
     let xs = sample();
-    assert(xs.first()? == ok("a"));
-    assert(xs.last()? == ok("c"));
-    assert(xs.reverse() == [ok("c"), err(1), ok("a")]);
-    assert(xs.drop_last() == [ok("a"), err(1)]);
+    assert(xs.first()? == Ok("a"));
+    assert(xs.last()? == Ok("c"));
+    assert(xs.reverse() == [Ok("c"), Err(1), Ok("a")]);
+    assert(xs.drop_last() == [Ok("a"), Err(1)]);
     assert(xs.count_if(|r| !r.is_good()) == 1);
     assert(xs.map(|r| !r.is_good()).any());
-    assert(xs.find_if(|r| !r.is_good())? == err(1));
+    assert(xs.find_if(|r| !r.is_good())? == Err(1));
     // The array it was copied from keeps what it had.
     mut grown = xs;
-    set grown.push(ok("z"));
+    set grown.push(Ok("z"));
     assert(grown.len() == 4);
     assert(xs.len() == 3);
     assert(array_operations() == 12);
@@ -91,42 +91,42 @@ fn array_operations() -> u64 {
 
 fn dict_of_results() -> #{str: i64!str} {
     mut d: #{str: i64!str} = #{};
-    set d.insert_key("a", ok(1));
-    set d.insert_key("b", err("no"));
+    set d.insert_key("a", Ok(1));
+    set d.insert_key("b", Err("no"));
     d
 }.test({
     let d = dict_of_results();
     assert(d.len() == 2);
-    assert(d.get("a")? == ok(1));
-    assert(d.get("b")? == err("no"));
-    assert(d.get("c") == none);
+    assert(d.get("a")? == Ok(1));
+    assert(d.get("b")? == Err("no"));
+    assert(d.get("c") == None);
     mut oks = 0;
     for (let v : d) {
-        if (let ok(n) = v) { set oks += n; };
+        if (let Ok(n) = v) { set oks += n; };
     }
     assert(oks == 1);
 })
 
-fn optional_result(flag: bool) -> (i64!str)? { if (flag) { some(err("e")) } else { none } }.test({
-    assert(optional_result(true)? == err("e"));
-    assert(optional_result(false) == none);
+fn optional_result(flag: bool) -> (i64!str)? { if (flag) { Some(Err("e")) } else { None } }.test({
+    assert(optional_result(true)? == Err("e"));
+    assert(optional_result(false) == None);
 })
 
-fn mapped() -> (i64!str)[] { [1, 2, 3].map(|n| if (n == 2) { err("two") } else { ok(n) }) }.test({
-    assert(mapped() == [ok(1), err("two"), ok(3)]);
+fn mapped() -> (i64!str)[] { [1, 2, 3].map(|n| if (n == 2) { Err("two") } else { Ok(n) }) }.test({
+    assert(mapped() == [Ok(1), Err("two"), Ok(3)]);
 })
 
-fn boxed(text: str) -> Box { r: err(text), tag: "t" }
+fn boxed(text: str) -> Box { r: Err(text), tag: "t" }
 
-fn held(text: str) -> Slot { Held(ok(5), text) }
+fn held(text: str) -> Slot { Held(Ok(5), text) }
 
-fn paired() -> (i64!str, str)[] { [ok(1), err("e")].zip(["a", "b"]) }.test({
-    assert(boxed("inside").r == err("inside"));
+fn paired() -> (i64!str, str)[] { [Ok(1), Err("e")].zip(["a", "b"]) }.test({
+    assert(boxed("inside").r == Err("inside"));
     assert(boxed("inside").tag == "t");
-    assert(held("label") == Held(ok(5), "label"));
+    assert(held("label") == Held(Ok(5), "label"));
     assert(held("label") != Empty);
     assert(paired().len() == 2);
-    assert(paired()[1]?.0 == err("e"));
+    assert(paired()[1]?.0 == Err("e"));
 })
 
 fn main() !prints {
@@ -141,9 +141,9 @@ fn main() !prints {
         let slot = held(`slot {round}`);
         let pairs = paired();
         for (let x : xs) {
-            if (let err(..) = x) { set errors++; };
+            if (let Err(..) = x) { set errors++; };
         }
-        if (held_error == none || d.len() != 2 || more.len() != 3 || tag != "t") {
+        if (held_error == None || d.len() != 2 || more.len() != 3 || tag != "t") {
             print("unexpected");
         };
         if (slot == Empty || pairs.len() != 2) { print("unexpected"); };

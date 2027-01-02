@@ -29,7 +29,7 @@ import { lower_aipl_block_surface } from "../grammar_aipl.aipl";
 import { spans_its_text } from "./lint_hit.aipl";
 import { collect_some, is_empty } from lists;
 
-# The one statement a block consists of, or `none` when it holds anything else — no
+# The one statement a block consists of, or `None` when it holds anything else — no
 # statements, or more than one. A block is a right-nested chain, and which node
 # carries the rest of it depends on the statement: an expression statement is a
 # `Seq` whose second operand is the remainder, while an assignment holds its own.
@@ -37,9 +37,9 @@ import { collect_some, is_empty } from lists;
 # it is the block's tail.
 pub fn lone_statement(self: Expr) -> Expr? {
     match (self.kind) {
-        Seq(statement, rest) => if (rest.is_block_tail()) { some(statement) } else { none },
-        Assign(_, _, rest) => if (rest.is_block_tail()) { some(self) } else { none },
-        _ => none,
+        Seq(statement, rest) => if (rest.is_block_tail()) { Some(statement) } else { None },
+        Assign(_, _, rest) => if (rest.is_block_tail()) { Some(self) } else { None },
+        _ => None,
     }
 }.test({
     assert(block_statements("{ f(); }")? == 1);
@@ -50,7 +50,7 @@ pub fn lone_statement(self: Expr) -> Expr? {
 
 # How many statements `src`, a block, consists of when it is a lone one (one or none).
 fn block_statements(src: str) -> u64!ParseError {
-    ok(if (lower_aipl_block_surface(src)?.lone_statement().is_some()) { 1 } else { 0 })
+    Ok(if (lower_aipl_block_surface(src)?.lone_statement().is_some()) { 1 } else { 0 })
 }
 
 # Whether `self` is what the parser ends a statement-only block with: `()` for an
@@ -108,45 +108,45 @@ pub struct SearchLoop {
 pub fn search_loops(self: Expr) -> SearchLoop[] {
     self.descendants_of_kind::<Seq>()$kind$search_loop().collect_some()
 }.test({
-    assert(search_variables("{ for (let x : xs) { if (c(x)) { return some(x); }; } none }")? == [
+    assert(search_variables("{ for (let x : xs) { if (c(x)) { return Some(x); }; } None }")? == [
         "x",
     ]);
-    assert(search_variables("{ for (let i, x : xs) { if (c(x)) { return some(i); }; } none }")? == [
+    assert(search_variables("{ for (let i, x : xs) { if (c(x)) { return Some(i); }; } None }")? == [
         "x",
     ]);
 
     // An `else`, a second statement, a bare loop and a body that is not a `return`.
     assert(
         search_variables(
-            "{ for (let x : xs) { if (c(x)) { return some(x); } else { g(); }; } none }",
+            "{ for (let x : xs) { if (c(x)) { return Some(x); } else { g(); }; } None }",
         )?.is_empty(),
     );
     assert(
         search_variables(
-            "{ for (let x : xs) { if (c(x)) { g(); return some(x); }; } none }",
+            "{ for (let x : xs) { if (c(x)) { g(); return Some(x); }; } None }",
         )?.is_empty(),
     );
-    assert(search_variables("{ for (let x : xs) { g(x); } none }")?.is_empty());
-    assert(search_variables("{ for (let x : xs) { if (c(x)) { g(x); }; } none }")?.is_empty());
+    assert(search_variables("{ for (let x : xs) { g(x); } None }")?.is_empty());
+    assert(search_variables("{ for (let x : xs) { if (c(x)) { g(x); }; } None }")?.is_empty());
 })
 
 # The variable of each [`search_loops`] the block `src` holds.
 fn search_variables(src: str) -> str[]!ParseError {
-    ok(lower_aipl_block_surface(src)?.search_loops()$variable)
+    Ok(lower_aipl_block_surface(src)?.search_loops()$variable)
 }
 
 # `self` as a [`SearchLoop`], when it is one.
 fn search_loop(self: Seq(first, rest)) -> SearchLoop? {
     let For(variable, iterable, body, index) = first.kind.as_case::<For>()?;
     let If(condition, then, otherwise) = body.lone_statement()?.kind.as_case::<If>()?;
-    if (otherwise.kind != Unit) { return none; };
+    if (otherwise.kind != Unit) { return None; };
     let statement = then.lone_statement()?;
     let Return(returned) = statement.kind.as_case::<Return>()?;
-    some(SearchLoop { variable, index, iterable, condition, statement, returned, rest })
+    Some(SearchLoop { variable, index, iterable, condition, statement, returned, rest })
 }
 
-# Whether `self` — what a loop falls through to — is the not-found answer: a bare `none`
-# as the block's tail, or an explicit `return none;`. Anything else, and the
+# Whether `self` — what a loop falls through to — is the not-found answer: a bare `None`
+# as the block's tail, or an explicit `return None;`. Anything else, and the
 # fall-through does work a searching builtin would skip.
 pub fn answers_none(self: Expr) -> bool {
     match (self.kind) {
@@ -159,9 +159,9 @@ pub fn answers_none(self: Expr) -> bool {
         _ => false,
     }
 }.test({
-    assert(lower_aipl_block_surface("{ none }")?.answers_none());
-    assert(lower_aipl_block_surface("{ return none; }")?.answers_none());
-    assert(!lower_aipl_block_surface("{ some(1) }")?.answers_none());
-    assert(!lower_aipl_block_surface("{ g(); none }")?.answers_none());
-    assert(!lower_aipl_block_surface("{ return some(1); }")?.answers_none());
+    assert(lower_aipl_block_surface("{ None }")?.answers_none());
+    assert(lower_aipl_block_surface("{ return None; }")?.answers_none());
+    assert(!lower_aipl_block_surface("{ Some(1) }")?.answers_none());
+    assert(!lower_aipl_block_surface("{ g(); None }")?.answers_none());
+    assert(!lower_aipl_block_surface("{ return Some(1); }")?.answers_none());
 })

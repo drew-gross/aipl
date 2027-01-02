@@ -49,7 +49,7 @@
 
             </li>
 
-            <li id="item-LetElse"><code>LetElse(pattern: Pattern, value: Expr, otherwise: Expr, span: Span, written: WrittenNames, on_error: MatchArm? = none)</code>
+            <li id="item-LetElse"><code>LetElse(pattern: Pattern, value: Expr, otherwise: Expr, span: Span, written: WrittenNames, on_error: MatchArm? = None)</code>
 
               <div class="doc"><p><code>let PATTERN = value else { .. };</code> — the rest of the block runs with the pattern's names bound when <code>value</code> matches, and <code>otherwise</code> (which returns) when it does not.</p></div>
 
@@ -181,7 +181,7 @@
           </h3>
           <pre class="signature"><code>struct TestBlock</code></pre>
 
-          <div class="doc"><p>A <code>.test</code> block's contents as its production hands them up: the functions declared in it, and the statement chain — <code>none</code> while nothing has followed yet, which is how <code>test_tail</code> tells &quot;the expression before the <code>;</code> was the block's value&quot; from &quot;the rest of the block follows&quot;.</p></div>
+          <div class="doc"><p>A <code>.test</code> block's contents as its production hands them up: the functions declared in it, and the statement chain — <code>None</code> while nothing has followed yet, which is how <code>test_tail</code> tells &quot;the expression before the <code>;</code> was the block's value&quot; from &quot;the rest of the block follows&quot;.</p></div>
 
 
 

@@ -30,7 +30,7 @@ fn unit_square() -> Shape { Rect(1, 1) }.test({
     assert(area(unit_square()) == 1);
 
     // An optional of a variant works like any composite element.
-    let o = some(Circle(2));
+    let o = Some(Circle(2));
     assert(o? == Circle(2));
     assert(o.is_some());
 })

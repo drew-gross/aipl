@@ -35,7 +35,7 @@ none
           </h3>
           <pre class="signature"><code>pub fn lone_statement(self: Expr) -&#62; Expr?</code></pre>
 
-          <div class="doc"><p>The one statement a block consists of, or <code>none</code> when it holds anything else — no statements, or more than one. A block is a right-nested chain, and which node carries the rest of it depends on the statement: an expression statement is a <code>Seq</code> whose second operand is the remainder, while an assignment holds its own. Only those two forms are recognized, and each is &quot;lone&quot; exactly when what follows it is the block's tail.</p></div>
+          <div class="doc"><p>The one statement a block consists of, or <code>None</code> when it holds anything else — no statements, or more than one. A block is a right-nested chain, and which node carries the rest of it depends on the statement: an expression statement is a <code>Seq</code> whose second operand is the remainder, while an assignment holds its own. Only those two forms are recognized, and each is &quot;lone&quot; exactly when what follows it is the block's tail.</p></div>
 
 
 
@@ -147,7 +147,7 @@ none
           </h3>
           <pre class="signature"><code>pub fn answers_none(self: Expr) -&#62; bool</code></pre>
 
-          <div class="doc"><p>Whether <code>self</code> — what a loop falls through to — is the not-found answer: a bare <code>none</code> as the block's tail, or an explicit <code>return none;</code>. Anything else, and the fall-through does work a searching builtin would skip.</p></div>
+          <div class="doc"><p>Whether <code>self</code> — what a loop falls through to — is the not-found answer: a bare <code>None</code> as the block's tail, or an explicit <code>return None;</code>. Anything else, and the fall-through does work a searching builtin would skip.</p></div>
 
 
 

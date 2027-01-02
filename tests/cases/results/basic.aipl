@@ -1,15 +1,15 @@
-# A result `T!E` is `ok(v)` or `err(e)` — an inline `{tag, value}` (tag 1 = ok,
+# A result `T!E` is `Ok(v)` or `Err(e)` — an inline `{tag, value}` (tag 1 = ok,
 # 0 = err), matched like an optional. `ok`/`err` are constructors like
-# `some`/`none`: the unbound side is inferred from context.
+# `some`/`None`: the unbound side is inferred from context.
 
 import { equal as ==, print, saturating_divide as / } from builtins;
 
-fn safe_div(a: i64, b: i64) -> i64!str { if (b == 0) { err("divide by zero") } else { ok(a / b) } }
+fn safe_div(a: i64, b: i64) -> i64!str { if (b == 0) { Err("divide by zero") } else { Ok(a / b) } }
 
 fn describe(a: i64, b: i64) -> str {
     match (safe_div(a, b)) {
-        ok(v) => `= {v}`,
-        err(e) => `error: {e}`,
+        Ok(v) => `= {v}`,
+        Err(e) => `error: {e}`,
     }
 }.test({
     assert(describe(10, 2) == "= 5");
@@ -18,8 +18,8 @@ fn describe(a: i64, b: i64) -> str {
     // Match on a result value directly.
     let r = safe_div(9, 3);
     match (r) {
-        ok(v) => assert(v == 3),
-        err(..) => assert(false),
+        Ok(v) => assert(v == 3),
+        Err(..) => assert(false),
     };
 })
 

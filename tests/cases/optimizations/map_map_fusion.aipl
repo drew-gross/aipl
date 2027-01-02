@@ -4,7 +4,7 @@
 # array instead of fifty-three allocations — and the program checks that every shape the merge has
 # to step around still answers correctly.
 #
-# A first function that takes its type from context (`|x| none`) cannot be bound to a plain `let`,
+# A first function that takes its type from context (`|x| None`) cannot be bound to a plain `let`,
 # so it keeps the two-pass form.
 
 import {
@@ -54,15 +54,15 @@ test({
         print(`{xs.map(double).map(|x| x + 1)$to_str()}`);
 
         // An optional is mapped the same way, and may be mapped through twice.
-        print(`{some(4).map(double).map(|x| x + 1)}`);
+        print(`{Some(4).map(double).map(|x| x + 1)}`);
 
         // Not composed: the first function takes its type from where it sits.
-        print(`{[1, 2].map(|x| if (x > 1) { some(x) } else { none }).map(|o| o.value_or(0) + 10)}`);
+        print(`{[1, 2].map(|x| if (x > 1) { Some(x) } else { None }).map(|o| o.value_or(0) + 10)}`);
     };
     assert(out == """
         [1, 2, 3] [1, 2, 3]
         ["3", "45", "667"]
-        some(9)
+        Some(9)
         [10, 12]
 
     """);

@@ -30,19 +30,19 @@ fn is_text_literal(self: Expr) -> bool { matches (self.kind) { Str(..) | Templat
 # a literal `sep`.
 fn is_literal_separator(self: Expr[], kwargs: #{str: KeywordArgument}) -> bool {
     self$is_text_literal().all() && match (kwargs.get("sep")) {
-        some(KeywordArgument { value }) => kwargs.len() == 1 && value.is_text_literal(),
-        none => kwargs.is_empty(),
+        Some(KeywordArgument { value }) => kwargs.len() == 1 && value.is_text_literal(),
+        None => kwargs.is_empty(),
     }
 }
 
 # The hit for the call `self`, when it joins a list of literals.
 pub fn join_literals(self: Call(callee, arguments, _, _, kwargs, ..)) -> LintHit? {
-    if (callee != Builtin(Join)) { return none; };
-    let [list, ..others] = arguments else { return none; };
+    if (callee != Builtin(Join)) { return None; };
+    let [list, ..others] = arguments else { return None; };
     let ArrayLit(elements) = list.kind.as_case::<ArrayLit>()?;
-    let [first, ..] = elements else { return none; };
-    if (!elements$is_text_literal().all() || !others.is_literal_separator(kwargs)) { return none; };
-    some(lint_message(
+    let [first, ..] = elements else { return None; };
+    if (!elements$is_text_literal().all() || !others.is_literal_separator(kwargs)) { return None; };
+    Some(lint_message(
         "a joined list of literals is one literal — write it as a single string or template",
         span=first.span,
     ))

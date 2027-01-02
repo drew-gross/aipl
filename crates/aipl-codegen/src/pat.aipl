@@ -11,6 +11,7 @@ import {
     logical_or as ||,
     not_equal as !=,
     quoted,
+    value_or,
 } from builtins;
 import { all, filter_map, is_empty, join, map, zip } from lists;
 import { has } from sets;
@@ -35,8 +36,8 @@ pub variant ElementKind = Binder(str) | Text(str) | Letter(char) | Number(i64)
 # (`Pattern::normalized`, the `Bind` case this declaration lacks), by the same
 # rule `is_binder_name` states here.
 pub variant Pattern =
-    # A constructor whose slots are all plain binder names — `some(v)`,
-    # `Pair(a, b)` — or a bare name (`none`, `Nil`), or the `Ctor(..)` form that
+    # A constructor whose slots are all plain binder names — `Some(v)`,
+    # `Pair(a, b)` — or a bare name (`None`, `Nil`), or the `Ctor(..)` form that
     # matches a case and ignores what it carries. The two optional slots are
     # both "nothing" for a bare name, which is the common construction.
     | Ctor(
@@ -66,7 +67,7 @@ pub variant Pattern =
     # scrutinee where the arm is desugared, and a pattern that reaches the checker has none.
     | ArrayRest(PatternElement[], rest: str = "_")
     # The same arm where at least one element is a real sub-pattern —
-    # `[n, Tok("?"), _, ty]`, `[some(v), none]`. The counterpart of `Array`
+    # `[n, Tok("?"), _, ty]`, `[Some(v), None]`. The counterpart of `Array`
     # exactly as `Nested` is of `Ctor`, and chosen by the same kind of test:
     # `array_pattern` in `grammar_aipl.aipl` keeps the simple form whenever
     # every element is plain.
@@ -76,7 +77,7 @@ pub variant Pattern =
     # `(p, q)` — a tuple of sub-patterns, one per element.
     | Tuple(Pattern[])
     # A constructor whose slots are patterns rather than plain names —
-    # `some(1)`, `Pair(x, none)`. A slot that is a bare name is a nullary `Ctor`
+    # `Some(1)`, `Pair(x, None)`. A slot that is a bare name is a nullary `Ctor`
     # here; whether it binds or names a case is decided on the Rust side.
     | Nested(
         # The case name, as written.
@@ -96,8 +97,61 @@ pub variant Pattern =
     # the fields off. Nothing past that sees it.
     | Struct(name: str, fields: str[], names: str[])
 
+# The internal name of the optional's or result's case that `self` spells, and `None` for any other
+# name. The cases are written capitalised and named in lowercase from the parser on.
+pub fn builtin_case_name(self: str) -> str? {
+    match (self) {
+        "Some" => Some("some"),
+        "None" => Some("none"),
+        "Ok" => Some("ok"),
+        "Err" => Some("err"),
+        _ => None,
+    }
+}.test({
+    assert("Some".builtin_case_name()? == "some");
+    assert("None".builtin_case_name()? == "none");
+    assert("Err".builtin_case_name()? == "err");
+    assert("none".builtin_case_name() == None);
+    assert("Circle".builtin_case_name() == None);
+})
+
+# How `self`, the internal name of the optional's or result's case, is written, and `None` for any
+# other name: what to say to a file that wrote it in lowercase.
+pub fn written_case_name(self: str) -> str? {
+    match (self) {
+        "some" => Some("Some"),
+        "none" => Some("None"),
+        "ok" => Some("Ok"),
+        "err" => Some("Err"),
+        _ => None,
+    }
+}.test({
+    assert("some".written_case_name()? == "Some");
+    assert("err".written_case_name()? == "Err");
+    assert("Some".written_case_name() == None);
+    assert("circle".written_case_name() == None);
+})
+
+# `self` as it is written: the capitalised spelling for the optional's and the result's cases, and
+# the name as it is for any other.
+fn written(self: str) -> str { self.written_case_name().value_or(self) }
+
+# The refusal of a case written in lowercase, naming the capitalised spelling, for `self` when it
+# is one of the four.
+pub fn lowercase_case_refusal(self: str) -> str? {
+    let written = self.written_case_name()?;
+    Some(
+        `\`{self}\` is written \`{written}\`: the cases of an optional and of a result are capitalised like any other case`,
+    )
+}.test({
+    assert(
+        "none".lowercase_case_refusal()? == "`none` is written `None`: the cases of an optional and of a result are capitalised like any other case",
+    );
+    assert("None".lowercase_case_refusal() == None);
+})
+
 # Whether a bare name in a nested pattern slot is a binder rather than a case:
-# everything but `none` and a capitalised name. The one rule that needs no type,
+# everything but `None` and a capitalised name. The one rule that needs no type,
 # stated once here and once in `aipl_syntax::ast::is_binder_name`.
 pub fn is_binder_name(self: str) -> bool {
     self != "none" && !self[0].is_some_and(|c| UPPERCASE_LETTERS.has(c))
@@ -121,7 +175,7 @@ pub fn nested_or_ctor(name: str, args: Pattern[], ignore_payload: bool = false) 
 }.test({
     let plain: Pattern[] = [Ctor("a"), Ctor("b")];
     assert(nested_or_ctor("Pair", plain).show_pat() == "Pair(a, b)");
-    assert(nested_or_ctor("some", [Int(1)]).show_pat() == "some(1)");
+    assert(nested_or_ctor("some", [Int(1)]).show_pat() == "Some(1)");
     // A capitalised name is a case, so the constructor over it nests.
     assert(nested_or_ctor("Pair", [Ctor("Nil"), Ctor("x")]).show_pat() == "Pair(Nil, x)");
     // `..` and no slots keep the plain shape.
@@ -129,7 +183,7 @@ pub fn nested_or_ctor(name: str, args: Pattern[], ignore_payload: bool = false) 
     assert(nested_or_ctor("Empty", no_args).show_pat() == "Empty");
     // A trailing `..` stays on whichever shape the written slots make.
     assert(nested_or_ctor("Pair", plain, ignore_payload=true).show_pat() == "Pair(a, b, ..)");
-    assert(nested_or_ctor("some", [Int(1)], ignore_payload=true).show_pat() == "some(1, ..)");
+    assert(nested_or_ctor("some", [Int(1)], ignore_payload=true).show_pat() == "Some(1, ..)");
 })
 
 fn is_plain_binder(self: Pattern) -> bool {
@@ -185,15 +239,19 @@ pub fn show_pat(self: Pattern) -> str {
         },
         ArrayNested(ps) => `[{show_pats(ps)}]`,
         Ctor(name, bindings, ignore_payload) => if (ignore_payload) {
-            `{name}({bindings.join(sep=", ", trailing_sep=true)}..)`
+            `{name.written()}({bindings.join(sep=", ", trailing_sep=true)}..)`
         } else {
-            if (bindings.is_empty()) { name } else { `{name}({bindings.join(sep=", ")})` }
+            if (bindings.is_empty()) {
+                name.written()
+            } else {
+                `{name.written()}({bindings.join(sep=", ")})`
+            }
         },
         Tuple(ps) => `({show_pats(ps)})`,
         Nested(name, args, ignore_payload) => if (ignore_payload) {
-            `{name}({args$show_pat().join(sep=", ", trailing_sep=true)}..)`
+            `{name.written()}({args$show_pat().join(sep=", ", trailing_sep=true)}..)`
         } else {
-            `{name}({show_pats(args)})`
+            `{name.written()}({show_pats(args)})`
         },
         Int(n) => `{n}`,
         Struct(name, fields, names) => `{name} \{ {zip(fields, names, with=show_field_binder).join(sep=", ")} \}`,
@@ -201,8 +259,8 @@ pub fn show_pat(self: Pattern) -> str {
 }.test({
     assert(Wildcard.show_pat() == "_");
     assert(Struct("P", ["x", "y"], ["x", "b"]).show_pat() == "P { x, y as b }");
-    assert(Ctor("none").show_pat() == "none");
-    assert(Ctor("some", bindings=["v"]).show_pat() == "some(v)");
+    assert(Ctor("none").show_pat() == "None");
+    assert(Ctor("some", bindings=["v"]).show_pat() == "Some(v)");
     assert(Ctor("Pair", bindings=["a", "b"]).show_pat() == "Pair(a, b)");
     assert(Ctor("Circle", ignore_payload=true).show_pat() == "Circle(..)");
     assert(Ctor("Pair", bindings=["a"], ignore_payload=true).show_pat() == "Pair(a, ..)");
@@ -218,7 +276,7 @@ pub fn show_pat(self: Pattern) -> str {
     assert(ArrayRest([element(ElementKind.Binder("x"))]).show_pat() == "[x, ..]");
     assert(ArrayRest([]).show_pat() == "[..]");
     assert(ArrayRest([element(ElementKind.Binder("x"))], rest="tail").show_pat() == "[x, ..tail]");
-    assert(Tuple([Int(1), Nested("some", [Int(1)])]).show_pat() == "(1, some(1))");
+    assert(Tuple([Int(1), Nested("some", [Int(1)])]).show_pat() == "(1, Some(1))");
     assert(Nested("Pair", [Ctor("lo"), Wildcard]).show_pat() == "Pair(lo, _)");
 })
 
@@ -247,17 +305,17 @@ pub fn pat_text(self: Pattern) -> str {
         },
         ArrayNested(ps) => `[{ps$pat_text().join(sep=", ")}]`,
         Ctor(name, bindings, ignore_payload) => if (ignore_payload) {
-            `{name}({bindings.join(sep=", ", trailing_sep=true)}..)`
+            `{name.written()}({bindings.join(sep=", ", trailing_sep=true)}..)`
         } else if (bindings.is_empty()) {
-            name
+            name.written()
         } else {
-            `{name}({bindings.join(sep=", ")})`
+            `{name.written()}({bindings.join(sep=", ")})`
         },
         Tuple(ps) => `({ps$pat_text().join(sep=", ")})`,
         Nested(name, args, ignore_payload) => if (ignore_payload) {
-            `{name}({args$pat_text().join(sep=", ", trailing_sep=true)}..)`
+            `{name.written()}({args$pat_text().join(sep=", ", trailing_sep=true)}..)`
         } else {
-            `{name}({args$pat_text().join(sep=", ")})`
+            `{name.written()}({args$pat_text().join(sep=", ")})`
         },
         Int(n) => `{n}`,
         Struct(name, fields, names) => `{name} \{ {zip(fields, names, with=show_field_binder).join(sep=", ")} \}`,
@@ -269,9 +327,9 @@ pub fn pat_text(self: Pattern) -> str {
     assert(Ctor("Circle", ignore_payload=true).pat_text() == "Circle(..)");
     assert(Ctor("Pair", bindings=["a"], ignore_payload=true).pat_text() == "Pair(a, ..)");
     assert(Nested("Pair", [Int(1)], ignore_payload=true).pat_text() == "Pair(1, ..)");
-    assert(Ctor("some", bindings=["v"]).pat_text() == "some(v)");
+    assert(Ctor("some", bindings=["v"]).pat_text() == "Some(v)");
     assert(Struct("P", ["x", "y"], ["x", "b"]).pat_text() == "P { x, y as b }");
-    assert(Tuple([Int(1), Nested("some", [Str("s")])]).pat_text() == `(1, some("s"))`);
+    assert(Tuple([Int(1), Nested("some", [Str("s")])]).pat_text() == `(1, Some("s"))`);
     assert(
         Array([
             element(ElementKind.Text("a")),

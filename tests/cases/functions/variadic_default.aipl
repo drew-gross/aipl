@@ -30,7 +30,7 @@ test({
         print(to_str(count([1, 2], sep=5)));
         print(to_str(count([1, 2], sep=[5, 6])));
         print(to_str(count([1, 2], sep=7)));
-        print(to_str(count([1, 2], sep=none)));
+        print(to_str(count([1, 2], sep=None)));
 
         // The `str`/`char` ambiguity resolves from the *other* arguments, which are
         // bound first precisely because a variadic's own argument can't settle it:

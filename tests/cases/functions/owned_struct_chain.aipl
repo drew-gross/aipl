@@ -22,9 +22,9 @@ variant Cell = Empty | Flag
 
 struct Board { width: u64, cells: Cell[] }
 
-fn is_flag(self: Board, at: u64) -> bool { self.cells[at] == some(Flag) }
+fn is_flag(self: Board, at: u64) -> bool { self.cells[at] == Some(Flag) }
 
-fn is_empty(self: Board, at: u64) -> bool { self.cells[at] == some(Empty) }
+fn is_empty(self: Board, at: u64) -> bool { self.cells[at] == Some(Empty) }
 
 fn marked(self: Board, at: u64, cell: Cell) -> Board {
     let cells = self.cells.try_set(at, cell);

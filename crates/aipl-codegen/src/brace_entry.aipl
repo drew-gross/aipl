@@ -63,18 +63,18 @@ pub fn brace_literal(entries: BraceEntry[], order: SetOrder, span: Span) -> Expr
         };
     }
     if (pairs.is_nonempty() && keys$kind$is_case::<Spread>().any()) {
-        return err(ParseError { message: DICT_SPREAD_MESSAGE, span });
+        return Err(ParseError { message: DICT_SPREAD_MESSAGE, span });
     };
     if (keys.is_nonempty() && pairs.is_nonempty()) {
-        return err(ParseError { message: BRACE_MIX_MESSAGE, span });
+        return Err(ParseError { message: BRACE_MIX_MESSAGE, span });
     };
     if (pairs.is_nonempty()) {
         if (!order.same_case(Unordered)) {
-            return err(ParseError { message: ORDERED_PAIRS_MESSAGE, span });
+            return Err(ParseError { message: ORDERED_PAIRS_MESSAGE, span });
         };
-        return ok(DictLit(pairs).at(span));
+        return Ok(DictLit(pairs).at(span));
     };
-    ok(SetLit(keys, order).at(span))
+    Ok(SetLit(keys, order).at(span))
 }.test({
     assert(brace_literal([Key(num(1)), Key(num(2))], Unordered, 0..0)?.show_expr() == "#{1, 2}");
     assert(brace_literal([Pair(num(1), num(2))], Unordered, 0..0)?.show_expr() == "#{1: 2}");
@@ -103,9 +103,9 @@ let BRACE_MIX_MESSAGE: str = """a "#{ .. }" literal can't mix set elements and "
 pub fn enum_dict_literal(entries: BraceEntry[], span: Span) -> Expr!ParseError {
     let arms = entries.try_map(|entry| entry.enum_dict_arm(span))?;
     let cases = entries$enum_dict_key().collect_some();
-    let key = LambdaParam { binding: Name("$enum_key"), ty: none, span };
+    let key = LambdaParam { binding: Name("$enum_key"), ty: None, span };
     let body = Match(UnresolvedName("$enum_key").at(span), arms).at(span);
-    ok(Call(Builtin(EnumDictOf), [ArrayLit(cases).at(span), Lambda([key], body).at(span)]).at(span))
+    Ok(Call(Builtin(EnumDictOf), [ArrayLit(cases).at(span), Lambda([key], body).at(span)]).at(span))
 }.test({
     let literal = enum_dict_literal([Pair(ident("A"), num(1)), Pair(ident("B"), num(2))], 0..0)?;
     assert(
@@ -122,8 +122,8 @@ pub fn enum_dict_literal(entries: BraceEntry[], span: Span) -> Expr!ParseError {
 # The case `self` gives a value to, as the expression that writes it.
 fn enum_dict_key(self: BraceEntry) -> Expr? {
     match (self) {
-        Pair(key, _) => some(key),
-        Key(..) => none,
+        Pair(key, _) => Some(key),
+        Key(..) => None,
     }
 }
 
@@ -131,29 +131,29 @@ fn enum_dict_key(self: BraceEntry) -> Expr? {
 # `Variant.Case`.
 fn enum_dict_arm(self: BraceEntry, span: Span) -> MatchArm!ParseError {
     let Pair(key, value) = self else {
-        return err(ParseError { message: ENUM_DICT_KEYS_MESSAGE, span });
+        return Err(ParseError { message: ENUM_DICT_KEYS_MESSAGE, span });
     };
     let name = key.kind.written_case();
     let case = name.value_or_err(ParseError { message: ENUM_DICT_KEYS_MESSAGE, span: key.span })?;
-    ok(MatchArm { pattern: Ctor(case), body: value, span: key.span })
+    Ok(MatchArm { pattern: Ctor(case), body: value, span: key.span })
 }
 
 # The case a key names, bare (`A`) or qualified (`Variant.A`).
 fn written_case(self: ExprKind) -> str? {
     match (self) {
-        UnresolvedName(name) => some(name),
+        UnresolvedName(name) => Some(name),
         Field(owner, case) => if (let UnresolvedName(owner_name) = owner.kind) {
-            some(`{owner_name}.{case}`)
+            Some(`{owner_name}.{case}`)
         } else {
-            none
+            None
         },
-        _ => none,
+        _ => None,
     }
 }.test({
     assert(UnresolvedName("A").written_case()? == "A");
     assert(Field(ident("V"), "A").written_case()? == "V.A");
     assert(Field(ident("V"), "A").written_case()? == "V.A");
-    assert(Str("a").written_case() == none);
+    assert(Str("a").written_case() == None);
 })
 
 let ENUM_DICT_KEYS_MESSAGE: str = """a "#@{ .. }" literal holds "Case: value" entries, one for each case of the variant it is keyed by""";

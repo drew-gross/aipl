@@ -37,7 +37,7 @@ test({
     };
     assert(out == """
         [Point { x: 1, y: 2 }, Point { x: 3, y: 4 }]
-        some(Point { x: 3, y: 4 })
+        Some(Point { x: 3, y: 4 })
         4
         [Named { id: 1, label: "a" }, Named { id: 2, label: "bb" }]
 

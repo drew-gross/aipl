@@ -37,9 +37,9 @@ import { is_empty } from lists;
 
 # The advice for the call `self`, when it is a `!` of an `is_true` of a `$` chain.
 pub fn negated_is_true_is_none_or(self: Call) -> LintHit? {
-    let Call(Builtin(LogicalNot), [negated], ..) = self else { return none; };
-    let some(inner) = negated.kind.as_case::<Call>() else { return none; };
-    let Call(Builtin(IsTrue), [tested], ..) = inner else { return none; };
+    let Call(Builtin(LogicalNot), [negated], ..) = self else { return None; };
+    let Some(inner) = negated.kind.as_case::<Call>() else { return None; };
+    let Call(Builtin(IsTrue), [tested], ..) = inner else { return None; };
     let value = UnresolvedName("value").at(0..0);
     let (steps, root) = tested.unprojected(value)?;
 
@@ -50,11 +50,11 @@ pub fn negated_is_true_is_none_or(self: Call) -> LintHit? {
         UnresolvedCall("equal", arguments, ..) => Call(Builtin(NotEqual), arguments).at(0..0),
         _ => Call(Builtin(LogicalNot), [steps]).at(0..0),
     };
-    let parameter = LambdaParam { binding: Name("value"), ty: none, span: 0..0 };
-    some(LintHit {
+    let parameter = LambdaParam { binding: Name("value"), ty: None, span: 0..0 };
+    Some(LintHit {
         named: [],
-        tail: `"!" of an "is_true" over a projection is true for a "none" too`,
-        replacement: some(Call(
+        tail: `"!" of an "is_true" over a projection is true for a "None" too`,
+        replacement: Some(Call(
             Builtin(IsNoneOr),
             [root, Lambda([parameter], test).at(0..0)],
             method_style=true,
@@ -66,7 +66,7 @@ pub fn negated_is_true_is_none_or(self: Call) -> LintHit? {
         "fn f(parts: str[]) -> bool { !parts[1]$is_mangled_id().is_true() }",
         OfCall(negated_is_true_is_none_or),
     )? == [
-        `"!" of an "is_true" over a projection is true for a "none" too — write "parts[1].is_none_or(|value| logical_not(value.is_mangled_id()))"`,
+        `"!" of an "is_true" over a projection is true for a "None" too — write "parts[1].is_none_or(|value| logical_not(value.is_mangled_id()))"`,
     ]);
 
     // A comparison at the end of the chain cancels the negation.
@@ -74,13 +74,13 @@ pub fn negated_is_true_is_none_or(self: Call) -> LintHit? {
         "fn f(known: str?, named: str) -> bool { !known$not_equal(named).is_true() }",
         OfCall(negated_is_true_is_none_or),
     )? == [
-        `"!" of an "is_true" over a projection is true for a "none" too — write "known.is_none_or(|value| equal(value, named))"`,
+        `"!" of an "is_true" over a projection is true for a "None" too — write "known.is_none_or(|value| equal(value, named))"`,
     ]);
     assert(lint_with_messages(
         "fn f(known: str?, named: str) -> bool { !known$equal(named).is_true() }",
         OfCall(negated_is_true_is_none_or),
     )? == [
-        `"!" of an "is_true" over a projection is true for a "none" too — write "known.is_none_or(|value| not_equal(value, named))"`,
+        `"!" of an "is_true" over a projection is true for a "None" too — write "known.is_none_or(|value| not_equal(value, named))"`,
     ]);
 
     // A longer chain, with a field read and a type argument kept.
@@ -88,7 +88,7 @@ pub fn negated_is_true_is_none_or(self: Call) -> LintHit? {
         "variant V = A(i64) | B(i64) struct W { kind: V } fn f(inits: W[]) -> bool { !inits.first()$kind$is_case::<A>().is_true() }",
         OfCall(negated_is_true_is_none_or),
     )? == [
-        `"!" of an "is_true" over a projection is true for a "none" too — write "inits.first().is_none_or(|value| logical_not(value.kind.is_case::<A>()))"`,
+        `"!" of an "is_true" over a projection is true for a "None" too — write "inits.first().is_none_or(|value| logical_not(value.kind.is_case::<A>()))"`,
     ]);
 
     // Not the shape: no negation, no projection under the `is_true`, or a negation of something
@@ -127,10 +127,10 @@ fn unprojected(self: Expr, parameter: Expr) -> (Expr, Expr)? {
         set root = origin;
     };
     let written = match (args) {
-        none => Field(earlier, name).at(0..0),
-        some(arguments) => match (step) {
-            some(tag) => Call(Builtin(tag), [earlier, ..arguments]).at(0..0),
-            none => UnresolvedCall(
+        None => Field(earlier, name).at(0..0),
+        Some(arguments) => match (step) {
+            Some(tag) => Call(Builtin(tag), [earlier, ..arguments]).at(0..0),
+            None => UnresolvedCall(
                 name,
                 [earlier, ..arguments],
                 true,
@@ -139,5 +139,5 @@ fn unprojected(self: Expr, parameter: Expr) -> (Expr, Expr)? {
             ).at(0..0),
         },
     };
-    some((written, root))
+    Some((written, root))
 }

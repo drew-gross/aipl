@@ -2,7 +2,7 @@
 # the sequence, one element, or an **optional** element. The optional shape is
 # the one worth having — `set xs.extend(maybe)` appends what `maybe` holds and
 # leaves `xs` alone when it holds nothing, which is otherwise a `match` with an
-# empty `none` arm at every call site.
+# empty `None` arm at every call site.
 #
 # None of the three is a distinct lowering. Each is resolved at the call site
 # onto one that already exists (mono's `resolve_extend_shape`), so codegen keeps
@@ -31,17 +31,17 @@ test({
         set xs.extend([3, 4]);
         // One element — the same thing `push` says, and reached by being `push`.
         set xs.extend(5);
-        // An optional: `some` appends its element, `none` appends nothing.
-        let sixth: i64? = some(6);
+        // An optional: `some` appends its element, `None` appends nothing.
+        let sixth: i64? = Some(6);
         set xs.extend(sixth);
-        set xs.extend(none);
+        set xs.extend(None);
         print(xs.to_str());
         print(xs.len().to_str());
 
         // A heap element type, so the appended element's refcount is exercised
         // rather than a copied scalar.
         mut names = ["a"];
-        let maybe_b: str? = some("b");
+        let maybe_b: str? = Some("b");
         set names.extend(maybe_b);
         set names.extend("c");
         print(names.to_str());
@@ -53,8 +53,8 @@ test({
         mut s = "ab";
         set s.extend("cd");
         set s.extend('e');
-        let f: char? = some('f');
-        let no_char: char? = none;
+        let f: char? = Some('f');
+        let no_char: char? = None;
         set s.extend(f);
         set s.extend(no_char);
         print(s);
@@ -63,7 +63,7 @@ test({
         // its own char path for it.
         mut cs = ['x'];
         set cs.extend('y');
-        let z: char? = some('z');
+        let z: char? = Some('z');
         set cs.extend(z);
         print(cs.to_str());
 
@@ -82,7 +82,7 @@ test({
         // One annotation is all it takes, which is why `lex_all` in `builtin_lexer.aipl`
         // annotates every accumulator it appends an optional to.
         mut zs: i64[] = [];
-        let seventh: i64? = some(7);
+        let seventh: i64? = Some(7);
         set zs.extend(seventh);
         set zs.extend(8);
         print(zs.to_str());

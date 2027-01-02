@@ -29,7 +29,7 @@ fn wrong_result() {
     };
 }
 
-// `read_line` returns a line, or `none`.
+// `read_line` returns a line, or `None`.
 fn wrong_line_type() {
     shim read_stdin { read_line = || 5 } {
         let line = read_line(); #[allow]

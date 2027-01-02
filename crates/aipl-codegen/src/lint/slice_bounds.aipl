@@ -10,20 +10,20 @@ import { Call, Expr, Num, expr, local_ident, num, show_expr } from "../expr.aipl
 # be the same expression, not merely equal when run.
 pub fn is_len_of(self: Expr, receiver: Expr) -> bool {
     match (self.kind) {
-        Call(_, arguments, some("len"), ..) => arguments$show_expr() == [receiver.show_expr()],
+        Call(_, arguments, Some("len"), ..) => arguments$show_expr() == [receiver.show_expr()],
         _ => false,
     }
 }.test({
     let xs = local_ident("xs");
-    assert(expr(Call(Builtin(Len), [xs], name=some("len"), method_style=true)).is_len_of(xs));
+    assert(expr(Call(Builtin(Len), [xs], name=Some("len"), method_style=true)).is_len_of(xs));
     assert(!expr(Call(
         Builtin(Len),
         [xs],
-        name=some("len"),
+        name=Some("len"),
         method_style=true,
     )).is_len_of(local_ident("ys")));
-    assert(!expr(Call(Builtin(IsEmpty), [xs], name=some("size"), method_style=true)).is_len_of(xs));
-    assert(!expr(Call(Builtin(Len), [xs, xs], name=some("len"))).is_len_of(xs));
+    assert(!expr(Call(Builtin(IsEmpty), [xs], name=Some("size"), method_style=true)).is_len_of(xs));
+    assert(!expr(Call(Builtin(Len), [xs, xs], name=Some("len"))).is_len_of(xs));
     assert(!xs.is_len_of(xs));
 })
 

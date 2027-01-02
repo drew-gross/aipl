@@ -11,12 +11,12 @@ struct Cell { v: i64? }
 
 fn describe(Cell { v }) -> i64 {
     match (v) {
-        some(x) => x, #[allow]
-        none => 0 - 1,
+        Some(x) => x, #[allow]
+        None => 0 - 1,
     }
 }.test({
-    let full = Cell { v: some(99) };
-    let empty = Cell { v: none };
+    let full = Cell { v: Some(99) };
+    let empty = Cell { v: None };
     assert(describe(full) == 99);
     assert(describe(empty) == 0 - 1);
     assert(describe(full) + describe(empty) == 98);

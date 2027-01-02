@@ -20,9 +20,9 @@ import { is_empty } from lists;
 
 # The hit for the interpolation `self`, when its whole value is a `to_str` call.
 pub fn interp_to_str(self: Expr { kind }) -> LintHit? {
-    let Call(Builtin(ToStr), [argument], some(to_str), ..) = kind else { return none; };
+    let Call(Builtin(ToStr), [argument], Some(to_str), ..) = kind else { return None; };
 
-    some(lint_message(message(to_str, `write "\{{argument.expr_text()}\}"`)))
+    Some(lint_message(message(to_str, `write "\{{argument.expr_text()}\}"`)))
 }.test({
     // The function and the method spelling are the same call.
     assert(lint_with_messages(

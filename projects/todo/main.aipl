@@ -288,30 +288,30 @@ fn interact() !gui {
             set changed = false;
         };
         match (parse_event(next_event())) {
-            ok(Closed) => {
+            Ok(Closed) => {
                 set open = false;
             },
-            ok(CloseRequested) | ok(QuitRequested) => {
+            Ok(CloseRequested) | Ok(QuitRequested) => {
                 close_window();
             },
-            ok(Clicked(key)) => {
+            Ok(Clicked(key)) => {
                 let before = todos;
                 let held = draft;
                 view.click(key);
                 set changed = todos != before || draft != held;
             },
-            ok(Submitted(key)) => {
+            Ok(Submitted(key)) => {
                 let before = todos;
                 let held = draft;
                 view.submit(key);
                 set changed = todos != before || draft != held;
             },
-            ok(Changed(key, text)) => {
+            Ok(Changed(key, text)) => {
                 let before = todos;
                 view.change(key, text);
                 set changed = todos != before || draft != text;
             },
-            err(..) => {},
+            Err(..) => {},
         };
     }
 }.test({
@@ -376,47 +376,47 @@ fn interact() !gui {
 # What the command line `args` asks for.
 fn parse_command(args: str[]) -> Command!str {
     match (args) {
-        [] => ok(Show),
-        ["show"] => ok(Show),
-        ["gallery"] => ok(Gallery),
-        [verb] => err(`unknown command {verb}`),
-        _ => err("expected at most one command"),
+        [] => Ok(Show),
+        ["show"] => Ok(Show),
+        ["gallery"] => Ok(Gallery),
+        [verb] => Err(`unknown command {verb}`),
+        _ => Err("expected at most one command"),
     }
 }.test({
-    assert(parse_command([]) == ok(Show));
-    assert(parse_command(["show"]) == ok(Show));
-    assert(parse_command(["gallery"]) == ok(Gallery));
-    assert(parse_command(["frobnicate"]) == err("unknown command frobnicate"));
-    assert(parse_command(["show", "gallery"]) == err("expected at most one command"));
+    assert(parse_command([]) == Ok(Show));
+    assert(parse_command(["show"]) == Ok(Show));
+    assert(parse_command(["gallery"]) == Ok(Gallery));
+    assert(parse_command(["frobnicate"]) == Err("unknown command frobnicate"));
+    assert(parse_command(["show", "gallery"]) == Err("expected at most one command"));
 })
 
 # What running `args` comes to.
 fn run(args: str[]) -> Outcome!str {
     match (parse_command(args)?) {
-        Show => ok(Interact),
-        Gallery => ok(Window("Gallery", gallery().to_text())),
+        Show => Ok(Interact),
+        Gallery => Ok(Window("Gallery", gallery().to_text())),
     }
 }.test({
-    assert(run([]) == ok(Interact));
-    assert(run(["gallery"]) == ok(Window("Gallery", gallery().to_text())));
-    assert(run(["nope"]) == err("unknown command nope"));
+    assert(run([]) == Ok(Interact));
+    assert(run(["gallery"]) == Ok(Window("Gallery", gallery().to_text())));
+    assert(run(["nope"]) == Err("unknown command nope"));
 })
 
 # Open the list in a window, or with `gallery` a window of every element. Exits 1, after saying why,
 # for a command that makes no sense.
 fn main(args: str[]) !prints !gui -> i64 {
     match (run(args)) {
-        err(reason) => {
+        Err(reason) => {
             print(`todo: {reason}`);
             print("usage: todo [show | gallery]");
             1
         },
-        ok(Window(title, view)) => {
+        Ok(Window(title, view)) => {
             show_view(title, view);
             wait_until_closed();
             0
         },
-        ok(Interact) => {
+        Ok(Interact) => {
             interact();
             0
         },

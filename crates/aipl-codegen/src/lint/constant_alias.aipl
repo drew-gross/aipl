@@ -29,7 +29,7 @@ pub fn constant_alias(Function { body }) -> LintHit[] {
     body.descendants_of_kind::<Let>()$alias_hit().collect_some()
 }.test({
     fn said(src: str) -> str[]!ParseFailure {
-        ok(lint_function_unfilled(src, constant_alias)?.shown())
+        Ok(lint_function_unfilled(src, constant_alias)?.shown())
     }
     assert(said("let LIMIT = 1; fn f() -> i64 { let n = LIMIT; n }")? == [
         `"n" is only another name for the constant "LIMIT": use "LIMIT" where it is read (for another name, import it with "as")`,
@@ -55,15 +55,15 @@ pub fn constant_alias(Function { body }) -> LintHit[] {
 fn alias_hit(self: Expr<Let>) -> LintHit? {
     let Let(local, value, _, ty, mutable) = self.kind;
     // A `mut` binding is a copy to change, not another name.
-    if (mutable) { return none; };
+    if (mutable) { return None; };
     let Ident(name, callee) = value.kind.as_case::<Ident>()?;
     // A `$` marks a binding the compiler made, such as the one a destructuring goes through.
-    if (ty != none || local.contains('$') || callee == Local(
+    if (ty != None || local.contains('$') || callee == Local(
         name,
     ) || !name.is_screaming_snake_case()) {
-        return none;
+        return None;
     };
-    some(lint_message(
+    Some(lint_message(
         `"{local}" is only another name for the constant "{name}": use "{name}" where it is read (for another name, import it with "as")`,
         span=value.span,
     ))

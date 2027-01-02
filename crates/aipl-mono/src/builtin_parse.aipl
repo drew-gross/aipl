@@ -458,8 +458,8 @@ fn match_rule<K: variant, A: any>(
     far: Far,
 ) -> Step!Abort {
     match (r) {
-        Term(k) => ok(match_term(p, k, pos, far)),
-        Literal(s) => ok(match_spelling(p, s, pos, far)),
+        Term(k) => Ok(match_term(p, k, pos, far)),
+        Literal(s) => Ok(match_spelling(p, s, pos, far)),
         Then(rs) => match_then(p, rs, pos, cur, far),
         OneOf(rs) => match_one_of(p, rs, pos, cur, far),
         Many(sub, min, max, sep, trailing_sep, leading_sep, nested_in, _, _, _, group) => match_many(
@@ -484,7 +484,7 @@ fn match_rule<K: variant, A: any>(
         // `match_then` handles so the error can span what came before it —
         // there is nothing matched to point at, so it points at the token
         // that was next.
-        Refuse(what) => err(refused(refusal(p, what, pos, pos), far)),
+        Refuse(what) => Err(refused(refusal(p, what, pos, pos), far)),
     }
 }
 
@@ -507,8 +507,8 @@ fn refusal<K: variant, A: any>(
 ) -> ParseError {
     let matched = p.toks[start..end];
     let span = match (matched.first()) {
-        some(f) => f.text.span.start..matched.last().value_or(f).text.span.end,
-        none => p.toks[end]$text$span.value_or(p.end..p.end),
+        Some(f) => f.text.span.start..matched.last().value_or(f).text.span.end,
+        None => p.toks[end]$text$span.value_or(p.end..p.end),
     };
     let message = match (what) {
         Msg(m) => m,
@@ -535,12 +535,12 @@ fn matched_text<K: variant>(toks: Token<K>[]) -> str {
 # payload, so naming a kind needs no value of that kind.
 fn match_term<K: variant, A: any>(p: Parser<K, A>, k: Case<K>, pos: u64, far: Far) -> Step {
     match (p.toks[pos]) {
-        some(t) => if (t.kind.case_of() == k) {
+        Some(t) => if (t.kind.case_of() == k) {
             Step { hit: true, pos: pos + 1, kids: leaf_at(p, pos), far }
         } else {
             miss(far, pos, k.case_name())
         },
-        none => miss(far, pos, k.case_name()),
+        None => miss(far, pos, k.case_name()),
     }
 }
 
@@ -568,14 +568,14 @@ fn match_then<K: variant, A: any>(
     for (let sub : rs) {
         // A refusal here is about what the sequence matched so far, and the
         // error says so by spanning it — and by handing it to the message.
-        if (let Refuse(what) = sub) { return err(refused(refusal(p, what, pos, cp), f)); };
+        if (let Refuse(what) = sub) { return Err(refused(refusal(p, what, pos, cp), f)); };
         let Step { far, hit, pos as matched_to, kids } = match_rule(p, sub, cp, cur, f)?;
         set f = far;
-        if (!hit) { return ok(no(f, pos)); };
+        if (!hit) { return Ok(no(f, pos)); };
         set cp = matched_to;
         set acc.extend(kids);
     }
-    ok(Step { hit: true, pos: cp, kids: acc, far: f })
+    Ok(Step { hit: true, pos: cp, kids: acc, far: f })
 }
 
 # The first alternative that matches. Every alternative's expectations are kept
@@ -592,9 +592,9 @@ fn match_one_of<K: variant, A: any>(
     for (let sub : rs) {
         let st = match_rule(p, sub, pos, cur, f)?;
         set f = st.far;
-        if (st.hit) { return ok(st); };
+        if (st.hit) { return Ok(st); };
     }
-    ok(no(f, pos))
+    Ok(no(f, pos))
 }
 
 # `sub` until it stops matching, at least `min` times — and, with a `sep`, with
@@ -635,8 +635,8 @@ fn match_many<K: variant, A: any>(
     far: Far,
 ) -> Step!Abort {
     match (nested_in) {
-        none => match_reps(p, sub, min, max, sep, trailing_sep, leading_sep, pos, cur, far),
-        some(brackets) => {
+        None => match_reps(p, sub, min, max, sep, trailing_sep, leading_sep, pos, cur, far),
+        Some(brackets) => {
             // `link` stamps every bracketed repetition with its style's index;
             // reaching one without means the grammar was handed to the driver
             // unlinked, which `parse_cst` makes impossible.
@@ -683,9 +683,9 @@ fn match_group<K: variant, A: any>(
     far: Far,
 ) -> Step!Abort {
     let so = match_rule(p, brackets.0, pos, cur, far)?;
-    if (!so.hit) { return ok(no(so.far, pos)); };
+    if (!so.hit) { return Ok(no(so.far, pos)); };
     let sb = match_reps(p, sub, min, max, sep, trailing_sep, leading_sep, so.pos, cur, so.far)?;
-    if (!sb.hit) { return ok(no(sb.far, pos)); };
+    if (!sb.hit) { return Ok(no(sb.far, pos)); };
     let sc = match_rule(p, brackets.1, sb.pos, cur, sb.far)?;
     if (!sc.hit) {
         // Only when the close was wanted past the last token. Anywhere else
@@ -696,11 +696,11 @@ fn match_group<K: variant, A: any>(
         // bracket really is hanging, and the case where the opener can be a
         // screenful away.
         if (p.toks.len() <= sb.pos) {
-            return ok(no(far_unclosed(sc.far, first_token(so.kids)), pos));
+            return Ok(no(far_unclosed(sc.far, first_token(so.kids)), pos));
         };
-        return ok(no(sc.far, pos));
+        return Ok(no(sc.far, pos));
     };
-    ok(Step { hit: true, pos: sc.pos, kids: [Group(gi, so.kids, sb.kids, sc.kids)], far: sc.far })
+    Ok(Step { hit: true, pos: sc.pos, kids: [Group(gi, so.kids, sb.kids, sc.kids)], far: sc.far })
 }
 
 # The repetition itself, without brackets.
@@ -720,7 +720,7 @@ fn match_reps<K: variant, A: any>(
     // desugars to, and by far the commonest repetition in a real grammar. The
     // loop below would run one trip and one more to discover the bound, so this
     // takes the rule directly.
-    if (min == 1 && max == some(1) && !sep.is_some()) { return match_rule(p, sub, pos, cur, far); };
+    if (min == 1 && max == Some(1) && !sep.is_some()) { return match_rule(p, sub, pos, cur, far); };
     mut cp = pos;
     mut acc: Cst[] = [];
     mut f = far;
@@ -773,7 +773,7 @@ fn match_reps<K: variant, A: any>(
                     // lets `Many(x, min=1, max=1)` hold a body that can be
                     // empty: an empty block, a group around an optional thing.
                     if (st.pos == after && !max.is_some()) {
-                        return err(grammar_fault(
+                        return Err(grammar_fault(
                             "a repetition matched empty input, which would repeat forever",
                         ));
                     };
@@ -801,8 +801,8 @@ fn match_reps<K: variant, A: any>(
             };
         };
     }
-    if (n < min) { return ok(no(f, pos)); };
-    ok(Step { hit: true, pos: cp, kids: acc, far: f })
+    if (n < min) { return Ok(no(f, pos)); };
+    Ok(Step { hit: true, pos: cp, kids: acc, far: f })
 }
 
 # The separator step: what `sep` matched, or an empty match when there is none.
@@ -814,8 +814,8 @@ fn match_sep<K: variant, A: any>(
     far: Far,
 ) -> Step!Abort {
     match (sep) {
-        some(s) => match_rule(p, s, pos, cur, far),
-        none => ok(hit_nothing(pos, far)),
+        Some(s) => match_rule(p, s, pos, cur, far),
+        None => Ok(hit_nothing(pos, far)),
     }
 }
 
@@ -832,7 +832,7 @@ fn match_leading_sep<K: variant, A: any>(
     far: Far,
 ) -> Step!Abort {
     let st = match_sep(p, sep, pos, cur, far)?;
-    if (st.hit) { ok(st) } else { ok(hit_nothing(pos, st.far)) }
+    if (st.hit) { Ok(st) } else { Ok(hit_nothing(pos, st.far)) }
 }
 
 # A match that consumed nothing and succeeded — the identity step.
@@ -849,8 +849,8 @@ fn match_maybe<K: variant, A: any>(
     far: Far,
 ) -> Step!Abort {
     let st = match_rule(p, sub, pos, cur, far)?;
-    if (st.hit) { return ok(st); };
-    ok(Step { hit: true, pos, kids: [Absent], far: st.far })
+    if (st.hit) { return Ok(st); };
+    Ok(Step { hit: true, pos, kids: [Absent], far: st.far })
 }
 
 # `sub`, which the grammar is committed to: when it does not match, the miss is
@@ -886,7 +886,7 @@ fn match_expect<K: variant, A: any>(
 ) -> Step!Abort {
     let st = match_rule(p, sub, pos, cur, Far { pos, expected: [], recorded: far.recorded })?;
     let joined = far_join(far, st.far);
-    if (st.hit) { return ok(Step { ..st, far: joined }); };
+    if (st.hit) { return Ok(Step { ..st, far: joined }); };
     let wanted = st.far;
     let slip = Slip { pos: wanted.pos, expected: wanted.expected, unclosed: wanted.unclosed };
     let missing = Missing(slip.pos, slip.expected, slip.unclosed);
@@ -895,7 +895,7 @@ fn match_expect<K: variant, A: any>(
     // backtracks over a region more than once — is not a second error.
     let seen = joined.recorded.map(|prior| prior.pos == slip.pos).any();
     let recorded = if (seen) { joined.recorded } else { [..joined.recorded, slip] };
-    ok(Step { hit: true, pos, kids: [missing], far: Far { ..joined, recorded } })
+    Ok(Step { hit: true, pos, kids: [missing], far: Far { ..joined, recorded } })
 }
 
 # A reference to production `i` — and the only rule that builds a node. The
@@ -935,14 +935,14 @@ fn match_prod<K: variant, A: any>(
     // driver recurses, so pruning here removes whole subtrees rather than single
     // token compares — and it costs a table lookup and a membership test, with
     // no rule walked and nothing allocated.
-    if (!can_reach(p, i, pos)) { return ok(pruned(p, i, pos, expect_as, far)); };
+    if (!can_reach(p, i, pos)) { return Ok(pruned(p, i, pos, expect_as, far)); };
     let st = match_rule(p, rule, pos, i, far)?;
-    if (st.hit) { return ok(Step { ..st, kids: [Tree(i, st.kids)] }); };
-    if (pos < st.far.pos || expect_as.is_empty()) { return ok(no(st.far, pos)); };
+    if (st.hit) { return Ok(Step { ..st, kids: [Tree(i, st.kids)] }); };
+    if (pos < st.far.pos || expect_as.is_empty()) { return Ok(no(st.far, pos)); };
 
     // The label replaces what the production expected, not what was recorded:
     // those are not expectations, and they are not the production's to drop.
-    ok(no(far_miss(Far { ..far, recorded: st.far.recorded }, pos, expect_as), pos))
+    Ok(no(far_miss(Far { ..far, recorded: st.far.recorded }, pos, expect_as), pos))
 }
 
 # Whether production `i` could begin with the token at `pos` — its FIRST set
@@ -961,7 +961,7 @@ fn can_reach<K: variant, A: any>(
 ) -> bool {
     // A grammar whose FIRST sets and productions disagree in length is not
     // one this can prune; let the match decide.
-    let some(Token { kind, text }) = p.toks[pos] else { return true; };
+    let Some(Token { kind, text }) = p.toks[pos] else { return true; };
     p.firsts[i]$can_start(kind.case_of(), text.text).value_or(true)
 }
 
@@ -1036,8 +1036,8 @@ fn rule_labels<K: variant, A: any>(
         // that is what is expected at its first token; an unbracketed one is
         // reached through its body.
         Many(sub, _, _, _, _, _, nested_in, ..) => match (nested_in) {
-            some(brackets) => rule_labels(brackets.0, prods, firsts, labels),
-            none => rule_labels(sub, prods, firsts, labels),
+            Some(brackets) => rule_labels(brackets.0, prods, firsts, labels),
+            None => rule_labels(sub, prods, firsts, labels),
         },
         Maybe(sub) | Expect(sub) => rule_labels(sub, prods, firsts, labels),
         Climb(atom, _) => rule_labels(atom, prods, firsts, labels),
@@ -1047,12 +1047,12 @@ fn rule_labels<K: variant, A: any>(
         // is not a type the language has, so `map` cannot produce the
         // intermediate.
         NamedIdx(i) => match (prods[i]) {
-            some(pr) => if (pr.expect_as.is_empty()) {
+            Some(pr) => if (pr.expect_as.is_empty()) {
                 labels[i].value_or(#{})
             } else {
                 #{pr.expect_as}
             },
-            none => #{}, #[allow]
+            None => #{}, #[allow]
         },
         // A refusal is an error, never an expectation: nothing is "expected"
         // where it sits, so it labels nothing.
@@ -1087,11 +1087,11 @@ fn rule_nullable<K: variant>(r: LinkedRule<K>, firsts: First<K>[]) -> bool {
         // A bracket pair always matches at least its two brackets, so a
         // bracketed repetition is never nullable however small its minimum.
         Many(sub, min, _, _, _, _, nested_in, ..) => match (nested_in) {
-            some(brackets) => rule_nullable(brackets.0, firsts) && min == 0 && rule_nullable(
+            Some(brackets) => rule_nullable(brackets.0, firsts) && min == 0 && rule_nullable(
                 brackets.1,
                 firsts,
             ),
-            none => min == 0 || rule_nullable(sub, firsts),
+            None => min == 0 || rule_nullable(sub, firsts),
         },
         // `Expect` matches nothing where its rule is missing, so it can match
         // nothing — whatever its rule would have wanted.
@@ -1113,7 +1113,7 @@ fn find_prec(
     # The loosest binding power accepted.
     min_power: u64,
 ) -> Prec? {
-    if (text.is_empty()) { return none; };
+    if (text.is_empty()) { return None; };
     precs.find_if(|Prec { power, ops }| min_power <= power && ops.contains(text))
 }
 
@@ -1148,14 +1148,14 @@ fn climb<K: variant, A: any>(
     far: Far,
 ) -> Step!Abort {
     let head = match_rule(p, atom, pos, cur, far)?;
-    if (!head.hit) { return ok(head); };
+    if (!head.hit) { return Ok(head); };
     mut kids = head.kids;
     mut cp = head.pos;
     mut f = head.far;
     mut going = true;
     while (going) {
         match (find_prec(precs, tok_text(p, cp), min_power)) {
-            some(pr) => {
+            Some(pr) => {
                 let op_kids = leaf_at(p, cp);
                 let next_min = if (pr.right) { pr.power } else { pr.power + 1 };
                 let rhs = climb(p, atom, precs, cp + 1, next_min, cur, f)?;
@@ -1169,7 +1169,7 @@ fn climb<K: variant, A: any>(
                     set going = false;
                 };
             },
-            none => {
+            None => {
                 // The climb ends here because the next token is not an operator
                 // this level would take — so an operator *was* one of the things
                 // that could have followed, and a failure at this position has
@@ -1187,7 +1187,7 @@ fn climb<K: variant, A: any>(
             },
         };
     }
-    ok(Step { hit: true, pos: cp, kids, far: f })
+    Ok(Step { hit: true, pos: cp, kids, far: f })
 }
 
 // ---------- errors ----------
@@ -1208,7 +1208,7 @@ fn error_at<K: variant, A: any>(
     let span = p.toks[pos]$text$span.value_or(p.end..p.end);
     let hint = unclosed_hint(src, unclosed);
     if (expected.is_empty()) { return ParseError { message: `unexpected {found}{hint}`, span }; };
-    if (let some(message) = missing_before(p, pos, expected)) {
+    if (let Some(message) = missing_before(p, pos, expected)) {
         return ParseError { message, span };
     };
 
@@ -1237,11 +1237,11 @@ fn error_at<K: variant, A: any>(
 fn missing_before<K: variant, A: any>(p: Parser<K, A>, pos: u64, expected: str[]) -> str? {
     let Token { kind, text } = p.toks[pos]?;
     let candidates = p.missing.filter(|hint| expected.contains(hint.expected));
-    if (candidates.is_empty()) { return none; };
+    if (candidates.is_empty()) { return None; };
     let firsts = if (p.firsts.is_empty()) {
         match (first_sets(Grammar { prods: p.prods })) {
-            ok(sets) => sets,
-            err(..) => [],
+            Ok(sets) => sets,
+            Err(..) => [],
         }
     } else {
         p.firsts
@@ -1249,15 +1249,15 @@ fn missing_before<K: variant, A: any>(p: Parser<K, A>, pos: u64, expected: str[]
     for (let MissingBefore { begins, say } : candidates) {
         let begun = begins
             .map(|name| {
-                let some(i) = p.prods.find_index(|production| production.name == name) else {
+                let Some(i) = p.prods.find_index(|production| production.name == name) else {
                     return false;
                 };
                 firsts[i]$can_start(kind.case_of(), text.text).value_or(false)
             })
             .any();
-        if (begun) { return some(say(text.text)); };
+        if (begun) { return Some(say(text.text)); };
     }
-    none
+    None
 }
 
 # The parenthetical naming the bracket that was never closed, or the empty string
@@ -1317,7 +1317,7 @@ pub fn parse_cst<K: variant, A: any>(
 # A fault in the grammar itself — an unresolved reference, a rule that would loop — is not the
 # input's, and is the `!ParseError` of the call.
 pub struct Recovered {
-    # The tree, when the parse reached the end of the input. `none` exactly when the parse could not
+    # The tree, when the parse reached the end of the input. `None` exactly when the parse could not
     # finish — the input ran out of grammar before it ran out of tokens, no rule matched at all,
     # or
     # a `Refuse` ended it. The last error is then that failure, the one a plain `parse_cst` would
@@ -1370,7 +1370,7 @@ pub fn prepare<K: variant, A: any>(g: Grammar<K, A>) -> Prepared<K, A>!ParseErro
     let grammar: LinkedGrammar<K, A> = link(g)?;
     let firsts = first_sets(grammar)?;
     let labels = label_sets(grammar.prods, firsts);
-    ok(Prepared { grammar, firsts, labels })
+    Ok(Prepared { grammar, firsts, labels })
 }
 
 # `parse_cst` against an already-prepared grammar — the same parse, without
@@ -1383,8 +1383,8 @@ pub fn parse_prepared<K: variant, A: any>(
 ) -> Cst!ParseError {
     let Recovered { cst, errors } = parse_prepared_recovering(src, lexed, prep, start)?;
     match (errors.first()) {
-        some(e) => err(e),
-        none => cst.value_or_err(ParseError {
+        Some(e) => Err(e),
+        None => cst.value_or_err(ParseError {
             message: "the start rule built no node",
             span: 0..0,
         }),
@@ -1415,8 +1415,8 @@ pub fn parse_prepared_recovering<K: variant, A: any>(
         missing: grammar.missing,
     };
     match (match_prod(p, i, 0, Far { pos: 0, expected: [] })) {
-        ok(step) => finished(p, src, step),
-        err(abort) => stopped(p, src, abort),
+        Ok(step) => finished(p, src, step),
+        Err(abort) => stopped(p, src, abort),
     }
 }
 
@@ -1429,16 +1429,16 @@ fn finished<K: variant, A: any>(
 ) -> Recovered!ParseError {
     if (!hit) {
         let missed = error_at(p, src, far);
-        return ok(Recovered {
-            cst: none,
-            errors: recovered_errors(p, src, far.recorded, some(missed), false),
+        return Ok(Recovered {
+            cst: None,
+            errors: recovered_errors(p, src, far.recorded, Some(missed), false),
         });
     };
     if (pos < p.toks.len()) {
         let stuck = error_at(p, src, far_miss(far, pos, "end of input"));
-        return ok(Recovered {
-            cst: none,
-            errors: recovered_errors(p, src, far.recorded, some(stuck), false),
+        return Ok(Recovered {
+            cst: None,
+            errors: recovered_errors(p, src, far.recorded, Some(stuck), false),
         });
     };
     let root = kids
@@ -1448,10 +1448,10 @@ fn finished<K: variant, A: any>(
 
     // Nothing was recorded, so there is nothing to look for: the common case, and
     // the reason a parse that meets no `Expect` pays nothing for the walk.
-    if (far.recorded.is_empty()) { return ok(Recovered { cst: some(tree), errors: [] }); };
-    ok(Recovered {
-        cst: some(tree),
-        errors: recovered_errors(p, src, missing_slips(tree), none, false),
+    if (far.recorded.is_empty()) { return Ok(Recovered { cst: Some(tree), errors: [] }); };
+    Ok(Recovered {
+        cst: Some(tree),
+        errors: recovered_errors(p, src, missing_slips(tree), None, false),
     })
 }
 
@@ -1462,8 +1462,8 @@ fn stopped<K: variant, A: any>(
     src: str,
     Abort { error, recorded, input },
 ) -> Recovered!ParseError {
-    if (!input) { return err(error); };
-    ok(Recovered { cst: none, errors: recovered_errors(p, src, recorded, some(error), true) })
+    if (!input) { return Err(error); };
+    Ok(Recovered { cst: None, errors: recovered_errors(p, src, recorded, Some(error), true) })
 }
 
 # Every `Missing` marker under `node`, as the slip it stands for, in source order.
@@ -1514,7 +1514,7 @@ fn recovered_errors<K: variant, A: any>(
             ));
         };
     }
-    if (let some(e) = last) {
+    if (let Some(e) = last) {
         let clash = out.map(|prior| prior.span == e.span).any();
         if (clash && last_wins) { set out = out.filter(|prior| prior.span != e.span); };
         if (!clash || last_wins) { set out.push(e); };
@@ -1543,37 +1543,37 @@ fn lower_node<K: variant, A: any>(src: str, node: Cst, prods: Production<K, A>[]
             // A `build` that reads only the node's text, or nothing, has no use
             // for the children, so they are neither split out nor lowered.
             match (build) {
-                Text(f) => ok(f(node.token_text(src))),
+                Text(f) => Ok(f(node.token_text(src))),
                 TryText(f) => f(node.token_text(src)),
-                Const(v) => ok(v),
+                Const(v) => Ok(v),
                 Mk(f) => {
                     let parts = node.parts();
-                    ok(f(src, parts, lower_children(src, parts, prods)?))
+                    Ok(f(src, parts, lower_children(src, parts, prods)?))
                 },
                 TryMk(f) => {
                     let parts = node.parts();
                     f(src, parts, lower_children(src, parts, prods)?).placed_at(node.extent())
                 },
-                Kids(f) => ok(f(lower_children(src, node.parts(), prods)?)),
+                Kids(f) => Ok(f(lower_children(src, node.parts(), prods)?)),
                 TryKids(f) => f(lower_children(src, node.parts(), prods)?).placed_at(node.extent()),
                 Kid => only_kid(lower_children(src, node.parts(), prods)?, node.extent()),
             }
         },
-        Leaf(span) => err(ParseError { message: "a token leaf has no lowered value", span }),
-        Trivia(span) => err(ParseError { message: "trivia has no lowered value", span }),
-        Absent => err(ParseError {
+        Leaf(span) => Err(ParseError { message: "a token leaf has no lowered value", span }),
+        Trivia(span) => Err(ParseError { message: "trivia has no lowered value", span }),
+        Absent => Err(ParseError {
             message: "an absent optional part has no lowered value",
             span: node.extent(),
         }),
         // A marker is where text was missing: a tree holding one is broken input,
         // and `parse_cst` fails before anything lowers it.
-        Missing(..) => err(ParseError {
+        Missing(..) => Err(ParseError {
             message: "a missing token has no lowered value",
             span: node.extent(),
         }),
         // Unreachable from a tree `parse_cst` built: `nodes` splices every group
         // away before this recurses, so lowering never lands on one.
-        Group(..) => err(ParseError {
+        Group(..) => Err(ParseError {
             message: "a group has no lowered value",
             span: node.extent(),
         }),
@@ -1598,8 +1598,8 @@ fn lower_children<K: variant, A: any>(
 # what spares every `Kid` lowering from checking.
 fn only_kid<A: any>(vals: A[], span: Span) -> A!ParseError {
     match (vals) {
-        [v] => ok(v),
-        _ => err(ParseError {
+        [v] => Ok(v),
+        _ => Err(ParseError {
             message: `a \`Kid\` lowering wants exactly one child; this production matched {vals.len()}`,
             span,
         }),
@@ -1629,11 +1629,11 @@ pub fn parse<K: variant, A: any>(
 
     // A `build` that always refuses, for the error-propagation assertion.
     fn refuse(src: str, node: Parts, kids: Node[]) -> Node!ParseError {
-        err(ParseError { message: "refused", span: node.span() })
+        Err(ParseError { message: "refused", span: node.span() })
     }
 
     fn refuse_unplaced(src: str, node: Parts, kids: Node[]) -> Node!ParseError {
-        err(ParseError { message: "refused", span: 0..0 })
+        Err(ParseError { message: "refused", span: 0..0 })
     }
 
     fn labelled_prod(name: str, rule: Rule<Tok>, expect_as: str) -> Production<Tok, Node> {
@@ -1654,7 +1654,7 @@ pub fn parse<K: variant, A: any>(
     fn shown(src: str, g: Grammar<Tok, Node>, start: str) -> str!ParseError {
         let lexed = lex_toks(src, tok_rules())?;
         let tree = parse_cst(src, lexed, g, start)?;
-        ok(tree.show(src, prod_names(g)))
+        Ok(tree.show(src, prod_names(g)))
     }
 
     // A message function for the `Refuse(Fn(..))` assertions: the matched text,
@@ -1666,8 +1666,8 @@ pub fn parse<K: variant, A: any>(
 
     fn link_message(g: Grammar<Tok, Node>) -> str {
         match (link(g)) {
-            ok(..) => "linked",
-            err(e) => e.message,
+            Ok(..) => "linked",
+            Err(e) => e.message,
         }
     }
 
@@ -1680,29 +1680,29 @@ pub fn parse<K: variant, A: any>(
     // The positions of the root node of `src`, a rule's places in order, as `slots` names them.
     fn slots_of(src: str, g: Grammar<Tok, Node>, start: str) -> Slot[]!ParseError {
         let lexed = lex_toks(src, tok_rules())?;
-        ok(parse_cst(src, lexed, g, start)?.parts().slots())
+        Ok(parse_cst(src, lexed, g, start)?.parts().slots())
     }
 
     fn shown_prepared(src: str, g: Grammar<Tok, Node>, start: str) -> str!ParseError {
         let lexed = lex_toks(src, tok_rules())?;
         let tree = parse_prepared(src, lexed, prepare(g)?, start)?;
-        ok(tree.show(src, prod_names(g)))
+        Ok(tree.show(src, prod_names(g)))
     }
 
     // What a recovering parse made of `src`: the tree it recovered to, shown, or
     // the reason there is none.
     fn tree_of(src: str, g: Grammar<Tok, Node>, start: str) -> str {
         match (recovered_of(src, g, start)) {
-            ok(r) => r.cst$show(src, prod_names(g)).value_or("no tree"),
-            err(e) => `aborted: {e.message}`,
+            Ok(r) => r.cst$show(src, prod_names(g)).value_or("no tree"),
+            Err(e) => `aborted: {e.message}`,
         }
     }
 
     // ... and the errors it found, as their messages — or the abort that took them.
     fn errors_of(src: str, g: Grammar<Tok, Node>, start: str) -> str[] {
         match (recovered_of(src, g, start)) {
-            ok(r) => r.errors$message,
-            err(e) => [`aborted: {e.message}`],
+            Ok(r) => r.errors$message,
+            Err(e) => [`aborted: {e.message}`],
         }
     }
 
@@ -1714,14 +1714,14 @@ pub fn parse<K: variant, A: any>(
     fn errors_of_prepared(src: str, g: Grammar<Tok, Node>, start: str) -> str[] {
         let lexed = lex_toks(src, tok_rules());
         match (lexed) {
-            ok(l) => match (prepare(g)) {
-                ok(prep) => match (parse_prepared_recovering(src, l, prep, start)) {
-                    ok(r) => r.errors$message,
-                    err(e) => [`aborted: {e.message}`],
+            Ok(l) => match (prepare(g)) {
+                Ok(prep) => match (parse_prepared_recovering(src, l, prep, start)) {
+                    Ok(r) => r.errors$message,
+                    Err(e) => [`aborted: {e.message}`],
                 },
-                err(e) => [`grammar: {e.message}`],
+                Err(e) => [`grammar: {e.message}`],
             },
-            err(e) => [`lex: {e.message}`],
+            Err(e) => [`lex: {e.message}`],
         }
     }
 
@@ -1979,12 +1979,12 @@ pub fn parse<K: variant, A: any>(
     ]));
     // A `build` that refuses fails the parse with its own error, unchanged.
     let refuser = Grammar { prods: [Production { name: "w", rule: r_word, build: TryMk(refuse) }] };
-    assert(parsed("abc", refuser, "w") == err(ParseError { message: "refused", span: 0..3 }));
+    assert(parsed("abc", refuser, "w") == Err(ParseError { message: "refused", span: 0..3 }));
     // One that names no place is placed at the node it was lowering.
     let unplaced = Grammar {
         prods: [Production { name: "w", rule: r_word, build: TryMk(refuse_unplaced) }],
     };
-    assert(parsed("abc", unplaced, "w") == err(ParseError { message: "refused", span: 0..3 }));
+    assert(parsed("abc", unplaced, "w") == Err(ParseError { message: "refused", span: 0..3 }));
 
     // ---- Kid: the one child, with the count checked by the driver ----
     //
@@ -2004,14 +2004,14 @@ pub fn parse<K: variant, A: any>(
         ],
     };
     assert(parsed("abc", g_kid, "pass")? == Atom("abc"));
-    assert(parsed("a b", g_kid, "two_kids") == err(ParseError {
+    assert(parsed("a b", g_kid, "two_kids") == Err(ParseError {
         message: "a `Kid` lowering wants exactly one child; this production matched 2",
         span: 0..3,
     }));
 
     // A leaf-only production has no interior child at all, which is the same
     // disagreement counted from the other side.
-    assert(parsed("abc", g_kid, "no_kid") == err(ParseError {
+    assert(parsed("abc", g_kid, "no_kid") == Err(ParseError {
         message: "a `Kid` lowering wants exactly one child; this production matched 0",
         span: 0..3,
     }));
@@ -2026,13 +2026,13 @@ pub fn parse<K: variant, A: any>(
     let r_form: Rule<Tok> = OneOf([Term(Word), r_old]);
     let g_form = Grammar { prods: [one("f", r_form)] };
     assert(shown("abc", g_form, "f")? == "(f abc)");
-    assert(parsed("42", g_form, "f") == err(ParseError {
+    assert(parsed("42", g_form, "f") == Err(ParseError {
         message: "write the number as a word",
         span: 0..2,
     }));
     // The span covers everything the sequence matched, not only its last token.
     let r_two: Rule<Tok> = Then([Term(Num), Term(Num), Refuse(Msg("one number, not two"))]);
-    assert(parsed("1 23", Grammar { prods: [one("t", r_two)] }, "t") == err(ParseError {
+    assert(parsed("1 23", Grammar { prods: [one("t", r_two)] }, "t") == Err(ParseError {
         message: "one number, not two",
         span: 0..4,
     }));
@@ -2044,7 +2044,7 @@ pub fn parse<K: variant, A: any>(
         "abc 42 def",
         Grammar { prods: [one("f", r_form), one("l", r_list)] },
         "l",
-    ) == err(ParseError { message: "write the number as a word", span: 4..6 }));
+    ) == Err(ParseError { message: "write the number as a word", span: 4..6 }));
 
     // A form that is not reached is not refused: input the earlier alternative
     // takes never gets there, and neither does input that matches nothing.
@@ -2053,11 +2053,11 @@ pub fn parse<K: variant, A: any>(
     // Reached with nothing matched in front of it, the error points at the
     // token that was next — or at end of input.
     let r_bare: Rule<Tok> = Refuse(Msg("nothing goes here"));
-    assert(parsed("abc", Grammar { prods: [one("b", r_bare)] }, "b") == err(ParseError {
+    assert(parsed("abc", Grammar { prods: [one("b", r_bare)] }, "b") == Err(ParseError {
         message: "nothing goes here",
         span: 0..3,
     }));
-    assert(parsed("", Grammar { prods: [one("b", r_bare)] }, "b") == err(ParseError {
+    assert(parsed("", Grammar { prods: [one("b", r_bare)] }, "b") == Err(ParseError {
         message: "nothing goes here",
         span: 0..0,
     }));

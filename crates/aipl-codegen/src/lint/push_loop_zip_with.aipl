@@ -2,7 +2,7 @@
 #
 #     mut out = [];
 #     for (let i, x : xs) {
-#         if (let some(y) = ys[i]) {
+#         if (let Some(y) = ys[i]) {
 #             set out.push(f(x, y));
 #         };
 #     }
@@ -60,7 +60,7 @@ pub fn push_loop_zip_with(Function { body }) -> LintHit[] {
 }.test({
     // The loop the lint is about, pushing `pushed` for each pair.
     fn pairing(pushed: str) -> str {
-        `mut out = []; for (let i, x : xs) \{ if (let some(y) = ys[i]) \{ set out.push({pushed}); \}; \} out`
+        `mut out = []; for (let i, x : xs) \{ if (let Some(y) = ys[i]) \{ set out.push({pushed}); \}; \} out`
     }
 
     // A derived value is a `zip` with a `with`; the pair itself is a `zip`.
@@ -98,37 +98,37 @@ pub fn push_loop_zip_with(Function { body }) -> LintHit[] {
     );
     assert(
         lint_function_unfilled(
-            "fn f(xs: i64[], ys: i64[]) -> i64[] { mut out = [0]; for (let i, x : xs) { if (let some(y) = ys[i]) { set out.push(x * y); }; } out }",
+            "fn f(xs: i64[], ys: i64[]) -> i64[] { mut out = [0]; for (let i, x : xs) { if (let Some(y) = ys[i]) { set out.push(x * y); }; } out }",
             push_loop_zip_with,
         )?.is_empty(),
     );
     assert(
         lint_function_unfilled(
-            "fn f(xs: i64[], ys: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { g(x); if (let some(y) = ys[i]) { set out.push(x * y); }; } out }",
+            "fn f(xs: i64[], ys: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { g(x); if (let Some(y) = ys[i]) { set out.push(x * y); }; } out }",
             push_loop_zip_with,
         )?.is_empty(),
     );
     assert(
         lint_function_unfilled(
-            "fn f(xs: i64[], ys: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { if (let some(y) = ys[i]) { set out.push(x * y); } else { g(x); }; } out }",
+            "fn f(xs: i64[], ys: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { if (let Some(y) = ys[i]) { set out.push(x * y); } else { g(x); }; } out }",
             push_loop_zip_with,
         )?.is_empty(),
     );
     assert(
         lint_function_unfilled(
-            "fn f(xs: i64[], ys: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { if (let some(y) = ys[0]) { set out.push(x * y); }; } out }",
+            "fn f(xs: i64[], ys: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { if (let Some(y) = ys[0]) { set out.push(x * y); }; } out }",
             push_loop_zip_with,
         )?.is_empty(),
     );
     assert(
         lint_function_unfilled(
-            "fn f(xs: i64[], ys: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { if (let some(y) = g()[i]) { set out.push(x * y); }; } out }",
+            "fn f(xs: i64[], ys: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { if (let Some(y) = g()[i]) { set out.push(x * y); }; } out }",
             push_loop_zip_with,
         )?.is_empty(),
     );
     assert(
         lint_function_unfilled(
-            "fn f(xs: i64[], ys: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { if (let some(y) = out[i]) { set out.push(x * y); }; } out }",
+            "fn f(xs: i64[], ys: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { if (let Some(y) = out[i]) { set out.push(x * y); }; } out }",
             push_loop_zip_with,
         )?.is_empty(),
     );
@@ -157,31 +157,31 @@ pub fn push_loop_zip_with(Function { body }) -> LintHit[] {
 
 # `self` as the advice for the loop it is, when it is a loop pairing two arrays by position.
 fn zip_hit(self: SeededLoop) -> LintHit? {
-    let some(position) = self.index else { return none; };
+    let Some(position) = self.index else { return None; };
     let ArrayLit(elements) = self.seed.kind.as_case::<ArrayLit>()?;
-    if (elements.is_nonempty()) { return none; };
+    if (elements.is_nonempty()) { return None; };
 
     // The body is the `if let` that stops at the shorter array, with nothing else in it.
     let IfLet(arm, scrutinee, otherwise) = self.body.lone_statement()?.kind.as_case::<IfLet>()?;
-    if (otherwise.kind != Unit) { return none; };
-    let Ctor("some", [partner], _) = arm.pattern else { return none; };
+    if (otherwise.kind != Unit) { return None; };
+    let Ctor("some", [partner], _) = arm.pattern else { return None; };
 
     // `other[position]`, with `other` a name that is neither the array being built nor one
     // of the loop's own bindings.
     let Index(array, at) = scrutinee.kind.as_case::<Index>()?;
     let Ident(other, _) = array.kind.as_case::<Ident>()?;
     if (!at.kind.is_ident(position) || #{self.name, self.variable, position}.has(other)) {
-        return none;
+        return None;
     };
 
     let added = arm.body.lone_statement()?.pushed(self.name, Push)?.element;
-    if (!added.is_liftable(self.name) || added.mentions_any(position)) { return none; };
+    if (!added.is_liftable(self.name) || added.mentions_any(position)) { return None; };
     let stage = if (added.is_pair_of(self.variable, partner)) {
         (Zip, `({other})`)
     } else {
         (Zip, `({other}, with=|{self.variable}, {partner}| \{ .. \})`)
     };
-    some(self.pipeline_hit("filled by this loop and nothing else", "", [stage]))
+    Some(self.pipeline_hit("filled by this loop and nothing else", "", [stage]))
 }
 
 # Whether `self` is the tuple of the names `first` and `second`, in that order.

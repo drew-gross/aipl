@@ -270,7 +270,7 @@ fn new_walker(src: str, toks: FmtTok[], comments: Span[]) -> W {
     }
     assert(end.at_end());
     assert(end.peek_text() == "");
-    assert(end.peek() == none);
+    assert(end.peek() == None);
     assert(end.bump().text == "");
 
     // --- expect ----------------------------------------------------------
@@ -334,7 +334,7 @@ fn new_walker(src: str, toks: FmtTok[], comments: Span[]) -> W {
 
 // ---------- token primitives ----------
 
-# The token at the cursor, or `none` past the end.
+# The token at the cursor, or `None` past the end.
 fn peek(self: W) -> FmtTok? { self.toks[self.pos] }
 
 # Source text of the token `n` past the cursor; `""` past the end. A `Span`
@@ -380,9 +380,9 @@ fn bump(self: W) -> WStr {
 # Consume the next token, which must read exactly `want`.
 fn expect(self: W, want: str) -> WStr!FmtError {
     if (self.peek_text() == want) {
-        ok(self.bump())
+        Ok(self.bump())
     } else {
-        err(self.err_here(`formatter: expected "{want}", found "{self.peek_text()}"`))
+        Err(self.err_here(`formatter: expected "{want}", found "{self.peek_text()}"`))
     }
 }
 
@@ -391,8 +391,8 @@ fn expect(self: W, want: str) -> WStr!FmtError {
 # Rust `Error::msg` (span-less) case.
 fn err_here(self: W, msg: str) -> FmtError {
     match (self.peek()) {
-        some(t) => FmtError { message: msg, span: t.span },
-        none => FmtError {
+        Some(t) => FmtError { message: msg, span: t.span },
+        None => FmtError {
             message: `{msg} (at end of input)`,
             span: self.src.len()..self.src.len(),
         },
@@ -424,8 +424,8 @@ fn lead(self: W) -> WDoc {
     // Past the last token every remaining comment is "before" it, which is what
     // flushes a file's trailing comments; `next_start` still bounds each gap.
     let limit = match (self.peek()) {
-        some(t) => t.span.start,
-        none => self.src.len() + 1,
+        Some(t) => t.span.start,
+        None => self.src.len() + 1,
     };
     lead_loop(self, limit, [])
 }
@@ -458,12 +458,12 @@ fn lead_loop(w0: W, limit: u64, acc0: Doc[]) -> WDoc {
 # point, not this one.
 fn trailing_comment(self: W) -> WDoc {
     let next_tok = match (self.peek()) {
-        some(t) => t.span.start,
-        none => self.src.len() + 1,
+        Some(t) => t.span.start,
+        None => self.src.len() + 1,
     };
     match (self.comments[self.cpos]) {
-        none => WDoc { w: self, doc: Concat([]) },
-        some(c) => if (c.start < next_tok && self.same_line(self.last_end..c.start)) {
+        None => WDoc { w: self, doc: Concat([]) },
+        Some(c) => if (c.start < next_tok && self.same_line(self.last_end..c.start)) {
             WDoc {
                 w: self.take_comment(c),
                 doc: Concat([Text(" "), Text(self.src[c]), BreakParent]),
@@ -571,8 +571,8 @@ pub fn format_program(src: str, width: u64) -> str!FmtError {
     // Every comment must have been carried into the output; one left behind
     // would silently vanish from the formatted source.
     match (done.comments[done.cpos]) {
-        none => ok(doc.print(width)),
-        some(c) => err(FmtError {
+        None => Ok(doc.print(width)),
+        Some(c) => Err(FmtError {
             message: "formatter: comment was not carried into the output (formatter bug)",
             span: c,
         }),
@@ -748,7 +748,7 @@ fn import_item(self: W) -> WImport!FmtError {
         message,
         span: span.start + start..span.end + start,
     })?;
-    ok(WImport { w: done.skip_comments_before(end), source, doc })
+    Ok(WImport { w: done.skip_comments_before(end), source, doc })
 }
 
 # What `program` orders imports by: `builtins` ahead of every path import, then
@@ -771,22 +771,22 @@ fn ty(self: W) -> WDoc!FmtError {
         let x = refined.w.bump().w.exclusion()?;
         set refined = WDoc { w: x.w, doc: Concat([refined.doc, Text(" without "), x.doc]) };
     }
-    ok(refined)
+    Ok(refined)
 }
 
 # A type before any `without` clause — see `ty`.
 fn ty_head(self: W) -> WDoc!FmtError {
     if (self.peek_text() == "!") {
         let inner = self.bump().w.base_ty()?;
-        return ok(WDoc { w: inner.w, doc: Concat([Text("!"), inner.doc]) });
+        return Ok(WDoc { w: inner.w, doc: Concat([Text("!"), inner.doc]) });
     };
     if (self.peek_text() == "(") { return self.paren_ty(); };
     let base = self.base_ty()?;
     if (base.w.peek_text() == "!") {
         let e = base.w.bump().w.base_ty()?;
-        return ok(WDoc { w: e.w, doc: Concat([base.doc, Text("!"), e.doc]) });
+        return Ok(WDoc { w: e.w, doc: Concat([base.doc, Text("!"), e.doc]) });
     };
-    ok(base)
+    Ok(base)
 }
 
 # What a `without` clause excludes: the empty array, `[]`, written against
@@ -797,12 +797,12 @@ fn exclusion(self: W) -> WDoc!FmtError {
     if (self.peek_is(Ident)) {
         let WStr { w, text } = self.bump();
         if (w.peek_text() == "throughout") {
-            return ok(WDoc { w: w.bump().w, doc: Text(`{text} throughout`) });
+            return Ok(WDoc { w: w.bump().w, doc: Text(`{text} throughout`) });
         };
-        return ok(WDoc { w, doc: Text(text) });
+        return Ok(WDoc { w, doc: Text(text) });
     };
     let closed = self.expect("[")?.w.expect("]")?.w;
-    ok(WDoc { w: closed, doc: Text("[]") })
+    Ok(WDoc { w: closed, doc: Text("[]") })
 }
 
 # `(A, B)` after a `without`, with `throughout` after it when the cases are left out of
@@ -818,9 +818,9 @@ fn exclusion_list(self: W) -> WDoc!FmtError {
     let closed = w.expect(")")?.w;
     let list = comma_list_docs(names, Exclusions);
     if (closed.peek_text() == "throughout") {
-        return ok(WDoc { w: closed.bump().w, doc: Concat([list, Text(" throughout")]) });
+        return Ok(WDoc { w: closed.bump().w, doc: Concat([list, Text(" throughout")]) });
     };
-    ok(WDoc { w: closed, doc: list })
+    Ok(WDoc { w: closed, doc: list })
 }
 
 # `(A, B) -> R` (function type), `(A, B)` (tuple), `(A, B)[]` (tuple array), or
@@ -839,28 +839,28 @@ fn paren_ty(self: W) -> WDoc!FmtError {
         let WDocs { w, docs } = tail.fn_effects([]);
         let r = w.expect("->")?.w.ty()?;
         let mut_doc = if (mutating) { Text(" mut") } else { Text("") };
-        return ok(WDoc { w: r.w, doc: Concat([list, mut_doc, ..docs, Text(" -> "), r.doc]) });
+        return Ok(WDoc { w: r.w, doc: Concat([list, mut_doc, ..docs, Text(" -> "), r.doc]) });
     };
     if (closed.peek_text() == "->") {
         let r = closed.bump().w.ty()?;
-        return ok(WDoc { w: r.w, doc: Concat([list, Text(" -> "), r.doc]) });
+        return Ok(WDoc { w: r.w, doc: Concat([list, Text(" -> "), r.doc]) });
     };
 
     // Mirrors the grammar's `LPAREN ty_args RPAREN BANG base_ty`: the `!` binds
     // to the tuple directly, so no array suffix can precede it.
     if (closed.peek_text() == "!") {
         let e = closed.bump().w.base_ty()?;
-        return ok(WDoc { w: e.w, doc: Concat([list, Text("!"), e.doc]) });
+        return Ok(WDoc { w: e.w, doc: Concat([list, Text("!"), e.doc]) });
     };
 
     // `LPAREN ty_args RPAREN QUESTION` — an optional tuple. One `?` and no
     // suffixes after it, exactly as the grammar spells it: a tuple is not a
     // `base_ty`, so it does not get `base_ty`'s chained `?`/`[]`.
     if (closed.peek_text() == "?") {
-        return ok(WDoc { w: closed.bump().w, doc: Concat([list, Text("?")]) });
+        return Ok(WDoc { w: closed.bump().w, doc: Concat([list, Text("?")]) });
     };
     let arrs = closed.array_suffixes([]);
-    ok(WDoc { w: arrs.w, doc: Concat([list, ..arrs.docs]) })
+    Ok(WDoc { w: arrs.w, doc: Concat([list, ..arrs.docs]) })
 }
 
 # Does a run of `!effect`s followed by `->` start at the cursor, as after the parameters of
@@ -882,7 +882,7 @@ fn ty_list(self: W, end: str, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(doc);
         set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 # A base type — a set/dict `#{..}` or a (possibly generic) name — plus any run of
@@ -890,7 +890,7 @@ fn ty_list(self: W, end: str, acc0: Doc[]) -> WDocs!FmtError {
 fn base_ty(self: W) -> WDoc!FmtError {
     let head = if (self.peek_text() == "#") { self.set_or_dict_ty()? } else { self.named_ty()? };
     let WDocs { w, docs } = head.w.type_suffixes([]);
-    ok(WDoc { w, doc: Concat([head.doc, ..docs]) })
+    Ok(WDoc { w, doc: Concat([head.doc, ..docs]) })
 }
 
 # `#{T}` (set) or `#{K: V}` (dict) — the `:` decides which.
@@ -903,7 +903,7 @@ fn set_or_dict_ty(self: W) -> WDoc!FmtError {
         WDocs { w: k.w, docs: [] }
     };
     let closed = w.expect("}")?.w;
-    ok(WDoc { w: closed, doc: Concat([Text(opener.text), Text("{"), k.doc, ..docs, Text("}")]) })
+    Ok(WDoc { w: closed, doc: Concat([Text(opener.text), Text("{"), k.doc, ..docs, Text("}")]) })
 }
 
 # The rest of a `#`-led bracket's opener, after the `#`: the `>` / `<` of an
@@ -921,17 +921,17 @@ fn hash_opener(self: W) -> WStr {
 # The `: V` half of a dict type.
 fn dict_value_ty(self: W) -> WDocs!FmtError {
     let WDoc { w, doc } = self.bump().w.ty()?;
-    ok(WDocs { w, docs: [Text(": "), doc] })
+    Ok(WDocs { w, docs: [Text(": "), doc] })
 }
 
 # A type name, plus `<A, B>` type arguments when applied. In type position `<`/`>`
 # are unambiguously the argument brackets.
 fn named_ty(self: W) -> WDoc!FmtError {
     let n = self.bump();
-    if (n.w.peek_text() != "<") { return ok(WDoc { w: n.w, doc: Text(n.text) }); };
+    if (n.w.peek_text() != "<") { return Ok(WDoc { w: n.w, doc: Text(n.text) }); };
     let args = n.w.bump().w.ty_list(">", [])?;
     let closed = args.w.expect(">")?.w;
-    ok(WDoc { w: closed, doc: Concat([Text(n.text), comma_list_docs(args.docs, Angles)]) })
+    Ok(WDoc { w: closed, doc: Concat([Text(n.text), comma_list_docs(args.docs, Angles)]) })
 }
 
 # A run of `?` (optional), `[]` (array) and `[,]` (grid) suffixes, in source order.
@@ -976,10 +976,10 @@ fn array_suffixes(self: W, acc0: Doc[]) -> WDocs {
 # empty text, so this collapses the two.) A bound is optional — bare `T` prints
 # as-is, `T: ord` keeps its bound. Shared by `fn`, `struct` and `variant`.
 fn type_params(self: W) -> WDoc!FmtError {
-    if (self.peek_text() != "<") { return ok(WDoc { w: self, doc: Text("") }); };
+    if (self.peek_text() != "<") { return Ok(WDoc { w: self, doc: Text("") }); };
     let WDocs { w, docs } = self.bump().w.type_param_list([])?;
     let closed = w.expect(">")?.w;
-    ok(WDoc { w: closed, doc: comma_list_docs(docs, Angles) })
+    Ok(WDoc { w: closed, doc: comma_list_docs(docs, Angles) })
 }
 
 fn type_param_list(self: W, acc0: Doc[]) -> WDocs!FmtError {
@@ -1004,7 +1004,7 @@ fn type_param_list(self: W, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(defaulted.doc);
         set w = if (defaulted.w.peek_text() == ",") { defaulted.w.bump().w } else { defaulted.w };
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 # `T: ord` — the `: bound` half of a type parameter.
@@ -1070,7 +1070,7 @@ fn variant_item(self: W) -> WDoc!FmtError {
     let opening = Concat([..head.docs, Text(`variant {n.text}`), tps.doc]);
     if (eq.refinement_follows()) { return eq.refinement_item(opening); };
     let cs = eq.variant_cases([])?;
-    ok(WDoc {
+    Ok(WDoc {
         w: cs.w,
         doc: group(Concat([
             opening,
@@ -1093,7 +1093,7 @@ fn refinement_follows(self: W) -> bool {
 fn refinement_item(self: W, opening: Doc) -> WDoc!FmtError {
     let t = self.ty()?;
     let tc = t.w.trailing_comment();
-    ok(WDoc { w: tc.w, doc: group(Concat([opening, Text(" = "), t.doc, tc.doc])) })
+    Ok(WDoc { w: tc.w, doc: group(Concat([opening, Text(" = "), t.doc, tc.doc])) })
 }
 
 # Each case carries its own leading comments, its `# ..` doc lines and any
@@ -1123,7 +1123,7 @@ fn variant_cases(self: W, acc0: VCase[]) -> WCases!FmtError {
         set w = tc.w;
         set more = w.case_follows();
     }
-    ok(WCases { w, cases: acc })
+    Ok(WCases { w, cases: acc })
 }
 
 # A `# ..` line as a document: the words after the marker are filled to the width, so a line
@@ -1171,7 +1171,7 @@ fn case_follows(self: W) -> bool {
 fn variant_payload(self: W) -> WDoc!FmtError {
     let WDocs { w, docs } = self.bump().w.case_params([])?;
     let closed = w.expect(")")?.w;
-    ok(WDoc { w: closed, doc: comma_list_docs(docs, TyParens) })
+    Ok(WDoc { w: closed, doc: comma_list_docs(docs, TyParens) })
 }
 
 # The payload slots, up to (not consuming) the closing `)`. A slot is named when
@@ -1183,7 +1183,7 @@ fn variant_payload(self: W) -> WDoc!FmtError {
 # look than a plain named slot, and that is exactly the look the grammar cannot
 # take — which is why `?:` reaches the parser as a single terminal there. Here
 # the two are still separate tokens, so the third position is what tells
-# `Circle(i64?)` from `Many(max?: u64 = none)`.
+# `Circle(i64?)` from `Many(max?: u64 = None)`.
 #
 # A slot's `# ..` lines sit above it, inside the parentheses, and are part of
 # its item — hard lines, so one documented slot breaks the whole payload to a
@@ -1220,7 +1220,7 @@ fn case_params(self: W, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(Concat([..docs.docs, ..d.docs]));
         set w = if (d.w.peek_text() == ",") { d.w.bump().w } else { d.w };
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 # The cases laid out: the first sits inline after `=`; each later one is preceded
@@ -1270,7 +1270,7 @@ fn program(self: W) -> WDoc!FmtError {
         if (0 < i || had_imports) { set out.push(BlankLine); };
         set out.push(d);
     }
-    ok(WDoc { w, doc: Concat(out) })
+    Ok(WDoc { w, doc: Concat(out) })
 }
 
 # The `# ..` lines at the cursor that document the *file*: every line up to and
@@ -1353,7 +1353,7 @@ fn program_items(self: W, imports0: ImportEntry[], items0: Doc[]) -> WProgram!Fm
             };
         };
     }
-    ok(WProgram { w, imports, items })
+    Ok(WProgram { w, imports, items })
 }
 
 # The imports in hoist order. Two imports from the same source share a key;
@@ -1377,7 +1377,7 @@ fn item(self: W) -> WDoc!FmtError {
         // refuses below the top of a file — into one documenting that
         // declaration.
         let sep = if (w.blank_line_follows(w.last_end)) { BlankLine } else { HardLine };
-        return ok(WDoc { w: rest.w, doc: Concat([doc_text(text), sep, rest.doc]) });
+        return Ok(WDoc { w: rest.w, doc: Concat([doc_text(text), sep, rest.doc]) });
     };
     let t = self.peek_text();
 
@@ -1389,7 +1389,7 @@ fn item(self: W) -> WDoc!FmtError {
     if (kind == "variant") { return self.variant_item(); };
     if (t == "pub" || t == "fn") { return self.fn_item(); };
     if (t == "test" || t == "benchmark") { return self.test_item(); };
-    err(self.err_here(`formatter: expected an item (fn/struct/variant/let/import), found "{t}"`))
+    Err(self.err_here(`formatter: expected an item (fn/struct/variant/let/import), found "{t}"`))
 }
 
 # The `pub` a declaration opens with, if it does, as the start of its layout.
@@ -1414,7 +1414,7 @@ fn const_item(self: W) -> WDoc!FmtError {
         WDoc { w: n.w, doc: Concat([]) }
     };
     let v = ty.w.expect("=")?.w.expr()?;
-    ok(WDoc {
+    Ok(WDoc {
         w: v.w.expect(";")?.w,
         doc: Concat([..head.docs, Text(`let {n.text}`), ty.doc, Text(" = "), v.doc, Text(";")]),
     })
@@ -1426,7 +1426,7 @@ fn embed_item(self: W) -> WDoc!FmtError {
     let n = head.w.expect("embed")?.w.bump();
     let ty = n.w.expect(":")?.w.ty()?;
     let path = ty.w.expect("from")?.w.bump();
-    ok(WDoc {
+    Ok(WDoc {
         w: path.w.expect(";")?.w,
         doc: Concat([..head.docs, Text(`embed {n.text}: `), ty.doc, Text(` from {path.text};`)]),
     })
@@ -1437,7 +1437,7 @@ fn embed_item(self: W) -> WDoc!FmtError {
 fn test_item(self: W) -> WDoc!FmtError {
     let WStr { w as after_keyword, text as keyword } = self.bump();
     let WDoc { w, doc } = after_keyword.expect("(")?.w.block()?;
-    ok(WDoc { w: w.expect(")")?.w, doc: Concat([Text(`{keyword}(`), doc, Text(")")]) })
+    Ok(WDoc { w: w.expect(")")?.w, doc: Concat([Text(`{keyword}(`), doc, Text(")")]) })
 }
 
 fn fn_item(self: W) -> WDoc!FmtError {
@@ -1461,7 +1461,7 @@ fn fn_item(self: W) -> WDoc!FmtError {
     };
     let body = ret.w.fn_body()?;
     let attrs = body.w.fn_attrs([..ret.docs, Text(" "), body.doc])?;
-    ok(WDoc { w: attrs.w, doc: Concat(attrs.docs) })
+    Ok(WDoc { w: attrs.w, doc: Concat(attrs.docs) })
 }
 
 # A function body: an ordinary statement block, or the *struct-literal
@@ -1508,9 +1508,9 @@ fn construct_body(self: W) -> WDoc!FmtError {
         // and switch off the style's own break-only trailing comma so the
         // broken form doesn't end up with two.
         let item = Concat([..docs, Text(",")]);
-        return ok(WDoc { w: closed, doc: comma_list_docs([item], SpacedBracesNoTrailing) });
+        return Ok(WDoc { w: closed, doc: comma_list_docs([item], SpacedBracesNoTrailing) });
     };
-    ok(WDoc { w: closed, doc: comma_list_docs(docs, SpacedBraces) })
+    Ok(WDoc { w: closed, doc: comma_list_docs(docs, SpacedBraces) })
 }
 
 # `!prints`, `!reads`, … — a run of effect annotations after the parameters.
@@ -1527,7 +1527,7 @@ fn fn_effects(self: W, acc0: Doc[]) -> WDocs {
 
 fn fn_return(self: W, acc: Doc[]) -> WDocs!FmtError {
     let WDoc { w, doc } = self.bump().w.ty()?;
-    ok(WDocs { w, docs: [..acc, Text(" -> "), doc] })
+    Ok(WDocs { w, docs: [..acc, Text(" -> "), doc] })
 }
 
 # `.test({ .. })` attributes, glued to the closing brace the way the corpus
@@ -1555,7 +1555,7 @@ fn fn_attrs(self: W, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(Text(")"));
         set w = arg.w.expect(")")?.w;
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 # Parameters of a fn declaration, up to (not consuming) `end`.
@@ -1567,7 +1567,7 @@ fn params_until(self: W, end: str, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(doc);
         set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 # One parameter: its leading comments and doc lines, then either a name with its type and the
@@ -1596,7 +1596,7 @@ fn one_param(self: W) -> WDoc!FmtError {
     if (n.w.peek_text() == "{") {
         let ids = n.w.bump().w.field_binder_list();
         let closed = ids.w.expect("}")?.w;
-        return ok(WDoc {
+        return Ok(WDoc {
             w: closed,
             doc: Concat([
                 ..m.docs,
@@ -1609,13 +1609,13 @@ fn one_param(self: W) -> WDoc!FmtError {
     if (n.w.peek_text() == "(") {
         let slots = n.w.bump().w.pattern_list(")", [])?;
         let closed = slots.w.expect(")")?.w;
-        return ok(WDoc {
+        return Ok(WDoc {
             w: closed,
             doc: Concat([..m.docs, Text(n.text), flat_parens(slots.docs)]),
         });
     };
 
-    // `k?: T = none` — the `?` marks a parameter that may be *omitted*, against
+    // `k?: T = None` — the `?` marks a parameter that may be *omitted*, against
     // `k: T?` where the type itself is optional. It belongs to the name, so it
     // is written tight against it and the `:` follows exactly as it otherwise
     // would.
@@ -1627,12 +1627,12 @@ fn one_param(self: W) -> WDoc!FmtError {
         let ids = t.w.bump().w.field_binder_list();
         let closed = ids.w.expect("}")?.w;
         let pattern = Text(` \{ {ids.names.join(sep=", ")} \}`);
-        return ok(WDoc { w: closed, doc: Concat([..m.docs, named, Text(": "), t.doc, pattern]) });
+        return Ok(WDoc { w: closed, doc: Concat([..m.docs, named, Text(": "), t.doc, pattern]) });
     };
     if (t.w.peek_text() == "(") {
         let slots = t.w.bump().w.pattern_list(")", [])?;
         let closed = slots.w.expect(")")?.w;
-        return ok(WDoc {
+        return Ok(WDoc {
             w: closed,
             doc: Concat([..m.docs, named, Text(": "), t.doc, flat_parens(slots.docs)]),
         });
@@ -1653,12 +1653,12 @@ fn one_param(self: W) -> WDoc!FmtError {
     } else {
         WDocs { w: v.w, docs: v.docs }
     };
-    ok(WDoc { w: d.w, doc: Concat(d.docs) })
+    Ok(WDoc { w: d.w, doc: Concat(d.docs) })
 }
 
 fn spaced_default(self: W, acc: Doc[]) -> WDocs!FmtError {
     let WDoc { w, doc } = self.bump().w.expr()?;
-    ok(WDocs { w, docs: [..acc, Text(" = "), doc] })
+    Ok(WDocs { w, docs: [..acc, Text(" = "), doc] })
 }
 
 fn struct_item(self: W) -> WDoc!FmtError {
@@ -1667,7 +1667,7 @@ fn struct_item(self: W) -> WDoc!FmtError {
     let tps = n.w.type_params()?;
     let fields = tps.w.expect("{")?.w.struct_fields([])?;
     let closed = fields.w.expect("}")?.w;
-    ok(WDoc {
+    Ok(WDoc {
         w: closed,
         doc: Concat([
             ..head.docs,
@@ -1696,7 +1696,7 @@ fn struct_fields(self: W, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(Concat(d.docs));
         set w = if (d.w.peek_text() == ",") { d.w.bump().w } else { d.w };
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 // ---------- blocks & statements ----------
@@ -1707,7 +1707,7 @@ struct WEntries { w: W, entries: Doc[], prev_end: u64 }
 # A `{ .. }` block as its own independently-breaking group.
 fn block(self: W) -> WDoc!FmtError {
     let WDoc { w, doc } = self.block_layout()?;
-    ok(WDoc { w, doc: group(doc) })
+    Ok(WDoc { w, doc: group(doc) })
 }
 
 # A `{ .. }` block: statements (`;`-terminated) plus an optional trailing
@@ -1718,7 +1718,7 @@ fn block(self: W) -> WDoc!FmtError {
 fn block_layout(self: W) -> WDoc!FmtError { self.block_laid_out(false) }
 
 # `block_layout`, with `fit_statements` letting a block of statements stay on one
-# line when it fits: `{ return none; }`. A second statement, or a comment, puts a
+# line when it fits: `{ return None; }`. A second statement, or a comment, puts a
 # line break between entries, which breaks the enclosing group whatever the width.
 fn block_laid_out(self: W, fit_statements: bool) -> WDoc!FmtError {
     let opened = self.expect("{")?.w;
@@ -1731,9 +1731,9 @@ fn block_laid_out(self: W, fit_statements: bool) -> WDoc!FmtError {
     // single-expression body may stay flat.
     let has_stmt = w.range_has_stmt(body_start..w.pos);
     let closed = w.expect("}")?.w;
-    if (entries.is_empty()) { return ok(WDoc { w: closed, doc: Text("{}") }); };
+    if (entries.is_empty()) { return Ok(WDoc { w: closed, doc: Text("{}") }); };
     let edge = if (has_stmt && !fit_statements) { HardLine } else { Line };
-    ok(WDoc {
+    Ok(WDoc {
         w: closed,
         doc: Concat([Text("{"), Indent(Concat([edge, ..entries])), edge, Text("}")]),
     })
@@ -1781,7 +1781,7 @@ fn block_entries(self: W, entries0: Doc[], prev_end0: u64) -> WEntries!FmtError 
             set prev_end = tc.w.last_end;
         };
     }
-    ok(WEntries { w, entries, prev_end })
+    Ok(WEntries { w, entries, prev_end })
 }
 
 fn trim_last_break(self: Doc[]) -> Doc[] {
@@ -1812,11 +1812,11 @@ fn statement(self: W) -> WDoc!FmtError {
     if (t == "return") {
         let v = self.bump().w.expr()?;
         let done = v.w.expect(";")?.w;
-        return ok(WDoc { w: done, doc: Concat([Text("return "), v.doc, Text(";")]) });
+        return Ok(WDoc { w: done, doc: Concat([Text("return "), v.doc, Text(";")]) });
     };
     if (t == "continue") {
         let done = self.bump().w.expect(";")?.w;
-        return ok(WDoc { w: done, doc: Text("continue;") });
+        return Ok(WDoc { w: done, doc: Text("continue;") });
     };
     if (t == "for") { return self.for_stmt(); };
     if (t == "while") { return self.while_stmt(); };
@@ -1825,9 +1825,9 @@ fn statement(self: W) -> WDoc!FmtError {
     let e = self.expr()?;
     if (e.w.peek_text() != ";") {
         // The block's trailing (value) expression.
-        return ok(e);
+        return Ok(e);
     };
-    ok(WDoc { w: e.w.bump().w, doc: Concat([e.doc, Text(";")]) })
+    Ok(WDoc { w: e.w.bump().w, doc: Concat([e.doc, Text(";")]) })
 }
 
 # `let x = e;`, `let x: T = e;`, `let (a, b) = e;`, `let Name { a, b } = e;`, or
@@ -1843,7 +1843,7 @@ fn let_stmt(self: W) -> WDoc!FmtError {
         let ids = kw.bump().w.ident_list(")", []);
         let v = ids.w.expect(")")?.w.expect("=")?.w.expr()?;
         let done = v.w.expect(";")?.w;
-        return ok(WDoc {
+        return Ok(WDoc {
             w: done,
             doc: Concat([Text(`let ({ids.names.join(sep=", ")}) = `), v.doc, Text(";")]),
         });
@@ -1867,7 +1867,7 @@ fn let_stmt(self: W) -> WDoc!FmtError {
     let a = n.w.binding_ann()?;
     let v = a.w.expect("=")?.w.expr()?;
     let done = v.w.expect(";")?.w;
-    ok(WDoc { w: done, doc: Concat([Text(`let {n.text}`), a.doc, Text(" = "), v.doc, Text(";")]) })
+    Ok(WDoc { w: done, doc: Concat([Text(`let {n.text}`), a.doc, Text(" = "), v.doc, Text(";")]) })
 }
 
 # The value of a `let` and what ends it: the `;`, or the `else { .. }` block of a
@@ -1877,10 +1877,10 @@ fn let_tail(self: W, head: Doc) -> WDoc!FmtError {
     let v = self.expr()?;
     if (v.w.peek_text() != "else") {
         let done = v.w.expect(";")?.w;
-        return ok(WDoc { w: done, doc: Concat([head, v.doc, Text(";")]) });
+        return Ok(WDoc { w: done, doc: Concat([head, v.doc, Text(";")]) });
     };
     let after = v.w.bump().w;
-    // `else (err(e)) { .. }`: the pattern the block takes the value as.
+    // `else (Err(e)) { .. }`: the pattern the block takes the value as.
     let taken = if (after.peek_text() == "(") {
         let p = after.bump().w.pattern()?;
         WDoc { w: p.w.expect(")")?.w, doc: Concat([Text("("), p.doc, Text(") ")]) }
@@ -1889,7 +1889,7 @@ fn let_tail(self: W, head: Doc) -> WDoc!FmtError {
     };
     let handler = taken.w.block_laid_out(true)?;
     let done = handler.w.expect(";")?.w;
-    ok(WDoc {
+    Ok(WDoc {
         w: done,
         doc: group(Concat([head, v.doc, Text(" else "), taken.doc, handler.doc, Text(";")])),
     })
@@ -1983,7 +1983,7 @@ fn mut_stmt(self: W) -> WDoc!FmtError {
     let a = n.w.binding_ann()?;
     let v = a.w.expect("=")?.w.expr()?;
     let done = v.w.expect(";")?.w;
-    ok(WDoc { w: done, doc: Concat([Text(`mut {n.text}`), a.doc, Text(" = "), v.doc, Text(";")]) })
+    Ok(WDoc { w: done, doc: Concat([Text(`mut {n.text}`), a.doc, Text(" = "), v.doc, Text(";")]) })
 }
 
 # The tail of a struct-destructuring statement, entered on the `{`.
@@ -1997,7 +1997,7 @@ fn struct_pattern(
     let ids = self.bump().w.field_binder_list();
     let WDoc { w, doc } = ids.w.expect("}")?.w.expect("=")?.w.expr()?;
     let done = w.expect(";")?.w;
-    ok(WDoc {
+    Ok(WDoc {
         w: done,
         doc: Concat([Text(`{kw} {name} \{ {ids.names.join(sep=", ")} \} = `), doc, Text(";")]),
     })
@@ -2025,9 +2025,9 @@ fn struct_pattern(
 # absent). Positioned after the name and before the `=`, so both callers can
 # splice it in unconditionally.
 fn binding_ann(self: W) -> WDoc!FmtError {
-    if (self.peek_text() != ":") { return ok(WDoc { w: self, doc: Text("") }); };
+    if (self.peek_text() != ":") { return Ok(WDoc { w: self, doc: Text("") }); };
     let WDoc { w, doc } = self.bump().w.ty()?;
-    ok(WDoc { w, doc: Concat([Text(": "), doc]) })
+    Ok(WDoc { w, doc: Concat([Text(": "), doc]) })
 }.test({
     // The trailing `=` is what stops the annotation, so each input carries one.
     assert(walker_of(": u8 =")?.binding_ann().rendered(100)? == ": u8");
@@ -2056,13 +2056,13 @@ fn set_stmt(self: W) -> WDoc!FmtError {
     let step = p.w.peek_text();
     if (step.is_step_by_one()) {
         let done = p.w.bump().w.expect(";")?.w;
-        return ok(WDoc { w: done, doc: Text(`set {p.text}{step};`) });
+        return Ok(WDoc { w: done, doc: Text(`set {p.text}{step};`) });
     };
     let compound = p.w.peek_text();
     if (compound.is_compound_assign()) {
         let v = p.w.bump().w.expr()?;
         let done = v.w.expect(";")?.w;
-        return ok(WDoc {
+        return Ok(WDoc {
             w: done,
             doc: Concat([Text(`set {p.text} {compound} `), v.doc, Text(";")]),
         });
@@ -2072,7 +2072,7 @@ fn set_stmt(self: W) -> WDoc!FmtError {
         let hug = opened.hugs_sole_arg();
         let args = opened.call_args_until(")", [])?;
         let done = args.w.expect(")")?.w.expect(";")?.w;
-        return ok(WDoc {
+        return Ok(WDoc {
             w: done,
             doc: Concat([Text(`set {p.text}`), call_arg_list(args.docs, hug), Text(";")]),
         });
@@ -2082,7 +2082,7 @@ fn set_stmt(self: W) -> WDoc!FmtError {
         let v = index.w.expect("]")?.w.expect("=")?.w.expr()?;
         let handler = v.w.expect("else")?.w.block_layout()?;
         let done = handler.w.expect(";")?.w;
-        return ok(
+        return Ok(
             WDoc {
                 w: done,
                 doc: Concat([
@@ -2099,7 +2099,7 @@ fn set_stmt(self: W) -> WDoc!FmtError {
     };
     let v = p.w.expect("=")?.w.expr()?;
     let done = v.w.expect(";")?.w;
-    ok(WDoc { w: done, doc: Concat([Text(`set {p.text} = `), v.doc, Text(";")]) })
+    Ok(WDoc { w: done, doc: Concat([Text(`set {p.text} = `), v.doc, Text(";")]) })
 }
 
 fn member_path(self: W, acc0: str) -> WStr {
@@ -2128,7 +2128,7 @@ fn for_stmt(self: W) -> WDoc!FmtError {
     };
     let it = binder.w.expect(":")?.w.expr()?;
     let body = it.w.expect(")")?.w.block()?;
-    ok(WDoc {
+    Ok(WDoc {
         w: body.w,
         doc: Concat([Text("for (let "), binder.doc, Text(" : "), it.doc, Text(") "), body.doc]),
     })
@@ -2170,12 +2170,12 @@ fn for_binder(self: W) -> WDoc!FmtError {
         let name = self.bump();
         let inner = name.w.bump().w.for_binder()?;
         if (inner.w.peek_text() == ":") {
-            return ok(WDoc { w: inner.w, doc: Concat([Text(`{name.text}: `), inner.doc]) });
+            return Ok(WDoc { w: inner.w, doc: Concat([Text(`{name.text}: `), inner.doc]) });
         };
     };
     if (self.general_pattern_ahead()) { return self.pattern(); };
     let WStr { w, text } = self.binder_item();
-    ok(WDoc { w, doc: Text(text) })
+    Ok(WDoc { w, doc: Text(text) })
 }
 
 # One binder of a `for` header: a name, a tuple pattern `(a, b)`, a case pattern
@@ -2195,8 +2195,8 @@ fn binder_item(self: W) -> WStr {
     // The `}` closes the pattern; as in `tuple_binder`, a missing one is left for
     // the header's own `expect` to report.
     match (ids.w.expect("}")) {
-        ok(s) => WStr { w: s.w, text },
-        err(_) => WStr { w: ids.w, text },
+        Ok(s) => WStr { w: s.w, text },
+        Err(_) => WStr { w: ids.w, text },
     }
 }
 
@@ -2206,8 +2206,8 @@ fn tuple_binder(self: W) -> WStr {
     // The `)` here closes the binder; `for_stmt`'s own `expect(")")` closes the
     // header, so consume this one.
     match (ids.w.expect(")")) {
-        ok(s) => WStr { w: s.w, text: `({ids.names.join(sep=", ")})` },
-        err(_) => WStr { w: ids.w, text: `({ids.names.join(sep=", ")})` },
+        Ok(s) => WStr { w: s.w, text: `({ids.names.join(sep=", ")})` },
+        Err(_) => WStr { w: ids.w, text: `({ids.names.join(sep=", ")})` },
     }
 }
 
@@ -2217,14 +2217,14 @@ fn while_stmt(self: W) -> WDoc!FmtError {
     if (opened.peek_text() == "let") {
         let clause = opened.bump().w.if_let_clause()?;
         let body = clause.w.block()?;
-        return ok(WDoc {
+        return Ok(WDoc {
             w: body.w,
             doc: Concat([Text("while (let "), clause.doc, Text(") "), body.doc]),
         });
     };
     let cond = opened.expr()?;
     let body = cond.w.expect(")")?.w.block()?;
-    ok(WDoc { w: body.w, doc: Concat([Text("while ("), cond.doc, Text(") "), body.doc]) })
+    Ok(WDoc { w: body.w, doc: Concat([Text("while ("), cond.doc, Text(") "), body.doc]) })
 }
 
 # A bare comma-separated identifier list up to (not consuming) `end` — binder
@@ -2297,7 +2297,7 @@ fn range_tail(self: W, acc0: Doc) -> WDoc!FmtError {
         set acc = Concat([acc, Text(".."), doc]);
         set w = after;
     }
-    ok(WDoc { w, doc: acc })
+    Ok(WDoc { w, doc: acc })
 }
 
 fn binop_expr(self: W) -> WDoc!FmtError {
@@ -2312,7 +2312,7 @@ fn binop_expr(self: W) -> WDoc!FmtError {
     } else {
         group(Concat([first.doc, ..tail.docs]))
     };
-    ok(WDoc { w: tail.w, doc: Concat([l.doc, d]) })
+    Ok(WDoc { w: tail.w, doc: Concat([l.doc, d]) })
 }
 
 fn binop_tail(self: W, acc0: Doc[]) -> WDocs!FmtError {
@@ -2338,14 +2338,14 @@ fn binop_tail(self: W, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(seg);
         set w = rhs.w;
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 fn unary(self: W) -> WDoc!FmtError {
     if (self.peek_text() == "-" || self.peek_text() == "!") {
         let op = self.bump();
         let WDoc { w, doc } = op.w.unary()?;
-        return ok(WDoc { w, doc: Concat([Text(op.text), doc]) });
+        return Ok(WDoc { w, doc: Concat([Text(op.text), doc]) });
     };
     self.postfix()
 }
@@ -2353,16 +2353,16 @@ fn unary(self: W) -> WDoc!FmtError {
 fn postfix(self: W) -> WDoc!FmtError {
     let head = self.atom()?;
     let WSegs { w, segs } = head.w.postfix_segs([])?;
-    if (segs.is_empty()) { return ok(WDoc { w, doc: head.doc }); };
+    if (segs.is_empty()) { return Ok(WDoc { w, doc: head.doc }); };
 
     // A "member chain" (2+ method calls) becomes one group that, when it can't
     // fit, breaks before every call segment — the receiver ends up alone on the
     // first line and each `.method(..)` starts its own indented line. Fewer than
     // two calls: no chain break (a lone call's own argument list may still break).
     if (segs.count_if(|s| s.is_call) < 2) {
-        return ok(WDoc { w, doc: Concat([head.doc, ..segs$doc]) });
+        return Ok(WDoc { w, doc: Concat([head.doc, ..segs$doc]) });
     };
-    ok(WDoc { w, doc: group(Concat([head.doc, Indent(Concat(chain_docs(segs)))])) })
+    Ok(WDoc { w, doc: group(Concat([head.doc, Indent(Concat(chain_docs(segs)))])) })
 }
 
 fn postfix_segs(self: W, acc0: Seg[]) -> WSegs!FmtError {
@@ -2390,7 +2390,7 @@ fn postfix_segs(self: W, acc0: Seg[]) -> WSegs!FmtError {
             };
         };
     }
-    ok(WSegs { w, segs: acc })
+    Ok(WSegs { w, segs: acc })
 }
 
 # `.member` or `.method(args)` — field access glues to its left; a call is
@@ -2405,7 +2405,7 @@ fn dot_seg(self: W) -> WSeg!FmtError {
     if (typed.w.peek_text() != "(") {
         // A `$field` maps over the receiver, so it breaks like a call; a `.field` is read off it
         // and glues to its left.
-        return ok(WSeg {
+        return Ok(WSeg {
             w: typed.w,
             seg: Seg { is_call: sigil == "$", doc: Text(`{sigil}{m.text}`) },
         });
@@ -2413,7 +2413,7 @@ fn dot_seg(self: W) -> WSeg!FmtError {
     let hug = typed.w.bump().w.hugs_sole_arg();
     let args = typed.w.bump().w.call_args_until(")", [])?;
     let closed = args.w.expect(")")?.w;
-    ok(WSeg {
+    Ok(WSeg {
         w: closed,
         seg: Seg {
             is_call: true,
@@ -2426,19 +2426,19 @@ fn dot_seg(self: W) -> WSeg!FmtError {
 # there is not. It glues to the name on its left and lays its types out as any
 # angle list.
 fn turbofish_if_any(self: W) -> WDoc!FmtError {
-    if (self.peek_text() != "::") { return ok(WDoc { w: self, doc: Concat([]) }); };
+    if (self.peek_text() != "::") { return Ok(WDoc { w: self, doc: Concat([]) }); };
     let WDocs { w, docs } = self.bump().w.expect("<")?.w.ty_list(">", [])?;
     let closed = w.expect(">")?.w;
-    ok(WDoc { w: closed, doc: Concat([Text("::"), comma_list_docs(docs, Angles)]) })
+    Ok(WDoc { w: closed, doc: Concat([Text("::"), comma_list_docs(docs, Angles)]) })
 }
 
 # The `<A, B>` after a type's name, when there is one, and nothing when there is not. It glues to
 # the name on its left and lays its types out as any angle list.
 fn angle_arguments_if_any(self: W) -> WDoc!FmtError {
-    if (self.peek_text() != "<") { return ok(WDoc { w: self, doc: Concat([]) }); };
+    if (self.peek_text() != "<") { return Ok(WDoc { w: self, doc: Concat([]) }); };
     let WDocs { w, docs } = self.bump().w.ty_list(">", [])?;
     let closed = w.expect(">")?.w;
-    ok(WDoc { w: closed, doc: comma_list_docs(docs, Angles) })
+    Ok(WDoc { w: closed, doc: comma_list_docs(docs, Angles) })
 }
 
 # `[i]`, `[a..b]`, `[a..]`, `[..b]`, `[row, column]` — indexing and the slice forms.
@@ -2450,13 +2450,13 @@ fn index_seg(self: W) -> WSeg!FmtError {
         opened.index_or_from()?
     };
     let closed = w.expect("]")?.w;
-    ok(WSeg { w: closed, seg: Seg { is_call: false, doc: Concat([Text("["), ..docs, Text("]")]) } })
+    Ok(WSeg { w: closed, seg: Seg { is_call: false, doc: Concat([Text("["), ..docs, Text("]")]) } })
 }
 
 # `[..b]` — open-ended on the left.
 fn slice_to(self: W) -> WDocs!FmtError {
     let WDoc { w, doc } = self.bump().w.expr()?;
-    ok(WDocs { w, docs: [Text(".."), doc] })
+    Ok(WDocs { w, docs: [Text(".."), doc] })
 }
 
 # `[i]`, `[a..b]`, `[a..]`, or `[row, column]`.
@@ -2464,13 +2464,13 @@ fn index_or_from(self: W) -> WDocs!FmtError {
     let a = self.expr()?;
     if (a.w.peek_text() == ",") {
         let column = a.w.bump().w.expr()?;
-        return ok(WDocs { w: column.w, docs: [a.doc, Text(", "), column.doc] });
+        return Ok(WDocs { w: column.w, docs: [a.doc, Text(", "), column.doc] });
     };
-    if (a.w.peek_text() != "..") { return ok(WDocs { w: a.w, docs: [a.doc] }); };
+    if (a.w.peek_text() != "..") { return Ok(WDocs { w: a.w, docs: [a.doc] }); };
     let dots = a.w.bump().w;
-    if (dots.peek_text() == "]") { return ok(WDocs { w: dots, docs: [a.doc, Text("..")] }); };
+    if (dots.peek_text() == "]") { return Ok(WDocs { w: dots, docs: [a.doc, Text("..")] }); };
     let b = dots.expr()?;
-    ok(WDocs { w: b.w, docs: [a.doc, Text(".."), b.doc] })
+    Ok(WDocs { w: b.w, docs: [a.doc, Text(".."), b.doc] })
 }
 
 # The chain layout: a `SoftLine` before every call segment, so a break puts each
@@ -2485,10 +2485,10 @@ fn atom(self: W) -> WDoc!FmtError {
     // Kind-dispatched forms first: a template literal is copied verbatim, and a
     // string / number / char / constant is its own text.
     if (self.peek_is(TemplateOpenTok)) { return self.template_verbatim(); };
-    if (self.peek_is(StrTok)) { return ok(self.bump().str_atom()); };
+    if (self.peek_is(StrTok)) { return Ok(self.bump().str_atom()); };
     if (self.peek_is(Num) || self.peek_is(CharTok) || self.peek_is(Constant)) {
         let WStr { w, text } = self.bump();
-        return ok(WDoc { w, doc: Text(text) });
+        return Ok(WDoc { w, doc: Text(text) });
     };
     let t = self.peek_text();
     if (t == "if") { return self.if_expr(); };
@@ -2526,11 +2526,11 @@ fn paren_atom(self: W) -> WDoc!FmtError {
     let first = self.bump().w.expr()?;
     if (first.w.peek_text() != ",") {
         let closed = first.w.expect(")")?.w;
-        return ok(WDoc { w: closed, doc: Concat([Text("("), first.doc, Text(")")]) });
+        return Ok(WDoc { w: closed, doc: Concat([Text("("), first.doc, Text(")")]) });
     };
     let rest = first.w.tuple_rest([first.doc])?;
     let closed = rest.w.expect(")")?.w;
-    ok(WDoc { w: closed, doc: comma_list_docs(rest.docs, Parens) })
+    Ok(WDoc { w: closed, doc: comma_list_docs(rest.docs, Parens) })
 }
 
 fn tuple_rest(self: W, acc0: Doc[]) -> WDocs!FmtError {
@@ -2541,18 +2541,18 @@ fn tuple_rest(self: W, acc0: Doc[]) -> WDocs!FmtError {
 
         // A trailing comma before `)` ends the tuple rather than starting an
         // element.
-        if (stepped.peek_text() == ")") { return ok(WDocs { w: stepped, docs: acc }); };
+        if (stepped.peek_text() == ")") { return Ok(WDocs { w: stepped, docs: acc }); };
         let WDoc { w as after, doc } = stepped.expr()?;
         set acc.push(doc);
         set w = after;
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 fn array_atom(self: W) -> WDoc!FmtError {
     let WDocs { w, docs } = self.bump().w.call_args_until("]", [])?;
     let closed = w.expect("]")?.w;
-    ok(WDoc { w: closed, doc: comma_list_docs(docs, Brackets) })
+    Ok(WDoc { w: closed, doc: comma_list_docs(docs, Brackets) })
 }
 
 # `#{a, b}` (set) / `#{k: v}` (dict) / `#{}` (either — the use site decides).
@@ -2567,7 +2567,7 @@ fn set_or_dict_atom(self: W) -> WDoc!FmtError {
         "#@" => EnumBraces,
         _ => HashBraces,
     };
-    ok(WDoc { w: closed, doc: comma_list_docs(docs, style) })
+    Ok(WDoc { w: closed, doc: comma_list_docs(docs, style) })
 }
 
 fn dict_entries(self: W, acc0: Doc[]) -> WDocs!FmtError {
@@ -2591,19 +2591,19 @@ fn dict_entries(self: W, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(doc);
         set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 fn dict_value(self: W, lead: Doc, k: Doc) -> WDoc!FmtError {
     let WDoc { w, doc } = self.bump().w.expr()?;
-    ok(WDoc { w, doc: Concat([lead, k, Text(": "), doc]) })
+    Ok(WDoc { w, doc: Concat([lead, k, Text(": "), doc]) })
 }
 
 # An identifier-led atom: a bare name, a call `f(..)`, or a struct construction
 # `Name { field: value, .. }`.
 fn name_atom(self: W) -> WDoc!FmtError {
     if (!(self.peek_is(Ident) || self.peek_is(BuiltinType) || self.peek_is(Keyword))) {
-        return err(self.err_here(`formatter: expected an expression, found "{self.peek_text()}"`));
+        return Err(self.err_here(`formatter: expected an expression, found "{self.peek_text()}"`));
     };
     let n = self.bump();
     let typed = n.w.turbofish_if_any()?;
@@ -2611,24 +2611,24 @@ fn name_atom(self: W) -> WDoc!FmtError {
         let hug = typed.w.bump().w.hugs_sole_arg();
         let args = typed.w.bump().w.call_args_until(")", [])?;
         let closed = args.w.expect(")")?.w;
-        return ok(WDoc {
+        return Ok(WDoc {
             w: closed,
             doc: Concat([Text(n.text), typed.doc, call_arg_list(args.docs, hug)]),
         });
     };
     // A name written with type arguments and no call is a function value.
     if (n.w.peek_text() == "::") {
-        return ok(WDoc { w: typed.w, doc: Concat([Text(n.text), typed.doc]) });
+        return Ok(WDoc { w: typed.w, doc: Concat([Text(n.text), typed.doc]) });
     };
     if (n.w.peek_text() == "{") { return n.w.bump().w.struct_atom(n.text); };
-    ok(WDoc { w: n.w, doc: Text(n.text) })
+    Ok(WDoc { w: n.w, doc: Text(n.text) })
 }
 
 fn struct_atom(self: W, name: str) -> WDoc!FmtError {
     let WDocs { w, docs } = self.struct_inits([])?;
     let closed = w.expect("}")?.w;
-    if (docs.is_empty()) { return ok(WDoc { w: closed, doc: Text(`{name} \{\}`) }); };
-    ok(WDoc { w: closed, doc: Concat([Text(`{name} `), comma_list_docs(docs, SpacedBraces)]) })
+    if (docs.is_empty()) { return Ok(WDoc { w: closed, doc: Text(`{name} \{\}`) }); };
+    Ok(WDoc { w: closed, doc: Concat([Text(`{name} `), comma_list_docs(docs, SpacedBraces)]) })
 }
 
 fn struct_inits(self: W, acc0: Doc[]) -> WDocs!FmtError {
@@ -2658,12 +2658,12 @@ fn struct_inits(self: W, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(doc);
         set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 fn struct_field_value(self: W, lead: Doc, fname: str) -> WDoc!FmtError {
     let WDoc { w, doc } = self.bump().w.expr()?;
-    ok(WDoc { w, doc: Concat([lead, Text(`{fname}: `), doc]) })
+    Ok(WDoc { w, doc: Concat([lead, Text(`{fname}: `), doc]) })
 }
 
 // ---------- if / match / lambda / templates ----------
@@ -2676,7 +2676,7 @@ fn struct_field_value(self: W, lead: Doc, fname: str) -> WDoc!FmtError {
 # the line; it is off for an `else if`, whose chain has an `else` already.
 fn if_expr(self: W) -> WDoc!FmtError {
     let WDoc { w, doc } = self.if_chain(true)?;
-    ok(WDoc { w, doc: group(doc) })
+    Ok(WDoc { w, doc: group(doc) })
 }
 
 fn if_chain(self: W, fit_statements: bool) -> WDoc!FmtError {
@@ -2702,7 +2702,7 @@ fn if_chain(self: W, fit_statements: bool) -> WDoc!FmtError {
     // `if (c) { return 0; }`. Any `else` makes every block of the chain multi-line.
     let fitted = lead.w.block_laid_out(fit_statements)?;
     if (fitted.w.peek_text() != "else") {
-        return ok(WDoc { w: fitted.w, doc: Concat([lead.doc, fitted.doc]) });
+        return Ok(WDoc { w: fitted.w, doc: Concat([lead.doc, fitted.doc]) });
     };
     let then_b = lead.w.block_layout()?;
     let stepped = then_b.w.bump().w;
@@ -2711,7 +2711,7 @@ fn if_chain(self: W, fit_statements: bool) -> WDoc!FmtError {
     } else {
         stepped.block_layout()?
     };
-    ok(WDoc { w: tail.w, doc: Concat([lead.doc, then_b.doc, Text(" else "), tail.doc]) })
+    Ok(WDoc { w: tail.w, doc: Concat([lead.doc, then_b.doc, Text(" else "), tail.doc]) })
 }
 
 # `PATTERN = EXPR)` — entered just past `if (let`; consumes the closing `)`
@@ -2722,7 +2722,7 @@ fn if_let_clause(self: W) -> WDoc!FmtError {
     let pat = self.pattern()?;
     let value = pat.w.expect("=")?.w.expr()?;
     let closed = value.w.expect(")")?.w;
-    ok(WDoc { w: closed, doc: Concat([pat.doc, Text(" = "), value.doc]) })
+    Ok(WDoc { w: closed, doc: Concat([pat.doc, Text(" = "), value.doc]) })
 }
 
 fn match_expr(self: W) -> WDoc!FmtError {
@@ -2737,13 +2737,13 @@ fn match_expr(self: W) -> WDoc!FmtError {
     // The head never breaks at its parentheses: `match (` .. `) {` is one line,
     // as the single-scrutinee form always was.
     let head = Concat([Text("match "), flat_parens(scrut.docs), Text(" ")]);
-    if (arms.docs.is_empty()) { return ok(WDoc { w: closed, doc: Concat([head, Text("{}")]) }); };
+    if (arms.docs.is_empty()) { return Ok(WDoc { w: closed, doc: Concat([head, Text("{}")]) }); };
 
     // A `match` always lays out one arm per line (hard breaks), never collapsing
     // onto a single line even when it would fit — and those hard breaks force any
     // enclosing group (a `let` value, a call argument) to break around it too.
     let inner = arms.docs.map(|a: Doc| [HardLine, a]).join();
-    ok(WDoc {
+    Ok(WDoc {
         w: closed,
         doc: Concat([head, Text("{"), Indent(Concat(inner)), HardLine, Text("}")]),
     })
@@ -2757,7 +2757,7 @@ fn matches_expr(self: W) -> WDoc!FmtError {
     let first = opened.pattern()?;
     let alts = first.w.pattern_alts(first.doc)?;
     let closed = alts.w.expect("}")?.w;
-    ok(WDoc {
+    Ok(WDoc {
         w: closed,
         doc: group(Concat([
             Text("matches ("),
@@ -2784,7 +2784,7 @@ fn shim_expr(self: W) -> WDoc!FmtError {
         let args = opened.call_args_until(")", [])?;
         let closed = args.w.expect(")")?.w;
         let body = closed.block_layout()?;
-        return ok(WDoc {
+        return Ok(WDoc {
             w: body.w,
             doc: group(Concat([
                 Text(`shim {effect.text} {provider.text}`),
@@ -2802,7 +2802,7 @@ fn shim_expr(self: W) -> WDoc!FmtError {
     ) != "=") {
         let provider = effect.w.block_layout()?;
         let body = provider.w.block_layout()?;
-        return ok(WDoc {
+        return Ok(WDoc {
             w: body.w,
             doc: group(Concat([Text(`shim {effect.text} `), provider.doc, Text(" "), body.doc])),
         });
@@ -2812,7 +2812,7 @@ fn shim_expr(self: W) -> WDoc!FmtError {
     let closed = binds.w.expect("}")?.w;
     let body = closed.block_layout()?;
     let list = comma_list_docs(binds.docs, SpacedBraces);
-    ok(WDoc {
+    Ok(WDoc {
         w: body.w,
         doc: group(Concat([Text(`shim {effect.text} `), list, Text(" "), body.doc])),
     })
@@ -2829,7 +2829,7 @@ fn shim_bindings(self: W, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(Concat([Text(`{op.text} = `), doc]));
         set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 fn match_arms(self: W, acc0: Doc[]) -> WDocs!FmtError {
@@ -2851,7 +2851,7 @@ fn match_arms(self: W, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(Concat([l.doc, alts.doc, Text(" => "), body.doc, Text(","), tc.doc]));
         set w = tc.w;
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 # `A | B | C => body` — the `| P` tail of an alternation, folded onto the doc
@@ -2871,15 +2871,15 @@ fn pattern_alts(self: W, first: Doc) -> WDoc!FmtError {
 
     // A lone pattern is not an alternation — hand back the doc untouched rather
     // than wrapping every ordinary arm in a group that can never break.
-    if (parts.len() == 1) { return ok(WDoc { w, doc: first }); };
-    ok(WDoc { w, doc: Group(false, Concat(parts)) })
+    if (parts.len() == 1) { return Ok(WDoc { w, doc: first }); };
+    Ok(WDoc { w, doc: Group(false, Concat(parts)) })
 }
 
 fn pattern(self: W) -> WDoc!FmtError {
     // A literal pattern — a string (`"lit" => ..`, str scrutinee), a char
     // (`'c' => ..`, char scrutinee) or an integer — lays out as its source,
     // with a string re-delimited exactly as it would be in expression position.
-    if (self.peek_is(StrTok)) { return ok(self.bump().str_atom()); };
+    if (self.peek_is(StrTok)) { return Ok(self.bump().str_atom()); };
 
     // A string written with backticks is a template run of three tokens, and a
     // pattern can hold no other kind of template — it matches a value, and an
@@ -2888,7 +2888,7 @@ fn pattern(self: W) -> WDoc!FmtError {
     if (self.peek_is(TemplateOpenTok)) { return self.template_verbatim(); };
     if (self.peek_is(CharTok) || self.peek_is(Num)) {
         let b = self.bump();
-        return ok(WDoc { w: b.w, doc: Text(b.text) });
+        return Ok(WDoc { w: b.w, doc: Text(b.text) });
     };
 
     // `..` at the end of an array pattern's elements, and `..rest` naming what it covers, spelled
@@ -2897,9 +2897,9 @@ fn pattern(self: W) -> WDoc!FmtError {
         let dots = self.bump();
         if (dots.w.peek_is(Ident)) {
             let name = dots.w.bump();
-            return ok(WDoc { w: name.w, doc: Text(`..{name.text}`) });
+            return Ok(WDoc { w: name.w, doc: Text(`..{name.text}`) });
         };
-        return ok(WDoc { w: dots.w, doc: Text("..") });
+        return Ok(WDoc { w: dots.w, doc: Text("..") });
     };
 
     // An array-destructuring pattern. Its elements are *patterns* — the grammar
@@ -2909,7 +2909,7 @@ fn pattern(self: W) -> WDoc!FmtError {
     if (self.peek_text() == "[") {
         let elems = self.bump().w.pattern_list("]", [])?;
         let closed = elems.w.expect("]")?.w;
-        return ok(WDoc { w: closed, doc: comma_list_docs(elems.docs, Brackets) });
+        return Ok(WDoc { w: closed, doc: comma_list_docs(elems.docs, Brackets) });
     };
 
     // A tuple pattern: two or more patterns in parentheses. A pattern lays
@@ -2918,7 +2918,7 @@ fn pattern(self: W) -> WDoc!FmtError {
     if (self.peek_text() == "(") {
         let elems = self.bump().w.pattern_list(")", [])?;
         let closed = elems.w.expect(")")?.w;
-        return ok(WDoc { w: closed, doc: flat_parens(elems.docs) });
+        return Ok(WDoc { w: closed, doc: flat_parens(elems.docs) });
     };
     let n = self.bump();
     // A variant-qualified constructor pattern `V.A` / `V.A(ids)`.
@@ -2927,18 +2927,18 @@ fn pattern(self: W) -> WDoc!FmtError {
     if (q.w.peek_text() == "{") {
         let ids = q.w.bump().w.field_binder_list();
         let closed = ids.w.expect("}")?.w;
-        return ok(WDoc { w: closed, doc: Text(`{q.text} \{ {ids.names.join(sep=", ")} \}`) });
+        return Ok(WDoc { w: closed, doc: Text(`{q.text} \{ {ids.names.join(sep=", ")} \}`) });
     };
-    if (q.w.peek_text() != "(") { return ok(WDoc { w: q.w, doc: Text(q.text) }); };
+    if (q.w.peek_text() != "(") { return Ok(WDoc { w: q.w, doc: Text(q.text) }); };
     // The payload: `..`, or a list of patterns — each of which may nest.
     let opened = q.w.bump().w;
     if (opened.peek_text() == "..") {
         let closed = opened.bump().w.expect(")")?.w;
-        return ok(WDoc { w: closed, doc: Text(`{q.text}(..)`) });
+        return Ok(WDoc { w: closed, doc: Text(`{q.text}(..)`) });
     };
     let slots = opened.pattern_list(")", [])?;
     let closed = slots.w.expect(")")?.w;
-    ok(WDoc { w: closed, doc: Concat([Text(q.text), flat_parens(slots.docs)]) })
+    Ok(WDoc { w: closed, doc: Concat([Text(q.text), flat_parens(slots.docs)]) })
 }.test({
     // A struct pattern lays out as `let T { .. } = e;` does, wherever it nests.
     assert(
@@ -2970,7 +2970,7 @@ fn pattern_list(self: W, end: str, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(doc);
         set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 fn qualified_case(self: W, name: str) -> WStr {
@@ -2988,7 +2988,7 @@ fn call_args_until(self: W, end: str, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(Concat([l.doc, a.doc]));
         set w = if (a.w.peek_text() == ",") { a.w.bump().w } else { a.w };
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 # One argument, plus the arg-only forms — keyword arguments (`k=1`, spelled
@@ -3000,7 +3000,7 @@ fn call_arg(self: W) -> WDoc!FmtError {
     // has to lay it out.
     if (self.peek_text() == "..") {
         let v = self.bump().w.expr()?;
-        return ok(WDoc { w: v.w, doc: Concat([Text(".."), v.doc]) });
+        return Ok(WDoc { w: v.w, doc: Concat([Text(".."), v.doc]) });
     };
 
     // `k?= expr` -> tight `k?=expr` — the same keyword argument forwarding an
@@ -3009,7 +3009,7 @@ fn call_arg(self: W) -> WDoc!FmtError {
     if (self.peek_is(Ident) && self.peek_text_n(1) == "?" && self.peek_text_n(2) == "=") {
         let n = self.bump();
         let v = n.w.bump().w.bump().w.expr()?;
-        return ok(WDoc { w: v.w, doc: Concat([Text(`{n.text}?=`), v.doc]) });
+        return Ok(WDoc { w: v.w, doc: Concat([Text(`{n.text}?=`), v.doc]) });
     };
 
     // `k = expr` -> tight `k=expr` (`==` is one token, so a lone `=` after an
@@ -3017,7 +3017,7 @@ fn call_arg(self: W) -> WDoc!FmtError {
     if (self.peek_is(Ident) && self.peek_text_n(1) == "=") {
         let n = self.bump();
         let v = n.w.bump().w.expr()?;
-        return ok(WDoc { w: v.w, doc: Concat([Text(`{n.text}=`), v.doc]) });
+        return Ok(WDoc { w: v.w, doc: Concat([Text(`{n.text}=`), v.doc]) });
     };
     if (self.peek_text() == "|" || self.peek_text() == "||" || self.at_captures()) {
         return self.lambda();
@@ -3027,7 +3027,7 @@ fn call_arg(self: W) -> WDoc!FmtError {
     // by `,` or a closing bracket.
     if (self.peek_is(Op) && is_arg_end(self.peek_text_n(1))) {
         let b = self.bump();
-        return ok(WDoc { w: b.w, doc: Text(b.text) });
+        return Ok(WDoc { w: b.w, doc: Text(b.text) });
     };
     self.expr()
 }
@@ -3040,7 +3040,7 @@ fn at_captures(self: W) -> bool { self.peek_text() == "[" && self.peek_text_n(1)
 
 # The capture list in front of a lambda, `[mut total, mut n = 0] `, or nothing when there is none.
 fn captures(self: W) -> WDoc!FmtError {
-    if (!self.at_captures()) { return ok(WDoc { w: self, doc: Text("") }); };
+    if (!self.at_captures()) { return Ok(WDoc { w: self, doc: Text("") }); };
     mut w = self.bump().w;
     mut items: Doc[] = [];
     while (w.more_before("]")) {
@@ -3057,7 +3057,7 @@ fn captures(self: W) -> WDoc!FmtError {
         if (w.peek_text() == ",") { set w = w.bump().w; };
     }
     let closed = w.expect("]")?.w;
-    ok(WDoc { w: closed, doc: Concat([Text("["), ..items.intersperse(Text(", ")), Text("] ")]) })
+    Ok(WDoc { w: closed, doc: Concat([Text("["), ..items.intersperse(Text(", ")), Text("] ")]) })
 }
 
 fn lambda(self: W) -> WDoc!FmtError {
@@ -3074,7 +3074,7 @@ fn lambda(self: W) -> WDoc!FmtError {
     mut d = [captured.doc, Text("|"), ..params.docs.intersperse(Text(", "))];
     set d.push(Text("| "));
     set d.push(body.doc);
-    ok(WDoc { w: body.w, doc: Concat(d) })
+    Ok(WDoc { w: body.w, doc: Concat(d) })
 }
 
 fn lambda_params(self: W, acc0: Doc[]) -> WDocs!FmtError {
@@ -3085,7 +3085,7 @@ fn lambda_params(self: W, acc0: Doc[]) -> WDocs!FmtError {
         set acc.push(doc);
         set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
-    ok(WDocs { w, docs: acc })
+    Ok(WDocs { w, docs: acc })
 }
 
 # One lambda parameter: a name, `name: T`, or one that destructures its argument —
@@ -3095,25 +3095,25 @@ fn lambda_param(self: W) -> WDoc!FmtError {
     if (n.text == "(") {
         let slots = n.w.pattern_list(")", [])?;
         let closed = slots.w.expect(")")?.w;
-        return ok(WDoc { w: closed, doc: flat_parens(slots.docs) });
+        return Ok(WDoc { w: closed, doc: flat_parens(slots.docs) });
     };
     if (n.w.peek_text() == "{") {
         let ids = n.w.bump().w.field_binder_list();
         let closed = ids.w.expect("}")?.w;
-        return ok(WDoc { w: closed, doc: Text(`{n.text} \{ {ids.names.join(sep=", ")} \}`) });
+        return Ok(WDoc { w: closed, doc: Text(`{n.text} \{ {ids.names.join(sep=", ")} \}`) });
     };
     if (n.w.peek_text() == "(") {
         let slots = n.w.bump().w.pattern_list(")", [])?;
         let closed = slots.w.expect(")")?.w;
-        return ok(WDoc { w: closed, doc: Concat([Text(n.text), flat_parens(slots.docs)]) });
+        return Ok(WDoc { w: closed, doc: Concat([Text(n.text), flat_parens(slots.docs)]) });
     };
     // `p: Point { x, y }` and `p: Wrap(inner)`: a name that is also destructured.
     if (n.w.peek_text() == ":" && n.w.pattern_follows_name()) {
         let inner = n.w.bump().w.lambda_param()?;
-        return ok(WDoc { w: inner.w, doc: Concat([Text(`{n.text}: `), inner.doc]) });
+        return Ok(WDoc { w: inner.w, doc: Concat([Text(`{n.text}: `), inner.doc]) });
     };
     if (n.w.peek_text() == ":") { return n.w.lambda_param_ty(n.text); };
-    ok(WDoc { w: n.w, doc: Text(n.text) })
+    Ok(WDoc { w: n.w, doc: Text(n.text) })
 }.test({
     assert(walker_of("p : P { a , b }")?.lambda_param().rendered(100)? == "p: P { a, b }");
     assert(walker_of("p : W ( a )")?.lambda_param().rendered(100)? == "p: W(a)");
@@ -3134,7 +3134,7 @@ fn opens_pattern_at(self: W, n: u64) -> bool {
 
 fn lambda_param_ty(self: W, name: str) -> WDoc!FmtError {
     let WDoc { w, doc } = self.bump().w.ty()?;
-    ok(WDoc { w, doc: Concat([Text(`{name}: `), doc]) })
+    Ok(WDoc { w, doc: Concat([Text(`{name}: `), doc]) })
 }
 
 # Copy a template literal verbatim, from its head through the matching tail
@@ -3197,7 +3197,7 @@ fn template_scan(self: W, start: u64, depth0: u64) -> WDoc!FmtError {
                 } else {
                     retemplate(raw, segs, interps)
                 };
-                return ok(WDoc { w: stepped.drop_comments_before(span.end), doc: RawBlock(text) });
+                return Ok(WDoc { w: stepped.drop_comments_before(span.end), doc: RawBlock(text) });
             };
             set depth--;
         } else if (kind != TplTextTok && text == "{") {
@@ -3215,7 +3215,7 @@ fn template_scan(self: W, start: u64, depth0: u64) -> WDoc!FmtError {
         };
         set w = stepped;
     }
-    err(FmtError {
+    Err(FmtError {
         message: "formatter: unterminated template literal in token stream",
         span: start..self.src.len(),
     })
@@ -3278,7 +3278,7 @@ fn hugs_sole_arg(self: W) -> bool {
 
     // The argument's last token: the one before the call's `)`, past a trailing
     // comma from source already broken. An empty call has none.
-    if (let some(close) = self.hug_close(self.pos - 1)) {
+    if (let Some(close) = self.hug_close(self.pos - 1)) {
         let last = if (self.tok_text(close - 1) == ",") { close - 2 } else { close - 1 };
         return self.pos <= last && !self.top_comma_in(self.pos, last) && !self.chain_in(
             self.pos,
@@ -3391,7 +3391,7 @@ fn template_head(self: W, i: u64) -> u64 {
     0
 }
 
-# Index of the bracket closing the one at `start`, or `none` if unbalanced. A
+# Index of the bracket closing the one at `start`, or `None` if unbalanced. A
 # loop for the same reason as `range_has_stmt`: it walks token by token to the
 # match, which on a large construct is far too deep to recurse.
 fn hug_close(self: W, start: u64) -> u64? {
@@ -3403,16 +3403,16 @@ fn hug_close(self: W, start: u64) -> u64? {
             set depth++;
         } else {
             if (t == ")" || t == "]" || t == "}") {
-                if (depth <= 1) { return some(i); };
+                if (depth <= 1) { return Some(i); };
                 set depth--;
             };
         };
         set i++;
     }
-    none
+    None
 }
 
-# Index of the bracket opening the one closed at `end`, or `none` if
+# Index of the bracket opening the one closed at `end`, or `None` if
 # unbalanced — `hug_close` walked backwards.
 fn hug_open(self: W, end: u64) -> u64? {
     mut i = end;
@@ -3423,13 +3423,13 @@ fn hug_open(self: W, end: u64) -> u64? {
             set depth++;
         } else {
             if (t == "(" || t == "[" || t == "{" || t == "#{") {
-                if (depth <= 1) { return some(i); };
+                if (depth <= 1) { return Some(i); };
                 set depth--;
             };
         };
         set i--;
     }
-    none
+    None
 }
 
 # The `(..)` of a call: hugged when `hugs_sole_arg` approved, else the ordinary
@@ -3461,7 +3461,7 @@ fn walker_of(src: str) -> W!FmtError {
         span,
     })?;
     let toks = tokens.map(fmt_tok);
-    ok(new_walker(src, toks, trivia$text$span))
+    Ok(new_walker(src, toks, trivia$text$span))
 }.test({
     // The real lexer, so a test writes source and gets the tokens the formatter
     // gets. Spacing in an input is therefore *input*, not a token separator: an
@@ -4482,7 +4482,7 @@ fn walker_of(src: str) -> W!FmtError {
 
 # Render what a walker step produced at the given width — the round trip a
 # formatter test actually cares about.
-fn rendered(self: WDoc!FmtError, width: u64) -> str!FmtError { ok(self?.doc.print(width)) }
+fn rendered(self: WDoc!FmtError, width: u64) -> str!FmtError { Ok(self?.doc.print(width)) }
 
 # Render a `Doc` directly — the `WDoc`-free form, for steps that hand back
 # something other than a plain `WDoc`.

@@ -4,7 +4,7 @@ import { drop_last, last } from lists;
 fn drain(xs: i64[]) -> i64 {
     mut rest = xs;
     mut total = 0;
-    while (let some(x) = rest.last()) {
+    while (let Some(x) = rest.last()) {
         set total += x;
         set rest = rest.drop_last();
     }
@@ -17,9 +17,9 @@ fn drain(xs: i64[]) -> i64 {
 fn pairs(xs: i64[]) -> i64 {
     mut outer = xs;
     mut count = 0;
-    while (let some(a) = outer.last()) {
+    while (let Some(a) = outer.last()) {
         mut inner = xs;
-        while (let some(b) = inner.last()) {
+        while (let Some(b) = inner.last()) {
             set count += a + b;
             set inner = inner.drop_last();
         }

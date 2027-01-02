@@ -8,16 +8,16 @@ import { is_empty, push } from lists;
 pub fn collect_ok<T: any, E: any>(self: (T!E)[]) -> T[] {
     mut out: T[] = [];
     for (let x : self) {
-        if (let ok(v) = x) { set out.push(v); };
+        if (let Ok(v) = x) { set out.push(v); };
     }
     out
 }.test({
-    assert([ok(1), err("no"), ok(3)].collect_ok() == [1, 3]);
+    assert([Ok(1), Err("no"), Ok(3)].collect_ok() == [1, 3]);
     // Nothing succeeded, or there are none to ask: nothing is kept.
-    let failed: (i64!str)[] = [err("a"), err("b")];
+    let failed: (i64!str)[] = [Err("a"), Err("b")];
     assert(failed.collect_ok().is_empty());
     let none_tried: (i64!str)[] = [];
     assert(none_tried.collect_ok().is_empty());
     // Free-call form, and a heap element.
-    assert(collect_ok([ok("a"), err(1), ok("b")]) == ["a", "b"]);
+    assert(collect_ok([Ok("a"), Err(1), Ok("b")]) == ["a", "b"]);
 })

@@ -3,7 +3,7 @@
 import { equal as ==, value_or } from builtins;
 
 fn maybe(want: bool) -> i64 {
-    let x = if (want) { some(42) } else { none };
+    let x = if (want) { Some(42) } else { None };
     x.value_or(-1)
 }.test({
     assert(maybe(true) == 42);

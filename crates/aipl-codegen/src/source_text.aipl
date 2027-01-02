@@ -56,16 +56,16 @@ pub fn with_source_text(self: WrittenProgram, text: str) -> WrittenProgram {
             type_vars: [],
             params: Params {},
             effects: [],
-            return_ty: none,
+            return_ty: None,
             is_method: false,
         },
         body: call,
-        doc: none,
+        doc: None,
     };
     fn body_source(self: WrittenFn(Function { body }, _)) -> str { body.source }
     let SuperProgram { items } = SuperProgram {
-        items: [WrittenFn(function, Attributes { test_body: none })],
-        doc: none,
+        items: [WrittenFn(function, Attributes { test_body: None })],
+        doc: None,
     }.with_source_text(text);
     assert(items.collect_arms::<WrittenFn>()$body_source() == ["g(a)"]);
 })

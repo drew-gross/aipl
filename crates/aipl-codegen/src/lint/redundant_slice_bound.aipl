@@ -42,19 +42,19 @@ pub fn redundant_slice_bound(self: Index(receiver, Expr { kind })) -> LintHit? {
     if (starts_at_edge && reaches_end) {
         // The bound to point at: the `0` when it is written, else the end that says the length
         // (`receiver[..]` is not a form, so one of the two is there).
-        return some(lint_message(
+        return Some(lint_message(
             whole(receiver.source),
             span=start.value_or(end.value_or(receiver)).span,
         ));
     };
-    let some(lower) = start else { return none; };
-    let some(bound) = end else { return none; };
+    let Some(lower) = start else { return None; };
+    let Some(bound) = end else { return None; };
     if (bound.is_len_of(receiver)) {
-        some(lint_message(to_len(receiver.source, lower.source), span=bound.span))
+        Some(lint_message(to_len(receiver.source, lower.source), span=bound.span))
     } else if (lower.is_zero()) {
-        some(lint_message(from_zero(receiver.source, bound.source), span=lower.span))
+        Some(lint_message(from_zero(receiver.source, bound.source), span=lower.span))
     } else {
-        none
+        None
     }
 }.test({
     // The whole receiver, in its three spellings, each pointing at a bound.

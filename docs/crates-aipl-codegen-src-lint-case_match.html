@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/lint/case_match.aipl</code></h1>
 
-      <div class="module-doc"><p>What the three <code>as_case</code> lints on a <code>match</code> or <code>let .. else</code> share: recognising a variant case's pattern, the arm that gives up with <code>none</code>, the places where a <code>?</code> would leave the function with the answer the construct had, and the statement that advice spells.</p></div>
+      <div class="module-doc"><p>What the three <code>as_case</code> lints on a <code>match</code> or <code>let .. else</code> share: recognising a variant case's pattern, the arm that gives up with <code>None</code>, the places where a <code>?</code> would leave the function with the answer the construct had, and the statement that advice spells.</p></div>
 
 
 
@@ -44,7 +44,7 @@
           </h3>
           <pre class="signature"><code>pub fn case_pattern(self: Pattern) -&#62; CasePattern?</code></pre>
 
-          <div class="doc"><p><code>self</code> as a [<code>CasePattern</code>], when it is one. <code>some</code>, <code>none</code>, <code>ok</code> and <code>err</code> are optionals and results rather than cases of a declared variant, and a bare lowercase name binds rather than naming a case. A slot written <code>_</code> makes the pattern a <code>Nested</code> one rather than a <code>Ctor</code>, but it still only destructures the payload by position, as <code>as_case</code> and a <code>let</code> do; a slot over a real sub-pattern does not.</p></div>
+          <div class="doc"><p><code>self</code> as a [<code>CasePattern</code>], when it is one. <code>some</code>, <code>None</code>, <code>ok</code> and <code>err</code> are optionals and results rather than cases of a declared variant, and a bare lowercase name binds rather than naming a case. A slot written <code>_</code> makes the pattern a <code>Nested</code> one rather than a <code>Ctor</code>, but it still only destructures the payload by position, as <code>as_case</code> and a <code>let</code> do; a slot over a real sub-pattern does not.</p></div>
 
 
 
@@ -59,7 +59,7 @@
           </h3>
           <pre class="signature"><code>pub fn is_give_up(self: MatchArm) -&#62; bool</code></pre>
 
-          <div class="doc"><p>Whether <code>self</code> is the catch-all arm that gives <code>none</code>: <code>_ =&gt; none</code>.</p></div>
+          <div class="doc"><p>Whether <code>self</code> is the catch-all arm that gives <code>None</code>: <code>_ =&gt; None</code>.</p></div>
 
 
 

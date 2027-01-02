@@ -69,7 +69,7 @@ returns a number for `b == 0` too.
 | `a / 0`, `MIN / -1` | trap, or return `i64?` | `saturating_divide`: both answer `MAX` |
 | `a % 0` | trap, or return `i64?` | `saturating_remainder`: answers `a` |
 | `MIN % -1` | trap | answers `0`, the true remainder |
-| `xs[i]` out of range | trap, or clamp | yields `none` — indexing is `T?` |
+| `xs[i]` out of range | trap, or clamp | yields `None` — indexing is `T?` |
 | `s[i]` | trap | yields `char?`, same rule |
 | `s[a..b]` out of range | trap | clamps to the string |
 | `int_parse` on garbage | trap, or return a sentinel | yields `i64?` |
@@ -265,7 +265,7 @@ The same rule is why an import nothing uses is an error. The list says what the 
 list that says more than that is as wrong as one that says less.
 
 The names the language owns are not imported, because no file can define a rival: the reserved
-calls (`assert`, `trace`), the builtin constructors (`some`, `none`, `ok`, `err`) and the keywords.
+calls (`assert`, `trace`), the builtin constructors (`Some`, `None`, `Ok`, `Err`) and the keywords.
 
 **What the rule is for.** A reader of any file can find where each name comes from by looking at its
 top, and a tool can answer "who uses this" and "what does this depend on" from import lists alone.

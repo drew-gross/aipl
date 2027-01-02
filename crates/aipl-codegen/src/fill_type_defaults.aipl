@@ -55,7 +55,7 @@ pub fn filled_type_defaults(self: DeclaredItem[]) -> DeclaredItem[] {
     self$map_types(|ty| ty.filled(defaults))
 }.test({
     fn filled(source: str) -> str[] {
-        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
+        let Ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
             return ["does not parse"];
         };
         program.items.reject_arms::<Import>().filled_type_defaults()$show_item()
@@ -70,11 +70,11 @@ pub fn filled_type_defaults(self: DeclaredItem[]) -> DeclaredItem[] {
     ]);
     // The type is filled wherever it is written, the declaration's own fields among them.
     assert(filled(
-        "struct Box<T = i64> { v: T } struct Holder { b: Box, c: Box[] } fn f() -> Box? { none }",
+        "struct Box<T = i64> { v: T } struct Holder { b: Box, c: Box[] } fn f() -> Box? { None }",
     ) == [
         "struct Box<T: any = i64>(v: T)",
         "struct Holder(b: Box<i64>, c: Box<i64>[])",
-        "fn f() -> Box<i64>? = none",
+        "fn f() -> Box<i64>? = None",
     ]);
     // A parameter with no default cannot be filled, so the type stays as written.
     assert(filled("struct Pair<A, B = i64> { a: A, b: B } fn f(p: Pair) { }") == [
@@ -101,7 +101,7 @@ fn filled(self: SuperType, defaults: #{str: SuperType?[]}) -> SuperType {
         Set(of, order) => Set(of.filled(defaults), order),
         Without(of, left_out) => Without(of.filled(defaults), left_out),
         Dict(key, value) => Dict(key.filled(defaults), value.filled(defaults)),
-        Result(ok, err) => Result(ok.filled(defaults), err.filled(defaults)),
+        Result(Ok, Err) => Result(ok.filled(defaults), err.filled(defaults)),
         Fn(parameters, returned, effects, mutating) => Fn(
             parameters$filled(defaults),
             returned.filled(defaults),
@@ -112,9 +112,9 @@ fn filled(self: SuperType, defaults: #{str: SuperType?[]}) -> SuperType {
         Generic(name, arguments) => Generic(name, arguments$filled(defaults)),
         _ => self,
     };
-    let some(found) = inner.declared_name() else { return inner; };
+    let Some(found) = inner.declared_name() else { return inner; };
     let (name, given) = found;
-    let some(declared) = defaults.get(name) else { return inner; };
+    let Some(declared) = defaults.get(name) else { return inner; };
     let missing = declared.drop_n(given);
     if (given >= declared.len() || missing.collect_some().len() != missing.len()) { return inner; };
     Generic(name, [..given_arguments(inner), ..missing.collect_some()])
@@ -123,9 +123,9 @@ fn filled(self: SuperType, defaults: #{str: SuperType?[]}) -> SuperType {
 # The declaration `self` names and how many arguments it gives it, when it names one.
 fn declared_name(self: SuperType) -> (str, u64)? {
     match (self) {
-        Named(name) => some((name, 0)),
-        Generic(name, arguments) => some((name, arguments.len())),
-        _ => none,
+        Named(name) => Some((name, 0)),
+        Generic(name, arguments) => Some((name, arguments.len())),
+        _ => None,
     }
 }
 

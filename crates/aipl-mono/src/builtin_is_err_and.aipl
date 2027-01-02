@@ -4,18 +4,18 @@
 
 import { equal as ==, logical_not as !, value_or_err } from builtins;
 
-# True when `self` is `err(e)` and `pred(e)` holds; `false` for `ok` (the
+# True when `self` is `Err(e)` and `pred(e)` holds; `false` for `ok` (the
 # predicate is not called). The result-world mirror of `is_some_and`.
 pub fn is_err_and<T: any, E: any>(self: T!E, pred: (E) -> bool) -> bool {
     match (self) {
-        ok(_) => false,
-        err(e) => pred(e),
+        Ok(_) => false,
+        Err(e) => pred(e),
     }
 }.test({
     // A result whose error side is a struct, so the tests above cover reading a
     // single field out of a multi-field payload.
     fn check_len(s: str) -> str!LenError {
-        if (s == "hi") { err(LenError { reason: "too short", at: 2 }) } else { ok(s) }
+        if (s == "hi") { Err(LenError { reason: "too short", at: 2 }) } else { Ok(s) }
     }
     assert(!check_len("hello").is_err_and(|e| e.at == 2));
     assert(check_len("hi").is_err_and(|e| e.at == 2));
@@ -27,7 +27,7 @@ pub fn is_err_and<T: any, E: any>(self: T!E, pred: (E) -> bool) -> bool {
     // Two ways to fail, so the tests can tell one error message from another.
     fn digit_of(s: str) -> i64!str {
         let c = s[0].value_or_err("empty")?;
-        if (c == '7') { ok(7) } else { err("not a digit") }
+        if (c == '7') { Ok(7) } else { Err("not a digit") }
     }
     assert(!digit_of("7").is_err_and(|e| e == "empty"));
     assert(digit_of("").is_err_and(|e| e == "empty"));

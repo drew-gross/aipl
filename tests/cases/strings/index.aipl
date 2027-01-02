@@ -1,5 +1,5 @@
-# `s[i]` indexes a string: the byte at `i` as a `char?` — `some(byte)` in
-# bounds, `none` out of bounds.
+# `s[i]` indexes a string: the byte at `i` as a `char?` — `Some(byte)` in
+# bounds, `None` out of bounds.
 
 import { equal as == } from builtins;
 
@@ -7,6 +7,6 @@ fn at(s: str, i: i64) -> char? { s[i] }.test({
     assert(at("abc", 0)? == 'a');
     assert(at("abc", 1)? == 'b');
     assert(at("abc", 2)? == 'c');
-    assert(at("abc", 3) == none); // out of bounds
-    assert(at("", 0) == none); // empty string
+    assert(at("abc", 3) == None); // out of bounds
+    assert(at("", 0) == None); // empty string
 })

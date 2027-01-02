@@ -27,7 +27,7 @@
           </h3>
           <pre class="signature"><code>pub fn checked_mul&#60;T: int&#62;(self: T, b: T) -&#62; T?</code></pre>
 
-          <div class="doc"><p><code>some(a * b)</code> when the product fits in the type, and <code>none</code> when it does not. The other answer to overflow is <code>wrapping_mul</code>, which wraps.</p><p>The product fits exactly when dividing the wrapped product by <code>a</code> gives <code>b</code> back, for a nonzero <code>a</code>. The division is <code>saturating_divide</code>, which is total, so <code>MIN * -1</code> is caught too: its wrapped product is <code>MIN</code>, and <code>MIN / -1</code> answers <code>MAX</code>, which is not <code>b</code>.</p></div>
+          <div class="doc"><p><code>Some(a * b)</code> when the product fits in the type, and <code>None</code> when it does not. The other answer to overflow is <code>wrapping_mul</code>, which wraps.</p><p>The product fits exactly when dividing the wrapped product by <code>a</code> gives <code>b</code> back, for a nonzero <code>a</code>. The division is <code>saturating_divide</code>, which is total, so <code>MIN * -1</code> is caught too: its wrapped product is <code>MIN</code>, and <code>MIN / -1</code> answers <code>MAX</code>, which is not <code>b</code>.</p></div>
 
 
 

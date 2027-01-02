@@ -3,5 +3,5 @@ import { map } from lists;
 
 fn first_not_z() -> i64 { "abc"[0].map(|c| if (c != 'z') { 1 } else { 0 }).value_or(0) }.test({
     assert(first_not_z() == 1);
-    assert("abc"[0] != some('z'));
+    assert("abc"[0] != Some('z'));
 })

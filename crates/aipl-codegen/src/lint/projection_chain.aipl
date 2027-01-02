@@ -67,43 +67,43 @@ struct Root { name: str, read: Expr }
 # argument was a bare function (`xs.map(shout)`) rather than a lambda.
 pub struct Projected { replacement: Expr, function: str? }
 
-# What applying the function `function` to each thing in `self` is as a `$` projection, or `none`
+# What applying the function `function` to each thing in `self` is as a `$` projection, or `None`
 # when it is not one. `operators` lets a binary operator be the last step of a lambda's chain.
 pub fn projection_of(self: Expr, function: Expr, operators: bool = false) -> Projected? {
     if (let Ident(name, callee) = function.kind) {
-        if (!callee.is_method_callable()) { return none; };
-        return some(Projected {
-            replacement: Projection(self, name, some([])).at(0..0),
-            function: some(name),
+        if (!callee.is_method_callable()) { return None; };
+        return Some(Projected {
+            replacement: Projection(self, name, Some([])).at(0..0),
+            function: Some(name),
         });
     };
     // A function written with its type arguments, `is_case::<A>`, is the same step with them kept.
     if (let TypeArgs(inner, types) = function.kind) {
-        let Ident(name, callee) = inner.kind else { return none; };
-        if (!callee.is_method_callable()) { return none; };
-        return some(Projected {
-            replacement: Projection(self, name, some([]), type_args=types).at(0..0),
-            function: some(name),
+        let Ident(name, callee) = inner.kind else { return None; };
+        if (!callee.is_method_callable()) { return None; };
+        return Some(Projected {
+            replacement: Projection(self, name, Some([]), type_args=types).at(0..0),
+            function: Some(name),
         });
     };
-    let Lambda([parameter], body, []) = function.kind else { return none; };
+    let Lambda([parameter], body, []) = function.kind else { return None; };
     let annotated = match (parameter.binding) {
         // A struct pattern gives its parameter the struct's type, which is no annotation the
         // author wrote.
         ByStruct(..) => false,
         Name(..) | ByTuple(..) | ByCase(..) | ByPattern(..) | Alias(..) => parameter.ty.is_some(),
     };
-    if (annotated || body.kind.is_ident(parameter.synthesized_name())) { return none; };
-    some(Projected {
+    if (annotated || body.kind.is_ident(parameter.synthesized_name())) { return None; };
+    Some(Projected {
         replacement: body.chain(parameter.binding.roots_of(self)?, operators)?,
-        function: none,
+        function: None,
     })
 }.test({
     // Whether the call's second argument is a projection of its receiver.
     fn projected(self: Call, operators: bool) -> LintHit? {
-        let Call(_, [receiver, argument], ..) = self else { return none; };
+        let Call(_, [receiver, argument], ..) = self else { return None; };
         receiver.projection_of(argument, operators=operators)?;
-        some(lint_message("projected"))
+        Some(lint_message("projected"))
     }
 
     // A method, a function name, a type argument kept, and a step that is an operator.
@@ -131,50 +131,50 @@ pub fn projection_of(self: Expr, function: Expr, operators: bool = false) -> Pro
 # The names `self` binds and what reading each off `receiver` is: the whole of it for a plain name,
 # and for a destructuring the part it is bound to, `receiver$field` for a struct's field and
 # `receiver$0` for a tuple's position. A name that stands for the value and also destructures it
-# (`p: P { x }`) binds both. `none` for a pattern that can fail to match, has something nested in
+# (`p: P { x }`) binds both. `None` for a pattern that can fail to match, has something nested in
 # it, or is `mut`, which are not a read of one part.
 fn roots_of(self: Binding, receiver: Expr) -> Root[]? {
     match (self) {
-        Name(name) => some([Root { name, read: receiver }]),
+        Name(name) => Some([Root { name, read: receiver }]),
         ByTuple(names) => {
             mut roots: Root[] = [];
             for (let position, name : names) {
                 if (name != "_") {
                     set roots.push(Root {
                         name,
-                        read: Projection(receiver, `{position}`, none).at(0..0),
+                        read: Projection(receiver, `{position}`, None).at(0..0),
                     });
                 };
             }
-            some(roots)
+            Some(roots)
         },
         ByStruct(_, entries, mutable) => if (mutable) {
-            none
+            None
         } else {
-            some(entries.map(|entry| Root {
+            Some(entries.map(|entry| Root {
                 name: entry.bound().text,
-                read: Projection(receiver, entry.name.text, none).at(0..0),
+                read: Projection(receiver, entry.name.text, None).at(0..0),
             }))
         },
         Alias(name, inner) => {
             let rest = inner.roots_of(receiver)?;
-            some([Root { name, read: receiver }, ..rest])
+            Some([Root { name, read: receiver }, ..rest])
         },
-        ByCase(..) | ByPattern(..) => none,
+        ByCase(..) | ByPattern(..) => None,
     }
 }
 
 # What `self` is as a projection, when it is one of the bound `roots` taken through member reads
-# and calls and nothing else, and mentions no other root; `none` otherwise. A call written with
+# and calls and nothing else, and mentions no other root; `None` otherwise. A call written with
 # type arguments keeps them.
 fn chain(self: Expr, roots: Root[], operators: bool) -> Expr? {
     if (let Ident(name, _) = self.kind) { return roots.find_if(|root| root.name == name)$read; };
     if (let Field(inner, name) = self.kind) {
-        return some(Projection(inner.chain(roots, false)?, name, none).at(0..0));
+        return Some(Projection(inner.chain(roots, false)?, name, None).at(0..0));
     };
     let Call(callee, arguments, spelled, method_style, _, types) = self.kind.as_case::<Call>()?;
     let name = spelled?;
-    let [target, ..rest] = arguments else { return none; };
+    let [target, ..rest] = arguments else { return None; };
 
     // An operator use is a call named for its spelling, made up as a step from its builtin.
     if (name.is_operator_name()) {
@@ -182,9 +182,9 @@ fn chain(self: Expr, roots: Root[], operators: bool) -> Expr? {
         if (!operators || tag == LogicalAnd || tag == LogicalOr || rest.len() != 1 || rest
             $mentions_any(roots$name)
             .any()) {
-            return none;
+            return None;
         };
-        return some(Projection(target.chain(roots, false)?, "", some(rest), step=some(tag)).at(
+        return Some(Projection(target.chain(roots, false)?, "", Some(rest), step=Some(tag)).at(
             0..0,
         ));
     };
@@ -195,7 +195,7 @@ fn chain(self: Expr, roots: Root[], operators: bool) -> Expr? {
     if (roots$name.contains(name) || rest
         $mentions_any(roots$name)
         .any() || !(method_style || callee.is_method_callable())) {
-        return none;
+        return None;
     };
-    some(Projection(target.chain(roots, false)?, name, some(rest), type_args=types).at(0..0))
+    Some(Projection(target.chain(roots, false)?, name, Some(rest), type_args=types).at(0..0))
 }

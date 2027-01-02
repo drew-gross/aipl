@@ -139,7 +139,7 @@ pub variant Emit<K> =
     # `Of`'s fallible sibling: the function returns `K!str` — a kind, or an
     # error *message*. Interpreting a match can fail (a numeric literal that
     # overflows i64, a single-quoted string that isn't exactly one char), and on
-    # `err(msg)` the library pairs the message with the token's whole span to
+    # `Err(msg)` the library pairs the message with the token's whole span to
     # build a `LexError` (see `apply_emit`). The token span is the right
     # location for a whole-token verdict like overflow; a matcher-level,
     # byte-precise error (an unterminated string, an unknown escape) still comes
@@ -322,8 +322,8 @@ variant Transition = Stay | Push(i64) | Pop
 # because a struct field's default must be a literal, so a `Transition`
 # constructor cannot sit on `TokenRule`; classifying them here means the stack is
 # driven by an exhaustive `match` on three cases rather than by two booleans
-# checked in the right order at each site. (`Transition? = none` would be legal
-# now that a field may be an optional of a variant — `none` is a literal — at the
+# checked in the right order at each site. (`Transition? = None` would be legal
+# now that a field may be an optional of a variant — `None` is a literal — at the
 # cost of an unwrap at each use.)
 fn transition(
     # The mode to enter, when the rule enters one.
@@ -490,7 +490,7 @@ fn delimited_len(
     # What a token still open at the end of the source is reported as.
     msg: str,
 ) -> u64!LexError {
-    if (!self.first().is_some_and(|c| delims.has(c))) { return ok(0); };
+    if (!self.first().is_some_and(|c| delims.has(c))) { return Ok(0); };
     let d = self.first().value_or(' '); // in bounds: the guard above saw a char
 
     // The opener is passed over the way an escaped char is: neither is content
@@ -500,7 +500,7 @@ fn delimited_len(
         if (skip) {
             set skip = false;
         } else if (c == d) {
-            return ok(i + 1);
+            return Ok(i + 1);
         } else if (c == '\\' && escapes.is_nonempty()) {
             // A backslash escapes its next char. A backslash with nothing
             // after it means the end of the source cut the escape off, which
@@ -512,7 +512,7 @@ fn delimited_len(
                 span: at + i..at + i + 1,
             })?;
             if (!escapes.has(e)) {
-                return err(LexError {
+                return Err(LexError {
                     message: `unknown escape sequence \\{e}`,
                     span: at + i..at + i + 2,
                 });
@@ -520,7 +520,7 @@ fn delimited_len(
             set skip = true;
         };
     }
-    err(LexError { message: unterminated_msg(msg), span: at..at + self.len() })
+    Err(LexError { message: unterminated_msg(msg), span: at..at + self.len() })
 }
 
 # The message for a backslash the end of the source cut off. Shared by the
@@ -552,16 +552,16 @@ fn between_len(
     # What a token still open at the end of the source is reported as.
     msg: str,
 ) -> u64!LexError {
-    if (!self.starts_with(open)) { return ok(0); };
+    if (!self.starts_with(open)) { return Ok(0); };
 
     // Scan for the close from just past the open, so an `open`/`close` that
     // share text (e.g. `"""`/`"""`) can't self-close on the opener.
     mut i = open.len();
     while (i < self.len()) {
-        if (self[i..].starts_with(close)) { return ok(i + close.len()); };
+        if (self[i..].starts_with(close)) { return Ok(i + close.len()); };
         set i++;
     }
-    err(LexError { message: unterminated_msg(msg), span: at..at + self.len() })
+    Err(LexError { message: unterminated_msg(msg), span: at..at + self.len() })
 }
 
 # `UpToAny`: the length of the run before the first of `stops`, or the whole of
@@ -580,7 +580,7 @@ fn up_to_any_len(
 ) -> u64!LexError {
     mut i: u64 = 0;
     while (i < self.len()) {
-        if (stops.map(|stop| self[i..].starts_with(stop)).any()) { return ok(i); };
+        if (stops.map(|stop| self[i..].starts_with(stop)).any()) { return Ok(i); };
         let c = self[i].value_or(' '); // in bounds: the loop condition holds
         let escaped = self[i + 1];
         if (c == '\\' && escapes.is_nonempty() && escaped.is_some_and(|e| escapes.has(e))) {
@@ -592,7 +592,7 @@ fn up_to_any_len(
                 message: INCOMPLETE_ESCAPE,
                 span: at + i..at + i + 1,
             })?;
-            return err(LexError {
+            return Err(LexError {
                 message: `unknown escape sequence \\{e}`,
                 span: at + i..at + i + 2,
             });
@@ -600,7 +600,7 @@ fn up_to_any_len(
             set i++;
         };
     }
-    ok(i)
+    Ok(i)
 }
 
 # `Nested`: the depth-tracked `Between`. The `open` spelling opens the token at
@@ -622,7 +622,7 @@ fn nested_len(
     # What a token still open at the end of the source is reported as.
     msg: str,
 ) -> u64!LexError {
-    if (!self.starts_with(open)) { return ok(0); };
+    if (!self.starts_with(open)) { return Ok(0); };
     mut depth: u64 = 1;
 
     // Where the scan resumes: a delimiter is matched at its first byte, and the
@@ -635,12 +635,12 @@ fn nested_len(
                 set next = i + open.len();
             } else if (self.starts_with_at(close, i)) {
                 set depth--;
-                if (depth == 0) { return ok(i + close.len()); };
+                if (depth == 0) { return Ok(i + close.len()); };
                 set next = i + close.len();
             };
         };
     }
-    err(LexError { message: unterminated_msg(msg), span: at..at + self.len() })
+    Err(LexError { message: unterminated_msg(msg), span: at..at + self.len() })
 }
 
 # `ToEol`: the marker, then everything up to (not including) the next
@@ -668,7 +668,7 @@ fn to_eol_unless_len(self: str, marker: str, blocked: #{char}) -> u64 {
 # `int_end` comes back unchanged when neither matches.
 fn number_end(self: str, int_end: u64) -> u64 {
     mut end = int_end;
-    if (self[end] == some('.') && self[end + 1]$is_digit().is_true()) {
+    if (self[end] == Some('.') && self[end + 1]$is_digit().is_true()) {
         set end = end + 1 + self[end + 1..].count_while(is_digit);
     };
     if (self[end].is_some_and(|e| e == 'e' || e == 'E')) {
@@ -686,7 +686,7 @@ fn number_end(self: str, int_end: u64) -> u64 {
 # and so is a `-` not immediately followed by a digit, as for `Int`, so the sign is
 # part of a literal exactly where it is part of an integer one.
 fn float_len(self: str) -> u64 {
-    let signed = self.first() == some('-') && self[1]$is_digit().is_true();
+    let signed = self.first() == Some('-') && self[1]$is_digit().is_true();
     let start: u64 = if (signed) { 1 } else { 0 };
     let int_end = start + self[start..].count_while(is_digit);
     if (int_end == start) { return 0; };
@@ -702,7 +702,7 @@ fn float_len(self: str) -> u64 {
 # signed literal while `- 5`/`-x` are the operator; put the operator first and
 # every `-` is the operator and `Int` is unsigned.
 fn int_len(self: str) -> u64 {
-    let signed = self.first() == some('-') && self[1]$is_digit().is_true();
+    let signed = self.first() == Some('-') && self[1]$is_digit().is_true();
     let start: u64 = if (signed) { 1 } else { 0 };
     let digits = self[start..].count_while(is_digit);
     if (digits == 0) { 0 } else { start + digits }
@@ -747,8 +747,8 @@ fn apply_emit<K>(
     content: str,
 ) -> K!LexError {
     match (e) {
-        Bare(k) => ok(k),
-        Of(f) => ok(f(content)),
+        Bare(k) => Ok(k),
+        Of(f) => Ok(f(content)),
         // A fallible emit yields `K!str` — a kind or an error *message*; pair the
         // message with the token's span to make the `LexError` the lexer
         // surfaces.
@@ -776,7 +776,7 @@ fn apply_emit<K>(
 # only matcher that ever emitted more than one token. Modes replaced it, and each
 # piece of a template is now its own step.
 struct StepResult<K> {
-    token: Token<K>? = none,
+    token: Token<K>? = None,
     # Whether `token` is trivia — the winning rule's own `trivia` flag, carried
     # out so the collectors can route it without re-reading the rule.
     trivia: bool = false,
@@ -803,7 +803,7 @@ struct StepResult<K> {
 fn step_result<K>(r: TokenRule<K>, src: str, at: u64, n: u64) -> StepResult<K>!LexError {
     // A decline transitions nothing: the rule did not match, so the mode stack
     // is no more its business than the token stream is.
-    if (n == 0) { return ok(StepResult { end: at }); };
+    if (n == 0) { return Ok(StepResult { end: at }); };
     let moved = StepResult {
         trivia: r.trivia,
         end: at + n,
@@ -812,10 +812,10 @@ fn step_result<K>(r: TokenRule<K>, src: str, at: u64, n: u64) -> StepResult<K>!L
         unterminated: r.unterminated,
         scope: r.scope,
     };
-    if (r.skip) { return ok(moved); };
+    if (r.skip) { return Ok(moved); };
     let text = span_str(src, at..at + n);
     let kind = apply_emit(r.emit, text.span, token_content(r.matcher, text.text))?;
-    ok(StepResult { ..moved, token: some(Token { kind, text }) })
+    Ok(StepResult { ..moved, token: Some(Token { kind, text }) })
 }
 
 # The mode stack after a step that consumed `at..step.end`: unchanged, one frame
@@ -844,7 +844,7 @@ fn stepped<K>(self: ModeFrame[], step: StepResult<K>, at: u64) -> ModeFrame[] {
 # reason, since a `LexError` is spanned in the whole source rather than in the
 # slice being scanned.
 #
-# The `ok(..)` on the infallible arms is the seam between the two kinds of
+# The `Ok(..)` on the infallible arms is the seam between the two kinds of
 # helper — a length that cannot fail and a `u64!LexError` — in the one place that
 # has to know the difference, exactly as `apply_emit` wraps its `Of` arm.
 fn step_len(
@@ -860,18 +860,18 @@ fn step_len(
 ) -> u64!LexError {
     let rest = src[at..];
     match (self) {
-        CharRun(cont, first) => ok(rest.char_run_len(first, cont)),
-        OneChar(chars) => ok(rest.one_char_len(chars)),
-        Exact(spelling) => ok(rest.exact_len(spelling)),
-        Keyword(spelling, boundary) => ok(rest.keyword_len(spelling, boundary)),
+        CharRun(cont, first) => Ok(rest.char_run_len(first, cont)),
+        OneChar(chars) => Ok(rest.one_char_len(chars)),
+        Exact(spelling) => Ok(rest.exact_len(spelling)),
+        Keyword(spelling, boundary) => Ok(rest.keyword_len(spelling, boundary)),
         Delimited(delims, escapes) => rest.delimited_len(at, delims, escapes, unterminated),
         Between(open, close) => rest.between_len(at, open, close, unterminated),
         Nested(open, close) => rest.nested_len(at, open, close, unterminated),
         UpToAny(stops, escapes, refuse) => rest.up_to_any_len(at, stops, escapes, refuse),
-        ToEol(marker) => ok(rest.to_eol_len(marker)),
-        ToEolUnless(marker, blocked) => ok(rest.to_eol_unless_len(marker, blocked)),
-        Float => ok(rest.float_len()),
-        Int => ok(rest.int_len()),
+        ToEol(marker) => Ok(rest.to_eol_len(marker)),
+        ToEolUnless(marker, blocked) => Ok(rest.to_eol_unless_len(marker, blocked)),
+        Float => Ok(rest.float_len()),
+        Int => Ok(rest.int_len()),
     }
 }
 
@@ -988,14 +988,14 @@ fn lex_step<K>(
     mode: i64,
 ) -> StepResult<K>!LexError {
     for (let i : chosen) {
-        if (let some(r) = rules[i]) {
+        if (let Some(r) = rules[i]) {
             if (r.mode == mode) {
                 let n = r.matcher.step_len(src, at, r.unterminated)?;
                 if (0 < n) { return step_result(r, src, at, n); };
             };
         };
     }
-    ok(StepResult { end: at })
+    Ok(StepResult { end: at })
 }
 
 # A concrete token-kind variant for the `.test` block below — one example of
@@ -1055,7 +1055,7 @@ struct LexAll<K> { result: LexResult<K>, scopes: ScopeSpan[], kinds: K[] }
 # token with the scope the rule set already names for it, and asking the rule set
 # beats restating the mapping somewhere else.
 pub fn lex_scoped<K>(self: str, rules: TokenRule<K>[]) -> ScopeSpan[]!LexError {
-    ok(self.lex_all(rules, Scopes)?.scopes)
+    Ok(self.lex_all(rules, Scopes)?.scopes)
 }
 
 # Every token's *kind*, and nothing else: no spans, no trivia, and an error that
@@ -1082,11 +1082,11 @@ pub fn lex_scoped<K>(self: str, rules: TokenRule<K>[]) -> ScopeSpan[]!LexError {
 # same byte.
 pub fn lex_kinds<K>(self: str, rules: TokenRule<K>[]) -> K[]!str {
     let LexAll { kinds } = self.lex_all(rules, Kinds).map_err(|e| e.message)?;
-    ok(kinds)
+    Ok(kinds)
 }
 
 pub fn lex<K>(self: str, rules: TokenRule<K>[]) -> LexResult<K>!LexError {
-    ok(self.lex_all(rules, Tokens)?.result)
+    Ok(self.lex_all(rules, Tokens)?.result)
 }
 
 # What the highlighter paints for this step: the span of the token it produced,
@@ -1124,7 +1124,7 @@ fn lex_all<K>(self: str, rules: TokenRule<K>[], want: Collect) -> LexAll<K>!LexE
     while (pos < self.len()) {
         let byte = self[pos].value_or(' ');
         mut chosen: u64[] = [];
-        if (let some(known) = cache.get(byte)) {
+        if (let Some(known) = cache.get(byte)) {
             set chosen = known;
         } else {
             set chosen = candidates(firsts, byte);
@@ -1135,7 +1135,7 @@ fn lex_all<K>(self: str, rules: TokenRule<K>[], want: Collect) -> LexAll<K>!LexE
         if (step.end == pos) {
             // No rule matched: a lex error at the offending byte (slice the
             // source with the span to show it).
-            return err(LexError { message: "unexpected character", span: pos..pos + 1 });
+            return Err(LexError { message: "unexpected character", span: pos..pos + 1 });
         };
         match (want) {
             Tokens => {
@@ -1170,8 +1170,8 @@ fn lex_all<K>(self: str, rules: TokenRule<K>[], want: Collect) -> LexAll<K>!LexE
     // mode of its own is an unfinished *lexical* construct, and the innermost
     // one is the one to name.
     match (modes.filter(|f| f.mode != 0).last()) {
-        some(f) => err(LexError { message: unterminated_msg(f.unterminated), span: f.open }),
-        none => ok(LexAll { result: LexResult { tokens, trivia }, scopes, kinds }),
+        Some(f) => Err(LexError { message: unterminated_msg(f.unterminated), span: f.open }),
+        None => Ok(LexAll { result: LexResult { tokens, trivia }, scopes, kinds }),
     }
 }.test({
     fn lex_err(message: str, span: Span) -> LexError { message, span }
@@ -1186,7 +1186,7 @@ fn lex_all<K>(self: str, rules: TokenRule<K>[], want: Collect) -> LexAll<K>!LexE
     // Parsing policy, and what overflow means, is the caller's — a bignum lexer would
     // parse into a wide type and never fail here.
     fn int_tok(text: str) -> Kind!str {
-        ok(IntTok(text.int_parse().value_or_err("integer literal overflows i64")?))
+        Ok(IntTok(text.int_parse().value_or_err("integer literal overflows i64")?))
     }
 
     // A `Try` emit: the escaped-string decoder above, plus a content rule the
@@ -1194,7 +1194,7 @@ fn lex_all<K>(self: str, rules: TokenRule<K>[], want: Collect) -> LexAll<K>!LexE
     // the token's span is the right place for the error.
     fn nonempty_str(text: str) -> Kind!str {
         let s = text.unescape();
-        if (s.is_empty()) { err("empty string literal") } else { ok(Str(s)) }
+        if (s.is_empty()) { Err("empty string literal") } else { Ok(Str(s)) }
     }
 
     // Test-block shorthands over the concrete `Kind` (each kind arm carries its own
@@ -1240,15 +1240,15 @@ fn lex_all<K>(self: str, rules: TokenRule<K>[], want: Collect) -> LexAll<K>!LexE
     // `first` defaults to `cont`: `digits` names one class and gets a run that
     // both opens and continues with it, while `ident` narrows only the opener —
     // so an identifier may hold a digit but not start with one.
-    assert(lex("1x", [ws, digits]) == err(lex_err("unexpected character", 1..2)));
+    assert(lex("1x", [ws, digits]) == Err(lex_err("unexpected character", 1..2)));
     assert(lex_kinds("x1", [ws, ident])? == [Ident("x1")]);
-    assert(lex("1x", [ws, ident]) == err(lex_err("unexpected character", 0..1)));
+    assert(lex("1x", [ws, ident]) == Err(lex_err("unexpected character", 0..1)));
     // Naming `first` explicitly as the same class is the default spelled out.
     let d2 = TokenRule { matcher: CharRun(num, first=num), emit: Bare(Digits) };
     assert(lex("42", [ws, d2])? == lex("42", [ws, digits])?);
 
     // A byte no rule matches is a lex error carrying that byte's span.
-    assert(lex("a+1", base) == err(lex_err("unexpected character", 1..2)));
+    assert(lex("a+1", base) == Err(lex_err("unexpected character", 1..2)));
     assert("a+1"[lex("a+1", base)!?.span] == "+");
 
     // Exact: one spelling per rule. Ordering the rules longest-first makes the
@@ -1263,7 +1263,7 @@ fn lex_all<K>(self: str, rules: TokenRule<K>[], want: Collect) -> LexAll<K>!LexE
     ];
     assert(lex_kinds("===", ops)? == [Op, Op]);
     assert(lex_kinds("a=b", ops)? == [Ident("a"), Op, Ident("b")]);
-    assert(lex("+", ops) == err(lex_err("unexpected character", 0..1)));
+    assert(lex("+", ops) == Err(lex_err("unexpected character", 0..1)));
 
     // Keyword: a spelling matches only at an identifier boundary. One spelling
     // per rule, as with `Exact`; order among keyword rules is immaterial (the
@@ -1282,7 +1282,7 @@ fn lex_all<K>(self: str, rules: TokenRule<K>[], want: Collect) -> LexAll<K>!LexE
     let strs = [ws, TokenRule { matcher: Delimited(`"'`.to_set()), emit: Of(Str) }, ident];
     assert(lex_kinds(`"hi" x`, strs)? == [Str("hi"), Ident("x")]);
     assert(lex_kinds("''", strs)? == [Str("")]);
-    assert(lex(`"hi`, strs) == err(lex_err("unterminated delimited token", 0..3)));
+    assert(lex(`"hi`, strs) == Err(lex_err("unterminated delimited token", 0..3)));
 
     // With escapes on, `escapes` still governs scanning (an unknown escape is a
     // hard error), but *decoding* is the emit's job: `esc_str` calls `unescape`.
@@ -1293,15 +1293,15 @@ fn lex_all<K>(self: str, rules: TokenRule<K>[], want: Collect) -> LexAll<K>!LexE
     ];
     assert(lex(`"a\\"b"`, esc)? == toks([tok(`"a\\"b"`, Str(`a"b`), 0..6)]));
     assert(lex_kinds(`"a\\nb"`, esc)? == [Str("a\nb")]);
-    assert(lex(`"a\\xb"`, esc) == err(lex_err("""unknown escape sequence \x""", 2..4)));
+    assert(lex(`"a\\xb"`, esc) == Err(lex_err("""unknown escape sequence \x""", 2..4)));
 
     // A backslash the source ends on is an incomplete escape, not merely an
     // unterminated token — and only where escapes are on: `strs` scans none.
-    assert(lex(`"a\\`, esc) == err(lex_err(
+    assert(lex(`"a\\`, esc) == Err(lex_err(
         """incomplete escape sequence: \ at end of input""",
         2..3,
     )));
-    assert(lex(`"a\\`, strs) == err(lex_err("unterminated delimited token", 0..3)));
+    assert(lex(`"a\\`, strs) == Err(lex_err("unterminated delimited token", 0..3)));
 
     // Try: a fallible string emit. `nonempty_str` decodes, then enforces a
     // content rule the *caller* owns — an empty string literal is an error whose
@@ -1315,20 +1315,20 @@ fn lex_all<K>(self: str, rules: TokenRule<K>[], want: Collect) -> LexAll<K>!LexE
         ident,
     ];
     assert(lex_kinds(`"hi"`, nes)? == [Str("hi")]);
-    assert(lex(`""`, nes) == err(lex_err("empty string literal", 0..2)));
+    assert(lex(`""`, nes) == Err(lex_err("empty string literal", 0..2)));
 
     // Between: a raw string `"""..."""` — a lone `"`/`""` inside is content.
     let q3 = `"""`;
     let raw = [ws, TokenRule { matcher: Between(q3, q3), emit: Of(Raw) }, ident];
     assert(lex(`"""a"b""c"""`, raw)? == toks([tok(`"""a"b""c"""`, Raw(`a"b""c`), 0..12)]));
-    assert(lex(`"""hi""`, raw) == err(lex_err("unterminated delimited token", 0..7)));
+    assert(lex(`"""hi""`, raw) == Err(lex_err("unterminated delimited token", 0..7)));
 
     // Nested: depth-tracked block comments — an inner `/* */` doesn't close the
     // outer. On the same input `Between` (`blk`) stops at the first `*/`.
     let nest = [ws, TokenRule { matcher: Nested("/*", "*/"), emit: Of(Block) }, ident];
     let blk = [ws, TokenRule { matcher: Between("/*", "*/"), emit: Of(Block) }, ident];
     assert(lex_kinds("/* a /* b */ c */x", nest)? == [Block(" a /* b */ c "), Ident("x")]);
-    assert(lex("/* a /* b */", nest) == err(lex_err("unterminated delimited token", 0..12)));
+    assert(lex("/* a /* b */", nest) == Err(lex_err("unterminated delimited token", 0..12)));
     assert(lex_kinds("/* a /* b */", blk)? == [Block(" a /* b ")]);
 
     // Char literals are not a library matcher: a consumer lexes one as a
@@ -1345,7 +1345,7 @@ fn lex_all<K>(self: str, rules: TokenRule<K>[], want: Collect) -> LexAll<K>!LexE
     let ints = [ws, TokenRule { matcher: Int, emit: Try(int_tok) }, ident, minus];
     assert(lex_kinds("42", ints)? == [IntTok(42)]);
     assert(lex_kinds("0 7", ints)? == [IntTok(0), IntTok(7)]);
-    assert(lex("9223372036854775808", ints) == err(lex_err(
+    assert(lex("9223372036854775808", ints) == Err(lex_err(
         "integer literal overflows i64",
         0..19,
     )));
@@ -1367,7 +1367,7 @@ fn lex_all<K>(self: str, rules: TokenRule<K>[], want: Collect) -> LexAll<K>!LexE
     // Optional sign reaches the full range: i64::MIN parses (a positive run of the
     // same magnitude would overflow), one past it does not.
     assert(lex_kinds("-9223372036854775808", ints)? == [IntTok(-9223372036854775808)]);
-    assert(lex("-9223372036854775809", ints) == err(lex_err(
+    assert(lex("-9223372036854775809", ints) == Err(lex_err(
         "integer literal overflows i64",
         0..20,
     )));

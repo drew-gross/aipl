@@ -85,7 +85,7 @@ fn udbl(x: u64) -> u64 { x * 2 }
 
 fn ubig(self: u64) -> bool { self > 3 }
 
-fn positive(x: i64) -> i64? { if (x > 6) { some(x) } else { none } }
+fn positive(x: i64) -> i64? { if (x > 6) { Some(x) } else { None } }
 
 fn slow_search(xs: i64[]) -> str {
     let mapped = xs.map(dbl);
@@ -138,29 +138,29 @@ test({
         );
     };
     assert(out == """
-        false true 0 false true 0 none [] none none none none false true 0 none none 0
-        false true 0 false true 0 none [] none none none none false true 0 none none 0
-        none none none none 0
-        false false 1 false true 0 none [] some(2) some(2) none none false true 0 none none 2
-        false false 1 false true 0 none [] some(2) some(2) none none false true 0 none none 2
-        none none none none 1
-        true true 1 false false 0 none [] some(14) some(14) some(7) some(7) true true 1 some(14) some(14) 2
-        true true 1 false false 0 none [] some(14) some(14) some(7) some(7) true true 1 some(14) some(14) 2
-        some(14) some(0) some(7) some(14) 2
-        true true 2 true true 1 some(8) [8] some(6) some(16) some(8) some(8) true true 1 some(16) some(16) 4
-        true true 2 true true 1 some(8) [8] some(6) some(16) some(8) some(8) true true 1 some(16) some(16) 4
-        some(16) some(0) some(8) some(16) 3
-        true false 3 false true 0 none [] some(2) some(6) none none false true 0 none none 6
-        true false 3 false true 0 none [] some(2) some(6) none none false true 0 none none 6
-        none some(2) none none 3
-        true true 3 false false 0 none [] some(14) some(22) some(7) some(11) true true 3 some(14) some(22) 6
-        true true 3 false false 0 none [] some(14) some(22) some(7) some(11) true true 3 some(14) some(22) 6
-        some(14) some(0) some(7) some(14) 6
-        true true 5 true false 3 some(6) [6, 8, 10] some(12) some(20) some(6) some(10) true false 4 some(12) some(20) 10
-        true true 5 true false 3 some(6) [6, 8, 10] some(12) some(20) some(6) some(10) true false 4 some(12) some(20) 10
-        some(12) some(0) some(7) some(12) 10
+        false true 0 false true 0 None [] None None None None false true 0 None None 0
+        false true 0 false true 0 None [] None None None None false true 0 None None 0
+        None None None None 0
+        false false 1 false true 0 None [] Some(2) Some(2) None None false true 0 None None 2
+        false false 1 false true 0 None [] Some(2) Some(2) None None false true 0 None None 2
+        None None None None 1
+        true true 1 false false 0 None [] Some(14) Some(14) Some(7) Some(7) true true 1 Some(14) Some(14) 2
+        true true 1 false false 0 None [] Some(14) Some(14) Some(7) Some(7) true true 1 Some(14) Some(14) 2
+        Some(14) Some(0) Some(7) Some(14) 2
+        true true 2 true true 1 Some(8) [8] Some(6) Some(16) Some(8) Some(8) true true 1 Some(16) Some(16) 4
+        true true 2 true true 1 Some(8) [8] Some(6) Some(16) Some(8) Some(8) true true 1 Some(16) Some(16) 4
+        Some(16) Some(0) Some(8) Some(16) 3
+        true false 3 false true 0 None [] Some(2) Some(6) None None false true 0 None None 6
+        true false 3 false true 0 None [] Some(2) Some(6) None None false true 0 None None 6
+        None Some(2) None None 3
+        true true 3 false false 0 None [] Some(14) Some(22) Some(7) Some(11) true true 3 Some(14) Some(22) 6
+        true true 3 false false 0 None [] Some(14) Some(22) Some(7) Some(11) true true 3 Some(14) Some(22) 6
+        Some(14) Some(0) Some(7) Some(14) 6
+        true true 5 true false 3 Some(6) [6, 8, 10] Some(12) Some(20) Some(6) Some(10) true false 4 Some(12) Some(20) 10
+        true true 5 true false 3 Some(6) [6, 8, 10] Some(12) Some(20) Some(6) Some(10) true false 4 Some(12) Some(20) 10
+        Some(12) Some(0) Some(7) Some(12) 10
         [6, 8, 12]
-        true false 4 some(0) some(10)
+        true false 4 Some(0) Some(10)
 
     """);
 })

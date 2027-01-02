@@ -101,19 +101,19 @@ pub fn indexed_seeded_loops(self: Expr) -> SeededLoop[] {
 
 # The name of each [`indexed_seeded_loops`] the block `src` holds.
 fn indexed_names(src: str) -> str[]!ParseError {
-    ok(lower_aipl_block_surface(src)?.indexed_seeded_loops()$name)
+    Ok(lower_aipl_block_surface(src)?.indexed_seeded_loops()$name)
 }
 
 # The name of each [`seeded_loops`] the block `src` holds.
 fn seeded_names(src: str) -> str[]!ParseError {
-    ok(lower_aipl_block_surface(src)?.seeded_loops()$name)
+    Ok(lower_aipl_block_surface(src)?.seeded_loops()$name)
 }
 
 # `self` as a [`SeededLoop`], when it is one whose loop is not indexed (see [`seeded_loops`]).
 pub fn plain_seeded_loop(self: Let) -> SeededLoop? {
     let seeded = self.seeded_loop()?;
-    if (seeded.index.is_some()) { return none; };
-    some(seeded)
+    if (seeded.index.is_some()) { return None; };
+    Some(seeded)
 }
 
 # `self` as a [`SeededLoop`], when it is one.
@@ -121,7 +121,7 @@ fn seeded_loop(self: Let(name, seed, rest, annotation, _)) -> SeededLoop? {
     let Seq(first, _) = rest.kind.as_case::<Seq>()?;
 
     let For(variable, iterable, body, index) = first.kind.as_case::<For>()?;
-    some(SeededLoop { name, annotation, seed, variable, index, iterable, body })
+    Some(SeededLoop { name, annotation, seed, variable, index, iterable, body })
 }
 
 # An array `name` seeded empty and filled by a loop over `iterable`, which binds each
@@ -155,7 +155,7 @@ pub fn accumulations(self: Expr, adder: BuiltinTag) -> Accumulation[] {
 
 # The name of each [`accumulations`] the block `src` holds.
 fn block_accumulations(src: str, adder: BuiltinTag) -> str[]!ParseError {
-    ok(
+    Ok(
         lower_aipl_block_surface(src)?
             .resolved_with_builtins(["push", "extend"])
             .accumulations(adder)
@@ -170,22 +170,22 @@ pub fn accumulation(self: SeededLoop, adder: BuiltinTag) -> Accumulation? {
     // what gives the empty literal its element type) but says nothing about the
     // iterable, so it is not inspected.
     let ArrayLit(elements) = self.seed.kind.as_case::<ArrayLit>()?;
-    if (elements.is_nonempty()) { return none; };
+    if (elements.is_nonempty()) { return None; };
 
     // An else-less `if` around the add is the filter; anything else in the body (an
     // `else`, a second statement) is work the pipeline has nowhere to put.
     mut statement = self.body.lone_statement()?;
-    mut guard: Expr? = none;
+    mut guard: Expr? = None;
     if (let If(condition, then, otherwise) = statement.kind) {
-        if (otherwise.kind != Unit) { return none; };
-        set guard = some(condition);
+        if (otherwise.kind != Unit) { return None; };
+        set guard = Some(condition);
         set statement = then.lone_statement()?;
     };
     let added = statement.pushed(self.name, adder)?.element;
     if (!added.is_liftable(self.name) || !guard$is_liftable(self.name).value_or(true)) {
-        return none;
+        return None;
     };
-    some(Accumulation { seeded: self, guard, added })
+    Some(Accumulation { seeded: self, guard, added })
 }.test({
     assert(block_accumulations(
         "{ mut out: i64[] = []; for (let x : xs) { if (x > 0) { set out.push(x); }; } out }",
@@ -245,11 +245,11 @@ pub struct Pushed { element: Expr, rest: Expr }
 
 pub fn pushed(self: Expr, acc: str, adder: BuiltinTag) -> Pushed? {
     let Assign(target, value, rest) = self.kind.as_case::<Assign>()?;
-    let Call(callee, [receiver, element], ..) = value.kind else { return none; };
+    let Call(callee, [receiver, element], ..) = value.kind else { return None; };
     if (!target.kind.is_ident(acc) || callee != Builtin(adder) || !receiver.kind.is_ident(acc)) {
-        return none;
+        return None;
     };
-    some(Pushed { element, rest })
+    Some(Pushed { element, rest })
 }.test({
     assert(block_pushes("{ set out.push(x); out }", "out", Push)? == ["x"]);
 
@@ -263,7 +263,7 @@ pub fn pushed(self: Expr, acc: str, adder: BuiltinTag) -> Pushed? {
 
 # The element of the push `src`, a block, starts with, as the dump of its expression.
 fn block_pushes(src: str, acc: str, adder: BuiltinTag) -> str[]!ParseError {
-    ok(
+    Ok(
         lower_aipl_block_surface(src)?
             .resolved_with_builtins(["push", "extend"])
             .pushed(acc, adder)
@@ -300,11 +300,11 @@ pub fn is_advisable(self: Accumulation) -> bool {
 pub fn element_stages(self: Accumulation) -> (BuiltinTag, str)[] {
     let lambda = `(|{self.seeded.variable}| ..)`;
     let filter: (BuiltinTag, str)? = if (self.guard.is_some()) {
-        some((Filter, lambda))
+        Some((Filter, lambda))
     } else {
-        none
+        None
     };
-    let map: (BuiltinTag, str)? = if (self.maps()) { some((Map, lambda)) } else { none };
+    let map: (BuiltinTag, str)? = if (self.maps()) { Some((Map, lambda)) } else { None };
     [filter, map].collect_some()
 }
 

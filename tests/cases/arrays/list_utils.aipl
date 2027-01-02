@@ -44,19 +44,19 @@ test({
         print("abc".drop_last());
     };
     assert(out == """
-        some(1)
-        some(4)
+        Some(1)
+        Some(4)
         3
-        some(3)
-        some(3)
-        some(2)
+        Some(3)
+        Some(3)
+        Some(2)
         0
         0
-        none
-        none
+        None
+        None
         0
         0
-        some('a')
+        Some('a')
         bc
         ab
 

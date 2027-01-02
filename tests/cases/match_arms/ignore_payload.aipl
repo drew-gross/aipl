@@ -45,29 +45,29 @@ fn width(s: Span2) -> i64 {
 // its `ok` side, so that one stays the nullary `ok`.
 fn present(o: i64?) -> bool {
     match (o) {
-        some(..) => true,
-        none => false,
+        Some(..) => true,
+        None => false,
     }
 }
 
-// The `match` is the point: it is the `ok(..)` pattern that is under test, not a question about `r`.
+// The `match` is the point: it is the `Ok(..)` pattern that is under test, not a question about `r`.
 fn succeeded(r: i64!str) -> bool {
     match (r) {
-        ok(..) => true,
-        err(..) => false, #[allow]
+        Ok(..) => true,
+        Err(..) => false, #[allow]
     }
 }
 
 fn quiet(r: !str) -> bool {
     match (r) {
-        ok => true,
-        err(..) => false,
+        Ok => true,
+        Err(..) => false,
     }
 }
 
-fn boom() -> !str { err("no") }
+fn boom() -> !str { Err("no") }
 
-fn fine() -> !str { ok() }
+fn fine() -> !str { Ok() }
 
 test({
     mut out = "";
@@ -88,10 +88,10 @@ test({
         print(width(Between(2, 9)).to_str());
         print(width(Nested(3, 5)).to_str());
         print(width(Empty).to_str());
-        print(present(some(1)).to_str());
-        print(present(none).to_str());
-        print(succeeded(ok(1)).to_str());
-        print(succeeded(err("x")).to_str());
+        print(present(Some(1)).to_str());
+        print(present(None).to_str());
+        print(succeeded(Ok(1)).to_str());
+        print(succeeded(Err("x")).to_str());
         print(quiet(fine()).to_str());
         print(quiet(boom()).to_str());
     };

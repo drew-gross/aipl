@@ -30,7 +30,7 @@ import { contains, len, map, push } from lists;
 
 # The names `tokens` spell. A name followed by `(` or written after a `.` is a case, and
 # one followed by `{` opens a struct pattern, whose own name is a type. Any other name is a
-# binder unless it spells a case (`none`, or capitalised).
+# binder unless it spells a case (`None`, or capitalised).
 pub fn written_names(
     # The pattern's token spans, nothing before or after it.
     tokens: Span[],
@@ -58,7 +58,7 @@ pub fn written_names(
                 set cases.push(WrittenName {
                     text,
                     span: at,
-                    owner: some(token_text(tokens, src, i - 2)),
+                    owner: Some(token_text(tokens, src, i - 2)),
                 });
             } else if (next == "{") {
                 let StructScan { entries, end } = struct_fields(tokens, src, i + 2);
@@ -138,10 +138,10 @@ fn struct_fields(tokens: Span[], src: str, start: u64) -> StructScan {
                 let alias_at = tokens[i].value_or(0..0);
                 set entries.push(AliasableEntry {
                     name,
-                    alias: some(SpanStr { text: src[alias_at], span: alias_at }),
+                    alias: Some(SpanStr { text: src[alias_at], span: alias_at }),
                 });
             } else {
-                set entries.push(AliasableEntry { name, alias: none });
+                set entries.push(AliasableEntry { name, alias: None });
             };
         };
     }

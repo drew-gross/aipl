@@ -3,7 +3,7 @@
 # match (self) { some(v) => v, none => "" }` — a `match` on a *name* — and
 # known-constructor elimination sees through the binding to the constructors
 # behind it, so no optional is ever built and `v` is never bound: the `some`
-# arm is the slice and the `none` arm the literal, exactly as written below.
+# arm is the slice and the `None` arm the literal, exactly as written below.
 #
 # The instruction counts are the assertion (the `.benchmark` block on `edge`):
 # the two spellings are called the same way, and each costs what the other does.
@@ -12,8 +12,8 @@ import { Span, equal as ==, measure, print, value_or } from builtins;
 import { map } from lists;
 
 fn edge(src: str, sp: Span?) -> str { sp.map(|s| src[s]).value_or("") }.benchmark({
-    let found: Span? = some(1..3);
-    let missing: Span? = none;
+    let found: Span? = Some(1..3);
+    let missing: Span? = None;
     let hit = measure("map/value_or hit", found, |sp| edge("hello", sp));
     let long_hit = measure("match hit", found, |sp| edge_long("hello", sp));
     let miss = measure("map/value_or miss", missing, |sp| edge("hello", sp));
@@ -24,8 +24,8 @@ fn edge(src: str, sp: Span?) -> str { sp.map(|s| src[s]).value_or("") }.benchmar
 
 fn edge_long(src: str, sp: Span?) -> str {
     match (sp) {
-        some(s) => src[s],
-        none => "", #[allow]
+        Some(s) => src[s],
+        None => "", #[allow]
     }
 }
 
@@ -39,11 +39,11 @@ test({
             set out = `{out}{text}`;
         },
     } {
-        print(edge("hello", some(1..3)));
-        print(edge("hello", none));
-        print(edge_long("hello", some(1..3)));
-        print(edge_long("hello", none));
+        print(edge("hello", Some(1..3)));
+        print(edge("hello", None));
+        print(edge_long("hello", Some(1..3)));
+        print(edge_long("hello", None));
     };
-    // The `none` cases print an empty line.
+    // The `None` cases print an empty line.
     assert(out == "el\n\nel\n\n");
 })

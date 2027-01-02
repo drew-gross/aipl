@@ -77,7 +77,7 @@ struct Observation {
     # says (see `rounds.aipl`).
     bracket: Bracket?,
     # The sub-archetype of `player` the player's deck is, if it has one.
-    player_sub: str? = none,
+    player_sub: str? = None,
 }
 
 # How the same match ended for the other side.
@@ -102,30 +102,30 @@ fn placement_of(self: Deck, identifiers: Identifier[]) -> Placement!str {
     let archetype = self.archetype_of(identifiers)?;
     let sub = match (archetype) {
         Meta(name) => self.sub_archetype_of(name, identifiers)?,
-        Other(..) => none,
+        Other(..) => None,
     };
-    ok(Placement { archetype: archetype.label(), sub })
+    Ok(Placement { archetype: archetype.label(), sub })
 }.test({
     let landfall = Identifier { name: "Landfall", cards: ["Forest"] };
-    let plains = Identifier { name: "Selesnya", cards: ["Plains"], parent: some("Landfall") };
+    let plains = Identifier { name: "Selesnya", cards: ["Plains"], parent: Some("Landfall") };
     let forest = Card { name: "Forest" };
-    assert(Deck { deck_id: "d", maindeck: [forest] }.placement_of([landfall]) == ok(Placement {
+    assert(Deck { deck_id: "d", maindeck: [forest] }.placement_of([landfall]) == Ok(Placement {
         archetype: "Landfall",
-        sub: none,
+        sub: None,
     }));
     assert(Deck { deck_id: "d", maindeck: [Card { name: "Swamp" }] }.placement_of([
         landfall,
-    ]) == ok(Placement { archetype: "Other", sub: none }));
+    ]) == Ok(Placement { archetype: "Other", sub: None }));
 
     // A sub-archetype is read for the decks of its archetype only.
     assert(Deck { deck_id: "d", maindeck: [forest, Card { name: "Plains" }] }.placement_of([
         landfall,
         plains,
-    ]) == ok(Placement { archetype: "Landfall", sub: some("Selesnya") }));
+    ]) == Ok(Placement { archetype: "Landfall", sub: Some("Selesnya") }));
     assert(Deck { deck_id: "d", maindeck: [forest] }.placement_of([
         landfall,
         plains,
-    ]) == ok(Placement { archetype: "Landfall", sub: some("Other") }));
+    ]) == Ok(Placement { archetype: "Landfall", sub: Some("Other") }));
 })
 
 # Every match, once from each side.
@@ -141,16 +141,16 @@ fn observations(
     let placed: #{str: Placement} = decks
         .try_map(|deck| {
             let placement = deck.placement_of(identifiers)?;
-            ok((deck.deck_id, placement))
+            Ok((deck.deck_id, placement))
         })?
         .to_dict();
     mut out: Observation[] = [];
     for (let each : games) {
-        let some(first) = placed.get(each.first_deck_id) else {
-            return err(unknown_deck(each.first_deck_id));
+        let Some(first) = placed.get(each.first_deck_id) else {
+            return Err(unknown_deck(each.first_deck_id));
         };
-        let some(second) = placed.get(each.second_deck_id) else {
-            return err(unknown_deck(each.second_deck_id));
+        let Some(second) = placed.get(each.second_deck_id) else {
+            return Err(unknown_deck(each.second_deck_id));
         };
         let slot = each.slot_of(last_rounds);
         let first_bracket = each.first_bracket();
@@ -172,7 +172,7 @@ fn observations(
             player_sub: second.sub,
         });
     }
-    ok(out)
+    Ok(out)
 }.test({
     let forest = Identifier { name: "Forest", cards: ["Forest"] };
     let decks = [
@@ -188,49 +188,49 @@ fn observations(
         result: Win,
     };
     let last: #{str: u64} = #{"t": 5};
-    assert(observations(decks, [played], [forest], last) == ok([
-        Observation { player: "Forest", opponent: "Other", result: Win, slot: none, bracket: none },
+    assert(observations(decks, [played], [forest], last) == Ok([
+        Observation { player: "Forest", opponent: "Other", result: Win, slot: None, bracket: None },
         Observation {
             player: "Other",
             opponent: "Forest",
             result: Loss,
-            slot: none,
-            bracket: none,
+            slot: None,
+            bracket: None,
         },
     ]));
     // A match is in the slot its round falls in, from both sides.
     let semifinal = Match { ..played, result: Loss, round: "Semifinals" };
-    assert(observations(decks, [semifinal], [forest], last) == ok([
+    assert(observations(decks, [semifinal], [forest], last) == Ok([
         Observation {
             player: "Forest",
             opponent: "Other",
             result: Loss,
-            slot: some(1),
-            bracket: none,
+            slot: Some(1),
+            bracket: None,
         },
         Observation {
             player: "Other",
             opponent: "Forest",
             result: Win,
-            slot: some(1),
-            bracket: none,
+            slot: Some(1),
+            bracket: None,
         },
     ]));
     let round_four = Match { ..played, round: "Round 4" };
-    assert(observations(decks, [round_four], [forest], last) == ok([
+    assert(observations(decks, [round_four], [forest], last) == Ok([
         Observation {
             player: "Forest",
             opponent: "Other",
             result: Win,
-            slot: some(4),
-            bracket: some(Bracket { win: 0, loss: 0 }),
+            slot: Some(4),
+            bracket: Some(Bracket { win: 0, loss: 0 }),
         },
         Observation {
             player: "Other",
             opponent: "Forest",
             result: Loss,
-            slot: some(4),
-            bracket: none,
+            slot: Some(4),
+            bracket: None,
         },
     ]));
     assert(observations(
@@ -238,7 +238,7 @@ fn observations(
         [Match { ..played, second_deck_id: "zz", result: Loss }],
         [forest],
         last,
-    ) == err(unknown_deck("zz")));
+    ) == Err(unknown_deck("zz")));
 })
 
 # The win rate as a percentage of two significant digits: `56%`.
@@ -249,7 +249,7 @@ fn percent_text(self: Float) -> str { `{(self * 100.0).render(significant=2)}%` 
 
 # What a cell says about `self`: the win rate, or `-` when it has no match.
 pub fn rate_text(self: Record) -> str {
-    if (let some(rate) = self.win_rate()) { rate.percent_text() } else { "-" }
+    if (let Some(rate) = self.win_rate()) { rate.percent_text() } else { "-" }
 }.test({
     assert(Record {}.rate_text() == "-");
     assert(Record {}.rate_text() == "-");
@@ -277,7 +277,7 @@ fn record_of(self: Observation[]) -> Record {
     total
 }.test({
     assert([].record_of() == Record {});
-    let draw = Observation { player: "a", opponent: "b", result: Draw, slot: none, bracket: none };
+    let draw = Observation { player: "a", opponent: "b", result: Draw, slot: None, bracket: None };
     let win = Observation { ..draw, result: Win };
     let loss = Observation { ..draw, result: Loss };
     assert([win, loss, draw, win].record_of() == Record { win: 2, loss: 1, draw: 1 });
@@ -302,8 +302,8 @@ fn cell_of(
     brackets: Bracket[],
 ) -> Cell {
     record: self.record_of(),
-    rounds: (0..slot_count).map(|slot| self.filter(|each| each.slot == some(slot)).record_of()),
-    brackets: brackets.map(|bracket| self.filter(|each| each.bracket == some(bracket)).record_of()),
+    rounds: (0..slot_count).map(|slot| self.filter(|each| each.slot == Some(slot)).record_of()),
+    brackets: brackets.map(|bracket| self.filter(|each| each.bracket == Some(bracket)).record_of()),
 }.test({
     let upper = Bracket { win: 7, loss: 1 };
     let lower = Bracket { win: 0, loss: 3 };
@@ -311,12 +311,12 @@ fn cell_of(
         player: "a",
         opponent: "b",
         result: Win,
-        slot: some(1),
-        bracket: some(lower),
+        slot: Some(1),
+        bracket: Some(lower),
     };
-    let loss = Observation { ..win, result: Loss, slot: some(0), bracket: some(upper) };
-    let again = Observation { ..win, result: Win, bracket: some(upper) };
-    let unplaced = Observation { ..win, slot: none, bracket: none };
+    let loss = Observation { ..win, result: Loss, slot: Some(0), bracket: Some(upper) };
+    let again = Observation { ..win, result: Win, bracket: Some(upper) };
+    let unplaced = Observation { ..win, slot: None, bracket: None };
     let middle = Bracket { win: 3, loss: 3 };
     assert([win, loss, unplaced, again].cell_of(3, [upper, middle, lower]) == Cell {
         record: Record { win: 3, loss: 1 },
@@ -344,7 +344,7 @@ pub struct Matrix {
     # is indexed alike.
     brackets: Bracket[],
     # A row for each of `names`, each with a cell for each of `names`: how the row's archetype did
-    # against the column's, or `none` where they are the same archetype. Such a pairing holds every
+    # against the column's, or `None` where they are the same archetype. Such a pairing holds every
     # match between two decks of it from both sides, so it says nothing.
     rows: Cell?[][],
     # How each of `names` did against every archetype, its own included: a mirror match is one win
@@ -390,7 +390,7 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
     // Every deck with where it sits and where its list is, to group by archetype and sub-archetype.
     let listed = decks.try_map(|deck| {
         let placement = deck.placement_of(identifiers)?;
-        ok((
+        Ok((
             placement,
             DeckLink {
                 pilot: deck.pilot,
@@ -412,24 +412,24 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
             .map(|sub| Counted { name: sub, count: subs.count_if(|each| each == sub) })
             .ranked();
         for (let sub : counted) {
-            let members = listed.filter(|each| each.0.archetype == archetype && each.0.sub == some(
+            let members = listed.filter(|each| each.0.archetype == archetype && each.0.sub == Some(
                 sub.name,
             ));
-            let mine = seen.filter(|Observation { player, player_sub }| player == archetype && player_sub == some(
+            let mine = seen.filter(|Observation { player, player_sub }| player == archetype && player_sub == Some(
                 sub.name,
             ));
             set sub_archetypes.push(SubArchetype {
                 parent,
                 name: sub.name,
                 definition: identifiers
-                    .filter(|i| i.parent == some(archetype) && i.name == sub.name)
+                    .filter(|i| i.parent == Some(archetype) && i.name == sub.name)
                     $definition()
                     .join(sep=" | "),
                 count: sub.count,
                 decks: members$1,
                 hull: hull_of(members$2),
                 cells: names.map(|opponent| {
-                    some(
+                    Some(
                         mine.filter(|each| each.opponent == opponent).cell_of(slot_count, brackets),
                     )
                 }),
@@ -441,14 +441,14 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
         let mine = seen.filter(|each| each.player == player);
         names.map(|opponent| {
             let cell: Cell? = if (opponent == player) {
-                none
+                None
             } else {
-                some(mine.filter(|each| each.opponent == opponent).cell_of(slot_count, brackets))
+                Some(mine.filter(|each| each.opponent == opponent).cell_of(slot_count, brackets))
             };
             cell
         })
     });
-    ok(Matrix {
+    Ok(Matrix {
         names,
         definitions: names.map(|name| {
             identifiers
@@ -459,7 +459,7 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
         counts: found$count,
         total: decks.len(),
         slots: (0..slot_count)$slot_label(),
-        slot_matches: (0..slot_count).map(|slot| placed.count_if(|each| each == some(slot))),
+        slot_matches: (0..slot_count).map(|slot| placed.count_if(|each| each == Some(slot))),
         games: games.len(),
         brackets,
         rows,
@@ -495,7 +495,7 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
         Match { ..played, round: "Round 2" },
         Match { ..played, round: "Finals" },
     ];
-    assert(winrate_matrix(decks, games, [forest]) == ok(Matrix {
+    assert(winrate_matrix(decks, games, [forest]) == Ok(Matrix {
         names: ["Forest", "Other"],
         definitions: ["Forest", ""],
         decklists: [
@@ -516,15 +516,15 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
         brackets: [Bracket { win: 0, loss: 0 }],
         rows: [
             [
-                none,
-                some(Cell {
+                None,
+                Some(Cell {
                     record: Record { win: 2 },
                     rounds: [Record { win: 1 }, Record {}, Record {}, Record { win: 1 }, Record {}],
                     brackets: [Record { win: 1 }],
                 }),
             ],
             [
-                some(Cell {
+                Some(Cell {
                     record: Record { loss: 2 },
                     rounds: [
                         Record { loss: 1 },
@@ -535,7 +535,7 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
                     ],
                     brackets: [Record {}],
                 }),
-                none,
+                None,
             ],
         ],
         overall: [
@@ -560,7 +560,7 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
 
     // A sub-archetype has a row of its own: the decks of its archetype that it claims, with their
     // record against each archetype, and the rest of the archetype's decks as `Other`.
-    let plains = Identifier { name: "Plains", cards: ["Plains"], parent: some("Forest") };
+    let plains = Identifier { name: "Plains", cards: ["Plains"], parent: Some("Forest") };
     let with_plains = [
         Deck { deck_id: "a", maindeck: [Card { name: "Forest" }, Card { name: "Plains" }] },
         Deck { deck_id: "b", maindeck: [Card { name: "Swamp" }] },
@@ -579,17 +579,17 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
     assert(subs$definition == ["Plains", ""]);
     assert(subs$overall$record == [Record { win: 1 }, Record {}]);
     // Against the archetype `Other` (column 1) the Plains decks won once; against Forest, never met.
-    assert(subs[0]?.cells.map(|cell| cell$record) == [some(Record {}), some(Record { win: 1 })]);
+    assert(subs[0]?.cells.map(|cell| cell$record) == [Some(Record {}), Some(Record { win: 1 })]);
 
     // A match with a deck the metagame does not have is an error.
     assert(winrate_matrix(
         decks,
         [Match { ..played, second_deck_id: "zz" }],
         [forest],
-    ) == err(unknown_deck("zz")));
+    ) == Err(unknown_deck("zz")));
     assert(winrate_matrix(
         decks,
         [Match { ..played, first_deck_id: "zz" }],
         [forest],
-    ) == err(unknown_deck("zz")));
+    ) == Err(unknown_deck("zz")));
 })

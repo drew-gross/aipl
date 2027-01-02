@@ -54,10 +54,10 @@ fn is_about_one_second(ns: u64) -> bool { ns > 500000000 && ns < 60000000000 }
 fn elapsed_over_a_one_second_sleep() !clock !execute_program -> u64 {
     let start = monotonic_now();
     match ("sleep".execute_program(args=["1"])) {
-        ok(..) => monotonic_now() - start,
+        Ok(..) => monotonic_now() - start,
         // A launch failure reads as no elapsed time at all, which fails the
         // check below — `sleep` has to actually run for this to mean anything.
-        err(..) => 0,
+        Err(..) => 0,
     }
 }.test({
     assert(is_about_one_second(1000000000)); // one second, on the nose

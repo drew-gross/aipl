@@ -27,7 +27,7 @@
           </h3>
           <pre class="signature"><code>pub fn checked_remainder&#60;T: int&#62;(self: T, b: T) -&#62; T?</code></pre>
 
-          <div class="doc"><p><code>some(a % b)</code> when the divisor is not zero, and <code>none</code> when it is. The smallest value of a signed type has a remainder of <code>0</code> for <code>-1</code>, so only a zero divisor lacks one. <code>saturating_remainder</code> answers <code>a</code> for a zero divisor, so a caller that must tell it from a real remainder asks this.</p></div>
+          <div class="doc"><p><code>Some(a % b)</code> when the divisor is not zero, and <code>None</code> when it is. The smallest value of a signed type has a remainder of <code>0</code> for <code>-1</code>, so only a zero divisor lacks one. <code>saturating_remainder</code> answers <code>a</code> for a zero divisor, so a caller that must tell it from a real remainder asks this.</p></div>
 
 
 

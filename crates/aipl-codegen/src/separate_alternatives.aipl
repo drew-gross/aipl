@@ -89,7 +89,7 @@ pub fn separated_alternatives(self: DeclaredItem) -> DeclaredItem {
     self.map_roots(separated)
 }.test({
     fn arms_of(source: str) -> str[] {
-        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
+        let Ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
             return ["does not parse"];
         };
         program.items.reject_arms::<Import>()$separated_alternatives()$show_item()
@@ -346,7 +346,7 @@ fn renamed_written(self: WrittenNames, prefix: str) -> WrittenNames {
 # stops being so: the field is read under the name it had, and bound under the new one.
 fn renamed_entry(self: AliasableEntry, prefix: str) -> AliasableEntry {
     ..self,
-    alias: some(SpanStr { text: own_name(self.bound().text, prefix), span: self.bound().span }),
+    alias: Some(SpanStr { text: own_name(self.bound().text, prefix), span: self.bound().span }),
 }
 
 fn renamed_name(self: WrittenName, prefix: str) -> WrittenName {

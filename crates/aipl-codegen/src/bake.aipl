@@ -58,7 +58,7 @@ pub fn baked(self: Program, src: str, label: str) -> Program {
     }
 }.test({
     fn baked_text(src: str) -> str!ParseFailure {
-        ok(
+        Ok(
             aipl_parse_surface_file(src)?.program
                 .hoist_test_fns()
                 .baked(src, "./f.aipl")

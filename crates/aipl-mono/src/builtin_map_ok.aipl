@@ -7,16 +7,16 @@
 import { equal as ==, is_err_and, logical_not as !, map_err } from builtins;
 import { len } from lists;
 
-# `self` with its value side rewritten by `f`: `ok(v)` becomes `ok(f(v))`, and
-# `err(e)` passes through untouched (`f` is not called).
+# `self` with its value side rewritten by `f`: `Ok(v)` becomes `Ok(f(v))`, and
+# `Err(e)` passes through untouched (`f` is not called).
 #
 # The mirror of `map_err`. Where the error is the enclosing function's anyway,
 # `f(r?)` says the same thing more directly; this is for the result that is
 # returned or stored rather than unwrapped.
 pub fn map_ok<T: any, U: any, E: any>(self: T!E, f: (T) -> U) -> U!E {
     match (self) {
-        ok(v) => ok(f(v)),
-        err(e) => err(e),
+        Ok(v) => Ok(f(v)),
+        Err(e) => Err(e),
     }
 }.test({
     // A named conversion, so the tests cover passing a function rather than a
@@ -27,7 +27,7 @@ pub fn map_ok<T: any, U: any, E: any>(self: T!E, f: (T) -> U) -> U!E {
     // Fails with a struct error, so the tests above cover an error payload that is
     // carried through untouched rather than a bare message.
     fn lex(s: str) -> str!LexError {
-        if (s == "bad") { err(LexError { message: "unexpected", span: 3 }) } else { ok(s) }
+        if (s == "bad") { Err(LexError { message: "unexpected", span: 3 }) } else { Ok(s) }
     }
     assert(lex("bad").is_err_and(|e| e.message == "unexpected"));
     assert(!lex("fine").is_err_and(|e| e.span == 3));

@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_is_true.aipl</code></h1>
 
-      <div class="module-doc"><p>It ends a test taken through an optional: <code>x$contains(y).is_true()</code> asks whether <code>x</code> holds a value that contains <code>y</code>, where <code>x.is_some_and(|v| v.contains(y))</code> says the same with a name for the value to introduce and then repeat. A <code>none</code> and a <code>some(false)</code> are both not true, so the answer is always a plain <code>bool</code>.</p></div>
+      <div class="module-doc"><p>It ends a test taken through an optional: <code>x$contains(y).is_true()</code> asks whether <code>x</code> holds a value that contains <code>y</code>, where <code>x.is_some_and(|v| v.contains(y))</code> says the same with a name for the value to introduce and then repeat. A <code>None</code> and a <code>Some(false)</code> are both not true, so the answer is always a plain <code>bool</code>.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn is_true(self: bool?) -&#62; bool</code></pre>
 
-          <div class="doc"><p>True when <code>self</code> is <code>some(true)</code>; false for <code>some(false)</code> and for <code>none</code>.</p></div>
+          <div class="doc"><p>True when <code>self</code> is <code>Some(true)</code>; false for <code>Some(false)</code> and for <code>None</code>.</p></div>
 
 
 

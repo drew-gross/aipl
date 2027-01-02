@@ -52,14 +52,14 @@ fn pair_codes(xs: u64[], ys: u64[]) -> u64 {
 
 // A string is walked a char at a time, and the position is the char's.
 fn last_a(self: str) -> u64? {
-    mut found: u64? = none;
+    mut found: u64? = None;
     for (let i, c : self) {
-        if (c == 'a') { set found = some(i); };
+        if (c == 'a') { set found = Some(i); };
     }
     found
 }.test({
     assert("banana".last_a()? == 5);
-    assert("xyz".last_a() == none);
+    assert("xyz".last_a() == None);
 })
 
 // A `continue` skips the rest of the body and not the count.

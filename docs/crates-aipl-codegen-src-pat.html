@@ -91,7 +91,7 @@
 
             <li id="item-Ctor"><code>Ctor(name: str, bindings: str[] = [], ignore_payload: bool = false)</code>
 
-              <div class="doc"><p>A constructor whose slots are all plain binder names — <code>some(v)</code>, <code>Pair(a, b)</code> — or a bare name (<code>none</code>, <code>Nil</code>), or the <code>Ctor(..)</code> form that matches a case and ignores what it carries. The two optional slots are both &quot;nothing&quot; for a bare name, which is the common construction.</p></div>
+              <div class="doc"><p>A constructor whose slots are all plain binder names — <code>Some(v)</code>, <code>Pair(a, b)</code> — or a bare name (<code>None</code>, <code>Nil</code>), or the <code>Ctor(..)</code> form that matches a case and ignores what it carries. The two optional slots are both &quot;nothing&quot; for a bare name, which is the common construction.</p></div>
 
 
               <ul class="slots">
@@ -148,7 +148,7 @@
 
             <li id="item-ArrayNested"><code>ArrayNested(Pattern[])</code>
 
-              <div class="doc"><p>The same arm where at least one element is a real sub-pattern — <code>[n, Tok(&quot;?&quot;), _, ty]</code>, <code>[some(v), none]</code>. The counterpart of <code>Array</code> exactly as <code>Nested</code> is of <code>Ctor</code>, and chosen by the same kind of test: <code>array_pattern</code> in <code>grammar_aipl.aipl</code> keeps the simple form whenever every element is plain.</p></div>
+              <div class="doc"><p>The same arm where at least one element is a real sub-pattern — <code>[n, Tok(&quot;?&quot;), _, ty]</code>, <code>[Some(v), None]</code>. The counterpart of <code>Array</code> exactly as <code>Nested</code> is of <code>Ctor</code>, and chosen by the same kind of test: <code>array_pattern</code> in <code>grammar_aipl.aipl</code> keeps the simple form whenever every element is plain.</p></div>
 
 
             </li>
@@ -169,7 +169,7 @@
 
             <li id="item-Nested"><code>Nested(name: str, args: Pattern[], ignore_payload: bool = false)</code>
 
-              <div class="doc"><p>A constructor whose slots are patterns rather than plain names — <code>some(1)</code>, <code>Pair(x, none)</code>. A slot that is a bare name is a nullary <code>Ctor</code> here; whether it binds or names a case is decided on the Rust side.</p></div>
+              <div class="doc"><p>A constructor whose slots are patterns rather than plain names — <code>Some(1)</code>, <code>Pair(x, None)</code>. A slot that is a bare name is a nullary <code>Ctor</code> here; whether it binds or names a case is decided on the Rust side.</p></div>
 
 
               <ul class="slots">
@@ -216,6 +216,51 @@
 
 
 
+        <section class="item" id="item-builtin_case_name">
+          <h3>
+            <a class="anchor" href="#item-builtin_case_name">builtin_case_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn builtin_case_name(self: str) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The internal name of the optional's or result's case that <code>self</code> spells, and <code>None</code> for any other name. The cases are written capitalised and named in lowercase from the parser on.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-written_case_name">
+          <h3>
+            <a class="anchor" href="#item-written_case_name">written_case_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn written_case_name(self: str) -&#62; str?</code></pre>
+
+          <div class="doc"><p>How <code>self</code>, the internal name of the optional's or result's case, is written, and <code>None</code> for any other name: what to say to a file that wrote it in lowercase.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lowercase_case_refusal">
+          <h3>
+            <a class="anchor" href="#item-lowercase_case_refusal">lowercase_case_refusal</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn lowercase_case_refusal(self: str) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The refusal of a case written in lowercase, naming the capitalised spelling, for <code>self</code> when it is one of the four.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-is_binder_name">
           <h3>
             <a class="anchor" href="#item-is_binder_name">is_binder_name</a>
@@ -223,7 +268,7 @@
           </h3>
           <pre class="signature"><code>pub fn is_binder_name(self: str) -&#62; bool</code></pre>
 
-          <div class="doc"><p>Whether a bare name in a nested pattern slot is a binder rather than a case: everything but <code>none</code> and a capitalised name. The one rule that needs no type, stated once here and once in <code>aipl_syntax::ast::is_binder_name</code>.</p></div>
+          <div class="doc"><p>Whether a bare name in a nested pattern slot is a binder rather than a case: everything but <code>None</code> and a capitalised name. The one rule that needs no type, stated once here and once in <code>aipl_syntax::ast::is_binder_name</code>.</p></div>
 
 
 
@@ -375,6 +420,21 @@
       <section class="group private">
         <h2 id="private">Private</h2>
         <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-written">
+          <h3>
+            <a class="anchor" href="#item-written">written</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn written(self: str) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>self</code> as it is written: the capitalised spelling for the optional's and the result's cases, and the name as it is for any other.</p></div>
+
+
+
+        </section>
+
 
 
         <section class="item" id="item-is_plain_binder">

@@ -33,7 +33,7 @@ fn arrow_ending(last: u8) -> Key {
     assert(arrow_ending(69) == Other(69));
 })
 
-# The next key press, without waiting for Enter: `some(key)`, or `none` once input
+# The next key press, without waiting for Enter: `Some(key)`, or `None` once input
 # is exhausted. An arrow key is the three bytes `ESC [ A`..`D` that `read_byte`
 # returns, and arrives as `UpArrow`, `DownArrow`, `RightArrow` or `LeftArrow`; any other key is
 # `Other`
@@ -41,16 +41,16 @@ fn arrow_ending(last: u8) -> Key {
 # byte that breaks it. Carries `!read_stdin_raw`, like `read_byte`.
 pub fn read_key() !read_stdin_raw -> Key? {
     match (read_byte()) {
-        none => none,
-        some(first) => {
-            if (first != ESCAPE) { return some(Other(first)); };
+        None => None,
+        Some(first) => {
+            if (first != ESCAPE) { return Some(Other(first)); };
             match (read_byte()) {
-                none => some(Other(first)),
-                some(second) => {
-                    if (second != BRACKET) { return some(Other(second)); };
+                None => Some(Other(first)),
+                Some(second) => {
+                    if (second != BRACKET) { return Some(Other(second)); };
                     match (read_byte()) {
-                        none => some(Other(second)),
-                        some(last) => some(arrow_ending(last)),
+                        None => Some(Other(second)),
+                        Some(last) => Some(arrow_ending(last)),
                     }
                 },
             }
@@ -58,26 +58,26 @@ pub fn read_key() !read_stdin_raw -> Key? {
     }
 }.test({
     // A key that is one byte arrives as that byte, and an arrow key as its three.
-    assert(keys_from([97], 1) == [some(Other(97))]);
-    assert(keys_from([27, 91, 65], 1) == [some(UpArrow)]);
-    assert(keys_from([27, 91, 66], 1) == [some(DownArrow)]);
-    assert(keys_from([27, 91, 67], 1) == [some(RightArrow)]);
-    assert(keys_from([27, 91, 68], 1) == [some(LeftArrow)]);
-    // Keys come one at a time, in order, and `none` once the bytes run out.
+    assert(keys_from([97], 1) == [Some(Other(97))]);
+    assert(keys_from([27, 91, 65], 1) == [Some(UpArrow)]);
+    assert(keys_from([27, 91, 66], 1) == [Some(DownArrow)]);
+    assert(keys_from([27, 91, 67], 1) == [Some(RightArrow)]);
+    assert(keys_from([27, 91, 68], 1) == [Some(LeftArrow)]);
+    // Keys come one at a time, in order, and `None` once the bytes run out.
     assert(keys_from([27, 91, 65, 97, 27, 91, 68], 4) == [
-        some(UpArrow),
-        some(Other(97)),
-        some(LeftArrow),
-        none,
+        Some(UpArrow),
+        Some(Other(97)),
+        Some(LeftArrow),
+        None,
     ]);
 
     // An escape sequence that is not an arrow ends at the byte that breaks it, and
     // one that stops short ends at the last byte it had.
-    assert(keys_from([27, 91, 69], 1) == [some(Other(69))]);
-    assert(keys_from([27, 120], 1) == [some(Other(120))]);
-    assert(keys_from([27], 2) == [some(Other(27)), none]);
-    assert(keys_from([27, 91], 2) == [some(Other(91)), none]);
-    assert(keys_from([], 1) == [none]);
+    assert(keys_from([27, 91, 69], 1) == [Some(Other(69))]);
+    assert(keys_from([27, 120], 1) == [Some(Other(120))]);
+    assert(keys_from([27], 2) == [Some(Other(27)), None]);
+    assert(keys_from([27, 91], 2) == [Some(Other(91)), None]);
+    assert(keys_from([], 1) == [None]);
 })
 
 # The first `count` answers of `read_key` when `typed` is all that is typed, one byte

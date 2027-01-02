@@ -56,7 +56,7 @@ test({
         e
         e
         3
-        first some(10)
+        first Some(10)
         3
 
     """);

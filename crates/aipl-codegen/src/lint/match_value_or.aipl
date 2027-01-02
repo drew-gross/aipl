@@ -11,11 +11,11 @@
 #
 # The default must be built from constants (`is_constant_default`): `value_or`'s
 # default is an ordinary call argument, so it is evaluated whether or not the
-# optional is empty, while a `none` arm runs only when it is. Advising the rewrite
+# optional is empty, while a `None` arm runs only when it is. Advising the rewrite
 # for a default that does work would move that work to where it did not happen
 # before.
 #
-# The hit points at the `some(v) => v` arm's body. `#[allow]` is line-scoped, so a
+# The hit points at the `Some(v) => v` arm's body. `#[allow]` is line-scoped, so a
 # hit spanning the `match` could never be squelched; that lone identifier is always
 # one line, and it is the arm that identifies the shape, since a default alone is
 # something `value_or` has too.
@@ -41,22 +41,22 @@ import { is_empty } from lists;
 pub fn match_value_or(self: Match) -> LintHit? {
     let OptionMatch { scrutinee, binder, some_body, none_body } = self.option_match()?;
     let Ident(payload, _) = some_body.kind.as_case::<Ident>()?;
-    if (payload != binder || !none_body.is_constant_default()) { return none; };
-    some(advice(scrutinee.receiver_text(), none_body.default_text(), some_body.span))
+    if (payload != binder || !none_body.is_constant_default()) { return None; };
+    Some(advice(scrutinee.receiver_text(), none_body.default_text(), some_body.span))
 }.test({
     // The identity arm is what is pointed at, in either arm order.
     assert(lint_with_unfilled(
-        "fn f(o: i64?) -> i64 { match (o) { some(v) => v, none => 0 } }",
+        "fn f(o: i64?) -> i64 { match (o) { Some(v) => v, None => 0 } }",
         OfMatch(match_value_or),
     )?.shown() == [
         """this `match` hands back the optional's payload or a default — write "o.value_or(0)" instead""",
     ]);
     assert(lint_with_unfilled(
-        "fn f(o: i64?) -> i64 { match (o) { some(v) => v, none => 0 } }",
+        "fn f(o: i64?) -> i64 { match (o) { Some(v) => v, None => 0 } }",
         OfMatch(match_value_or),
     )?$span == [46..47]);
     assert(lint_with_unfilled(
-        "fn f(o: i64?) -> i64 { match (o) { none => 0, some(v) => v } }",
+        "fn f(o: i64?) -> i64 { match (o) { None => 0, Some(v) => v } }",
         OfMatch(match_value_or),
     )?.shown() == [
         """this `match` hands back the optional's payload or a default — write "o.value_or(0)" instead""",
@@ -64,13 +64,13 @@ pub fn match_value_or(self: Match) -> LintHit? {
 
     // The default is quoted as written, a struct literal and arithmetic included.
     assert(lint_with_unfilled(
-        "fn f(o: P?) -> P { match (o) { some(v) => v, none => P { x: 0, y: 1 } } }",
+        "fn f(o: P?) -> P { match (o) { Some(v) => v, None => P { x: 0, y: 1 } } }",
         OfMatch(match_value_or),
     )?.shown() == [
         """this `match` hands back the optional's payload or a default — write "o.value_or(P { x: 0, y: 1 })" instead""",
     ]);
     assert(lint_with_unfilled(
-        "fn f(o: i64?) -> i64 { match (o) { some(v) => v, none => 100 / 4 } }",
+        "fn f(o: i64?) -> i64 { match (o) { Some(v) => v, None => 100 / 4 } }",
         OfMatch(match_value_or),
     )?.shown() == [
         """this `match` hands back the optional's payload or a default — write "o.value_or(100 / 4)" instead""",
@@ -78,7 +78,7 @@ pub fn match_value_or(self: Match) -> LintHit? {
 
     // A receiver that cannot take a method as written is not quoted.
     assert(lint_with_unfilled(
-        "fn f(a: i64?, b: i64?) -> i64 { match (a || b) { some(v) => v, none => 0 } }",
+        "fn f(a: i64?, b: i64?) -> i64 { match (a || b) { Some(v) => v, None => 0 } }",
         OfMatch(match_value_or),
     )?.shown() == [
         """this `match` hands back the optional's payload or a default — write "<value>.value_or(0)" instead""",
@@ -86,7 +86,7 @@ pub fn match_value_or(self: Match) -> LintHit? {
 
     // The `.test` block is held to it too.
     assert(lint_with_unfilled(
-        "fn f() { }.test({ assert(match (o) { some(v) => v, none => 0 } == 0); })",
+        "fn f() { }.test({ assert(match (o) { Some(v) => v, None => 0 } == 0); })",
         OfMatch(match_value_or),
     )?.shown() == [
         """this `match` hands back the optional's payload or a default — write "o.value_or(0)" instead""",
@@ -95,19 +95,19 @@ pub fn match_value_or(self: Match) -> LintHit? {
     // A mapping, a default that does work and a catch-all are left alone.
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) -> i64 { match (o) { some(v) => g(v), none => 0 } }",
+            "fn f(o: i64?) -> i64 { match (o) { Some(v) => g(v), None => 0 } }",
             OfMatch(match_value_or),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) -> i64 { match (o) { some(v) => v, none => g() } }",
+            "fn f(o: i64?) -> i64 { match (o) { Some(v) => v, None => g() } }",
             OfMatch(match_value_or),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) -> i64 { match (o) { some(v) => v, _ => 0 } }",
+            "fn f(o: i64?) -> i64 { match (o) { Some(v) => v, _ => 0 } }",
             OfMatch(match_value_or),
         )?.is_empty(),
     );
@@ -121,8 +121,8 @@ pub fn match_value_or(self: Match) -> LintHit? {
             """
                 fn plus_one(o: i64?) -> i64 {
                     match (o) {
-                        some(v) => v + 1,
-                        none => 0, #[allow]
+                        Some(v) => v + 1,
+                        None => 0, #[allow]
                     }
                 }
             """,
@@ -135,8 +135,8 @@ pub fn match_value_or(self: Match) -> LintHit? {
             """
                 fn always_zero(o: i64?) -> i64 {
                     match (o) {
-                        some(v) => 0,
-                        none => 0,
+                        Some(v) => 0,
+                        None => 0,
                     }
                 }
             """,
@@ -146,15 +146,15 @@ pub fn match_value_or(self: Match) -> LintHit? {
     assert(lint_with_unfilled("fn fallback() -> i64 { 7 }", OfMatch(match_value_or))?.is_empty());
 
     // The default is a call. `value_or`'s argument is evaluated eagerly, but this
-    // `none` arm runs only when the optional is empty — rewriting would call
+    // `None` arm runs only when the optional is empty — rewriting would call
     // `fallback()` even for a populated optional, so the lint stays quiet.
     assert(
         lint_with_unfilled(
             """
                 fn or_call(o: i64?) -> i64 {
                     match (o) {
-                        some(v) => v,
-                        none => fallback(),
+                        Some(v) => v,
+                        None => fallback(),
                     }
                 }
             """,
@@ -169,8 +169,8 @@ pub fn match_value_or(self: Match) -> LintHit? {
             """
                 fn or_computed_struct(o: Pt?) -> Pt {
                     match (o) {
-                        some(v) => v,
-                        none => Pt { x: fallback(), y: 0 },
+                        Some(v) => v,
+                        None => Pt { x: fallback(), y: 0 },
                     }
                 }
             """,
@@ -183,8 +183,8 @@ pub fn match_value_or(self: Match) -> LintHit? {
         """
             fn or_zero(o: i64?) -> i64 {
                 match (o) {
-                    some(v) => v,
-                    none => 0,
+                    Some(v) => v,
+                    None => 0,
                 }
             }
         """,
@@ -196,8 +196,8 @@ pub fn match_value_or(self: Match) -> LintHit? {
         """
             fn none_first(o: i64?) -> i64 {
                 match (o) {
-                    none => 0,
-                    some(v) => v,
+                    None => 0,
+                    Some(v) => v,
                 }
             }
         """,
@@ -218,8 +218,8 @@ pub fn match_value_or(self: Match) -> LintHit? {
         """
             fn or_origin(o: Pt?) -> Pt {
                 match (o) {
-                    some(v) => v,
-                    none => Pt { x: 0, y: 0 },
+                    Some(v) => v,
+                    None => Pt { x: 0, y: 0 },
                 }
             }
         """,
@@ -228,7 +228,7 @@ pub fn match_value_or(self: Match) -> LintHit? {
         """this `match` hands back the optional's payload or a default — write "o.value_or(Pt { x: 0, y: 0 })" instead""",
     ]);
 
-    // Arithmetic in the `none` arm is "match_value_or". It used to be exempt: `/` and `%`
+    // Arithmetic in the `None` arm is "match_value_or". It used to be exempt: `/` and `%`
     // trapped on a zero divisor, so evaluating one eagerly could turn a program that
     // returns into one that dies. Both are total now — `/` saturates and `%` answers
     // the dividend — so a division costs the same computed eagerly as lazily, like
@@ -237,8 +237,8 @@ pub fn match_value_or(self: Match) -> LintHit? {
         """
             fn or_divided(o: i64?) -> i64 {
                 match (o) {
-                    some(v) => v,
-                    none => 100 / 4,
+                    Some(v) => v,
+                    None => 100 / 4,
                 }
             }
         """,
@@ -250,18 +250,18 @@ pub fn match_value_or(self: Match) -> LintHit? {
     // `#[allow]` keeps the longhand, and the rewrite it asks for agrees with it.
     fn or_zero(o: i64?) -> i64 {
         match (o) {
-            some(v) => v, #[allow]
-            none => 0,
+            Some(v) => v, #[allow]
+            None => 0,
         }
     }
 
     // The rewrite the lint asks for, so the two spellings are checked side by side
     // and proven to agree.
     fn or_zero_short(o: i64?) -> i64 { o.value_or(0) }
-    assert(or_zero(some(5)).to_str() == "5");
-    assert(or_zero_short(some(5)).to_str() == "5");
-    assert(or_zero(none).to_str() == "0");
-    assert(or_zero_short(none).to_str() == "0");
+    assert(or_zero(Some(5)).to_str() == "5");
+    assert(or_zero_short(Some(5)).to_str() == "5");
+    assert(or_zero(None).to_str() == "0");
+    assert(or_zero_short(None).to_str() == "0");
 })
 
 # What is said of a `match` that unwraps the optional `receiver` or gives `default`,

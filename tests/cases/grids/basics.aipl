@@ -1,6 +1,6 @@
 # `T[,]` is a grid: a rectangle of cells, `v[row, column]` reads one, and a
 # nested array literal written where a grid is expected is that grid. Reading
-# answers `none` off the grid, as indexing an array does.
+# answers `None` off the grid, as indexing an array does.
 
 import { equal as ==, print, to_str } from builtins;
 
@@ -20,8 +20,8 @@ fn cell(grid: i64[,], row: u64, column: u64) -> i64? { grid[row, column] }.test(
     assert(cell(grid, 0, 0)? == 1);
     assert(cell(grid, 1, 2)? == 6);
     // Off the end of a row is not the next row.
-    assert(cell(grid, 0, 3) == none);
-    assert(cell(grid, 2, 0) == none);
+    assert(cell(grid, 0, 3) == None);
+    assert(cell(grid, 2, 0) == None);
 })
 
 fn last_in_first_row(Board { cells }) -> bool? { cells[0, 2] }.test({
@@ -47,7 +47,7 @@ test({
     };
     assert(out == """
         [["a", "b"], ["c", "d"]]
-        some("c")
+        Some("c")
         [[1, 2], [3, 4]]
 
     """);

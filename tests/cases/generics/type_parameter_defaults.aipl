@@ -1,5 +1,5 @@
 # A type parameter's default is the type it takes when a call leaves nothing to infer
-# it from: an empty array, a bare `none`, or a result that goes nowhere that names
+# it from: an empty array, a bare `None`, or a result that goes nowhere that names
 # one. Anything that does say — an argument, the position the result sits in, or
 # type arguments written out — wins over it. The width here is `u8`, which no literal
 # or inference would pick, so a function that takes `u8`s proves the default was used.
@@ -49,8 +49,8 @@ test({
     };
     assert(out == """
         0 bytes
-        none
-        some("x")
+        None
+        Some("x")
         0 wide
         0 words
         0 bytes

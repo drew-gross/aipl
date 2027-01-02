@@ -16,42 +16,42 @@ import { len } from lists;
 # optional is empty. Keep it cheap; reach for a `match` when it isn't.
 pub fn value_or<T: any>(self: T?, default: T) -> T {
     match (self) {
-        some(v) => v,
+        Some(v) => v,
         // `value_or` cannot be written in terms of itself
-        none => default,
+        None => default,
     }
 }.test({
     // Scalars.
-    assert(some(5).value_or(9) == 5);
-    assert(none.value_or(9) == 9);
-    assert(some('a').value_or('z') == 'a');
-    assert(some(true).value_or(false));
+    assert(Some(5).value_or(9) == 5);
+    assert(None.value_or(9) == 9);
+    assert(Some('a').value_or('z') == 'a');
+    assert(Some(true).value_or(false));
 
     // `str`, whose payload is a pointer rather than an immediate.
-    assert(some("here").value_or("fallback") == "here");
-    assert(none.value_or("fallback") == "fallback");
+    assert(Some("here").value_or("fallback") == "here");
+    assert(None.value_or("fallback") == "fallback");
 
     // An inline struct payload — the case the native implementation refused,
     // and the reason callers had to spell the `match` out by hand.
-    assert(some(Point { x: 1, y: 2 }).value_or(Point { x: 7, y: 8 }).x == 1);
-    assert(none.value_or(Point { x: 7, y: 8 }).x == 7);
-    assert(some(Point { x: 1, y: 2 }).value_or(Point { x: 7, y: 8 }) == Point { x: 1, y: 2 });
+    assert(Some(Point { x: 1, y: 2 }).value_or(Point { x: 7, y: 8 }).x == 1);
+    assert(None.value_or(Point { x: 7, y: 8 }).x == 7);
+    assert(Some(Point { x: 1, y: 2 }).value_or(Point { x: 7, y: 8 }) == Point { x: 1, y: 2 });
 
     // An inline variant payload, for the same reason.
-    assert(some(Red).value_or(Blue) == Red);
-    assert(none.value_or(Blue) == Blue);
+    assert(Some(Red).value_or(Blue) == Red);
+    assert(None.value_or(Blue) == Blue);
 
     // An array payload, whose fallback is a fresh allocation.
-    assert(some([1, 2, 3]).value_or([0]).len() == 3);
-    assert(none.value_or([9, 9]).len() == 2);
+    assert(Some([1, 2, 3]).value_or([0]).len() == 3);
+    assert(None.value_or([9, 9]).len() == 2);
 
     // A narrower integer than the literal default's `i64`: the literal takes the
     // payload's width rather than pinning `T` against it.
     let n: u64 = "abc".len();
-    assert(some(n).value_or(0) == 3);
+    assert(Some(n).value_or(0) == 3);
 
     // The free-call form, and indexing — where the optional comes from a real
-    // fallible operation rather than a literal `some`/`none`.
+    // fallible operation rather than a literal `some`/`None`.
     assert(value_or([1, 2][0], 0) == 1);
     assert([1, 2][9].value_or(0) == 0);
     assert("ab"[0].value_or('z') == 'a');

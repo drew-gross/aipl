@@ -1,5 +1,5 @@
 # What the lints on a `match` over a result share: recognising the two-arm
-# `ok(v) => .., err(e) => ..` shape, and telling an arm that hands its binding
+# `Ok(v) => .., Err(e) => ..` shape, and telling an arm that hands its binding
 # straight back from one that rebuilds it.
 
 import {
@@ -19,7 +19,7 @@ import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { names_case, payload_binders } from "./option_match.aipl";
 import { collect_some, first, is_empty, map, only, sort_by } from lists;
 
-# A `match` of exactly an `ok(ok_binder)` arm and an `err(err_binder)` arm, in either
+# A `match` of exactly an `Ok(ok_binder)` arm and an `Err(err_binder)` arm, in either
 # order: the value matched, and each arm's binder and body.
 pub struct ResultMatch {
     scrutinee: Expr,
@@ -30,13 +30,13 @@ pub struct ResultMatch {
 }
 
 # `self` as a [`ResultMatch`], when it is one. Each side binds exactly its payload; a
-# catch-all, a third arm, `ok(..)` or a payload-less `ok` make it something else.
+# catch-all, a third arm, `Ok(..)` or a payload-less `ok` make it something else.
 pub fn result_match(self: Match(scrutinee, arms)) -> ResultMatch? {
-    let [ok_arm, err_arm] = arms.sort_by(ok_first) else { return none; };
-    if (!ok_arm.pattern.names_case("ok") || !err_arm.pattern.names_case("err")) { return none; };
+    let [ok_arm, err_arm] = arms.sort_by(ok_first) else { return None; };
+    if (!ok_arm.pattern.names_case("ok") || !err_arm.pattern.names_case("err")) { return None; };
     let ok_binder = ok_arm.pattern.payload_binders()?.only()?;
     let err_binder = err_arm.pattern.payload_binders()?.only()?;
-    some(ResultMatch {
+    Some(ResultMatch {
         scrutinee,
         ok_binder,
         ok_body: ok_arm.body,
@@ -58,15 +58,15 @@ pub fn result_match(self: Match(scrutinee, arms)) -> ResultMatch? {
                 )),
         )
     }
-    assert(shapes("fn f(r: i64!str) -> i64 { match (r) { ok(v) => v, err(e) => 0 } }")? == ["v e"]);
-    assert(shapes("fn f(r: i64!str) -> i64 { match (r) { err(e) => 0, ok(v) => v } }")? == ["v e"]);
+    assert(shapes("fn f(r: i64!str) -> i64 { match (r) { Ok(v) => v, Err(e) => 0 } }")? == ["v e"]);
+    assert(shapes("fn f(r: i64!str) -> i64 { match (r) { Err(e) => 0, Ok(v) => v } }")? == ["v e"]);
 
     // Not the shape: a catch-all, an ignored payload, an optional.
-    assert(shapes("fn f(r: i64!str) -> i64 { match (r) { ok(v) => v, _ => 0 } }")?.is_empty());
+    assert(shapes("fn f(r: i64!str) -> i64 { match (r) { Ok(v) => v, _ => 0 } }")?.is_empty());
     assert(
-        shapes("fn f(r: i64!str) -> i64 { match (r) { ok(..) => 1, err(e) => 0 } }")?.is_empty(),
+        shapes("fn f(r: i64!str) -> i64 { match (r) { Ok(..) => 1, Err(e) => 0 } }")?.is_empty(),
     );
-    assert(shapes("fn f(o: i64?) -> i64 { match (o) { some(v) => v, none => 0 } }")?.is_empty());
+    assert(shapes("fn f(o: i64?) -> i64 { match (o) { Some(v) => v, None => 0 } }")?.is_empty());
 })
 
 # Whether `a` sorts before `b` when a `match`'s arms are put `ok` first: `arms.sort_by(ok_first)`
@@ -89,13 +89,13 @@ pub fn ok_first(a: MatchArm, b: MatchArm) -> bool {
 pub fn passes_through(self: Expr, constructor: Callee, binder: str) -> bool {
     self.wraps_with(constructor)$kind$is_ident(binder).is_true()
 }.test({
-    assert(ok_arm_flags("ok(v)")? == "true false");
-    assert(ok_arm_flags("ok(v + 1)")? == "false true");
+    assert(ok_arm_flags("Ok(v)")? == "true false");
+    assert(ok_arm_flags("Ok(v + 1)")? == "false true");
 
     // A different constructor, one with other than a single argument and a bare value
     // are neither.
-    assert(ok_arm_flags("err(v)")? == "false false");
-    assert(ok_arm_flags("ok(v, v)")? == "false false");
+    assert(ok_arm_flags("Err(v)")? == "false false");
+    assert(ok_arm_flags("Ok(v, v)")? == "false false");
     assert(ok_arm_flags("v")? == "false false");
 })
 
@@ -107,15 +107,15 @@ pub fn rebuilds(self: Expr, constructor: Callee, binder: str) -> bool {
 
 # The one argument of `self`, when it is a call to `constructor`.
 pub fn wraps_with(self: Expr, constructor: Callee) -> Expr? {
-    let Call(callee, [wrapped], ..) = self.kind else { return none; };
-    if (callee == constructor) { some(wrapped) } else { none }
+    let Call(callee, [wrapped], ..) = self.kind else { return None; };
+    if (callee == constructor) { Some(wrapped) } else { None }
 }
 
 # What [`passes_through`] and [`rebuilds`] say of the `ok` arm's body `body`, in a
 # `match` over a result.
 fn ok_arm_flags(body: str) -> str!ParseFailure {
     let flags = lint_function_messages(
-        `fn f(r: i64!str) -> i64!str \{ match (r) \{ ok(v) => {body}, err(e) => err(e) \} \}`,
+        `fn f(r: i64!str) -> i64!str \{ match (r) \{ Ok(v) => {body}, Err(e) => Err(e) \} \}`,
         |function| function.body
             .descendants_of_kind::<Match>()
             $kind
@@ -126,5 +126,5 @@ fn ok_arm_flags(body: str) -> str!ParseFailure {
                 span=0..0,
             )),
     )?;
-    ok(flags.first().value_or(""))
+    Ok(flags.first().value_or(""))
 }

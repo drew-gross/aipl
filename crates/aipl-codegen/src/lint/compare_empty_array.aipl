@@ -27,17 +27,17 @@ pub fn compare_empty_array(self: Call(callee, args, ..)) -> LintHit? {
     } else if (callee == Builtin(NotEqual)) {
         IsNonempty
     } else {
-        return none;
+        return None;
     };
-    let [left, right] = args else { return none; };
+    let [left, right] = args else { return None; };
     let receiver = if (right.is_empty_literal() && !left.is_empty_literal()) {
         left
     } else if (left.is_empty_literal() && !right.is_empty_literal()) {
         right
     } else {
-        return none;
+        return None;
     };
-    some(advice(
+    Some(advice(
         builtin,
         `comparing with an empty array — use "{receiver.operand_text()}.`,
         `()"`,

@@ -56,24 +56,24 @@ import { has } from sets;
 # The advice for the call `self`, when it is one of the builtins above whose lambda starts by
 # reading a member of its parameter.
 pub fn collapse_field_projection(self: Call) -> LintHit? {
-    let Call(Builtin(collapse), [receiver, argument], ..) = self else { return none; };
+    let Call(Builtin(collapse), [receiver, argument], ..) = self else { return None; };
     if (!#{CountIf, CountWhile, FindIndex, FindMap, IsNoneOr, IsSomeAnd}.has(collapse)) {
-        return none;
+        return None;
     };
-    let Lambda([parameter], body, []) = argument.kind else { return none; };
-    if (parameter.ty.is_some()) { return none; };
+    let Lambda([parameter], body, []) = argument.kind else { return None; };
+    if (parameter.ty.is_some()) { return None; };
     // The call may carry the type arguments it was written with: `a.kind.is_case::<Spread>()`.
     let Call(_, arguments, spelled, _, _, type_args) = body.kind.as_case::<Call>()?;
     let type_arguments = type_args.written_type_args();
     let name = spelled?;
-    let [target, ..others] = arguments else { return none; };
+    let [target, ..others] = arguments else { return None; };
     let steps = target.member_steps(parameter.synthesized_name())?;
     if (steps.is_empty() || name.is_operator_name() || others
         $mentions_any(parameter.synthesized_name())
         .any()) {
-        return none;
+        return None;
     };
-    some(unfilled(
+    Some(unfilled(
         collapse,
         `the lambda reads a member of each element before using it — project it first, write "{receiver.operand_text()}{steps.join()}.`,
         if (others.is_empty()) { `({name}{type_arguments})"` } else { `(|..| ..)"` },
@@ -194,12 +194,12 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
     );
 })
 
-# The `$` steps for the member reads that take `parameter` to `self`, outermost last; `none` when
+# The `$` steps for the member reads that take `parameter` to `self`, outermost last; `None` when
 # `self` is anything but `parameter` and member reads of it.
 fn member_steps(self: Expr, parameter: str) -> str[]? {
     if (let Ident(name, _) = self.kind) {
-        return if (name == parameter) { some([]) } else { none };
+        return if (name == parameter) { Some([]) } else { None };
     };
     let Field(inner, name) = self.kind.as_case::<Field>()?;
-    some([..inner.member_steps(parameter)?, `${name.slot_shown()}`])
+    Some([..inner.member_steps(parameter)?, `${name.slot_shown()}`])
 }

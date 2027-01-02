@@ -3,9 +3,9 @@
 import { equal as == } from builtins;
 import { len, map } from lists;
 
-fn text(n: i64) -> i64!str { ok(n) }
+fn text(n: i64) -> i64!str { Ok(n) }
 
-fn number(n: i64) -> i64!i64 { ok(n) }
+fn number(n: i64) -> i64!i64 { Ok(n) }
 
 test({
     assert(
@@ -13,7 +13,7 @@ test({
             .map(|x| {
                 let a = text(x)?;
                 number(a)?;
-                ok(a)
+                Ok(a)
             })
             .len() == 1,
     );

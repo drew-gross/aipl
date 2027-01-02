@@ -58,17 +58,17 @@ fn u32s() -> u32[] { [4294967295, 1] }.test({
 // element back as `T?`.
 fn first(xs: u16[]) -> u16? { xs[0] }.test({
     assert(first([65535])? == 65535);
-    assert(first([]) == none);
-    // What `value_or` gives for a `none` is the point, so it is not an `is_none_or`.
+    assert(first([]) == None);
+    // What `value_or` gives for a `None` is the point, so it is not an `is_none_or`.
     assert(first([]).value_or(7) == 7); #[allow]
 })
 
 fn neg_or(o: i8?) -> i8 { o.value_or(0) }.test({
-    assert(neg_or(some(-128)) == -128);
-    assert(neg_or(none) == 0);
-    assert(some(-1).to_str() == "some(-1)");
+    assert(neg_or(Some(-128)) == -128);
+    assert(neg_or(None) == 0);
+    assert(Some(-1).to_str() == "Some(-1)");
     // The same low bits read as unsigned stay unsigned.
-    assert(some(255).to_str() == "some(255)");
+    assert(Some(255).to_str() == "Some(255)");
 })
 
 // Growing past the inline capacity reallocates the element buffer; the
@@ -89,7 +89,7 @@ fn grown() -> u32[] {
 fn nested() -> i8[][] { [[-128], [127, 0]] }.test({
     assert(nested().to_str() == "[[-128], [127, 0]]");
     assert(nested()[0]? == [-128]);
-    assert([some(65535), none].to_str() == "[some(65535), none]");
+    assert([Some(65535), None].to_str() == "[Some(65535), None]");
 })
 
 // Arithmetic on a value that came *out* of an array still wraps at the
@@ -121,7 +121,7 @@ test({
         [0, 3, 255]
         [-2147483648, 2147483647]
         [1, 4294967295]
-        some(65535)
+        Some(65535)
         [[-128], [127, 0]]
 
     """);

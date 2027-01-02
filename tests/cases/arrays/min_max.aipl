@@ -1,5 +1,5 @@
 # `arr.minimum()` / `arr.maximum()` return the smallest / largest element as
-# `T?` — `none` for an empty array. (Distinct from the two-argument scalar
+# `T?` — `None` for an empty array. (Distinct from the two-argument scalar
 # `min(a, b)` / `max(a, b)`, which have a different signature.) Works for any
 # comparable element type (integers, chars).
 
@@ -13,8 +13,8 @@ fn smallest(xs: i64[]) -> i64 { xs.minimum().value_or(0) }.test({
     assert(['c', 'a', 'b'].minimum()? == 'a'); // chars are comparable too
     assert(['c', 'a', 'b'].maximum()? == 'c');
     assert(minimum([5, 2, 9])? == 2); // free-call form
-    // An empty array has no minimum: `none`.
-    assert([1, 2].filter(|x| x > 100).minimum() == none);
+    // An empty array has no minimum: `None`.
+    assert([1, 2].filter(|x| x > 100).minimum() == None);
     // Drives the method-chain + `value_or` path.
     assert(smallest([5, 2, 9]) == 2);
 })

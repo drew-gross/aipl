@@ -13,7 +13,7 @@
 # An annotation widens an integer it can hold every value of — `let n: i64 =
 # some_u8;` — as every declared type does, and refuses one it cannot: `let n: u8
 # = some_i64;` is an error, and the conversion is `let n: u8? = some_i64.narrow();`,
-# whose `none` says the value did not fit (see `integers/narrow.aipl`).
+# whose `None` says the value did not fit (see `integers/narrow.aipl`).
 #
 # One limit: only the plain `let name`/`mut name` forms take an annotation, not
 # the `let (a, b) = ..` / `let P { x, y } = ..` destructuring forms.
@@ -60,7 +60,7 @@ fn widths() -> str {
 fn shapes() -> str {
     let s: str = "hi";
     let xs: i64[] = [1, 2, 3];
-    let o: u8? = some(9);
+    let o: u8? = Some(9);
     let d: #{str: u8} = #{"a": 1};
     let p: P = P { x: 1, y: 2 };
     `{s} {xs.len()} {o.value_or(0)} {d.get("a").value_or(0)} {p.x + p.y}`

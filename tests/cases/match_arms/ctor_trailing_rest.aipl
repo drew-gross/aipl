@@ -27,11 +27,11 @@ fn first_two(self: Shape) -> i64 {
 
 fn only_if_flat(self: Shape?) -> i64 {
     match (self) {
-        some(Rect(0, ..)) => 0,
+        Some(Rect(0, ..)) => 0,
         _ => 1,
     }
 }.test({
-    assert(some(Rect(0, 1, 2)).only_if_flat() == 0);
-    assert(some(Rect(1, 1, 2)).only_if_flat() == 1);
-    assert(none.only_if_flat() == 1);
+    assert(Some(Rect(0, 1, 2)).only_if_flat() == 0);
+    assert(Some(Rect(1, 1, 2)).only_if_flat() == 1);
+    assert(None.only_if_flat() == 1);
 })

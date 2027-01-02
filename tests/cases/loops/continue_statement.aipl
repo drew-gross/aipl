@@ -59,10 +59,10 @@ fn first_letters(words: str[]) -> str {
     mut seen = 0;
     for (let word : words) {
         match (word.first()) {
-            none => {
+            None => {
                 continue;
             },
-            some(letter) => {
+            Some(letter) => {
                 set out = `{out}{letter}`;
             },
         };
@@ -77,7 +77,7 @@ fn first_letters(words: str[]) -> str {
 fn doubled_known(words: str[], sizes: #{str: i64}) -> i64[] {
     mut out: i64[] = [];
     for (let word : words) {
-        let some(size) = sizes.get(word) else { continue; };
+        let Some(size) = sizes.get(word) else { continue; };
         set out.push(size + size);
     }
     out
@@ -89,7 +89,7 @@ fn doubled_known(words: str[], sizes: #{str: i64}) -> i64[] {
 fn without_threes(xs: i64[]) -> i64[] {
     mut rest = xs;
     mut kept: i64[] = [];
-    while (let some(x) = rest.last()) {
+    while (let Some(x) = rest.last()) {
         set rest = rest.drop_last();
         if (x == 3) { continue; };
         set kept.push(x);

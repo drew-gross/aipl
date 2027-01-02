@@ -222,7 +222,7 @@ pub fn mapped_children_without<X: cases>(
         Set(inner, order) => Set(f(inner), order),
         Without(inner, excluded) => Without(f(inner), excluded),
         Dict(key, value) => Dict(f(key), f(value)),
-        Result(ok, error) => Result(f(ok), f(error)),
+        Result(Ok, error) => Result(f(Ok), f(error)),
         Fn(parameters, returned, effects, mutating) => Fn(
             parameters.map(f),
             f(returned),

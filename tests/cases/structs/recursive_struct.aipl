@@ -1,7 +1,7 @@
 # A recursive *struct*: `next` refers back to `Tree` through an optional, so a
 # value can't be inline (infinite size). The compiler boxes it — a refcounted
 # heap block with strong (external) and weak (internal) counts. Here `left`/
-# `right` are `Tree?`: `none` ends a branch, `some(child)` is an internal
+# `right` are `Tree?`: `None` ends a branch, `Some(child)` is an internal
 # (weak) reference to another boxed node. Freeing the root cascades down every
 # still-reachable child. Balanced allocation counts prove no leak/double-free.
 
@@ -15,7 +15,7 @@ fn total(self: Tree) -> i64 {
     self.value + l + r
 }
 
-fn leaf(v: i64) -> Tree { value: v, left: none, right: none }
+fn leaf(v: i64) -> Tree { value: v, left: None, right: None }
 
 test({
     mut out = "";
@@ -29,8 +29,8 @@ test({
     } {
         let t = Tree {
             value: 1,
-            left: some(leaf(2)),
-            right: some(Tree { value: 3, left: some(leaf(4)), right: none }),
+            left: Some(leaf(2)),
+            right: Some(Tree { value: 3, left: Some(leaf(4)), right: None }),
         };
         print(to_str(t.total()));
         print(to_str(t.value));
@@ -39,7 +39,7 @@ test({
     assert(out == """
         10
         1
-        Tree { value: 7, left: none, right: none }
+        Tree { value: 7, left: None, right: None }
 
     """);
 })
@@ -48,14 +48,14 @@ test({
     assert(leaf(5).total() == 5);
     assert(leaf(5).value == 5);
 
-    let t = Tree { value: 1, left: some(leaf(2)), right: some(leaf(3)) };
+    let t = Tree { value: 1, left: Some(leaf(2)), right: Some(leaf(3)) };
     assert(t.total() == 6);
 
     // Structural equality recurses through the optional children.
     assert(leaf(9) == leaf(9));
-    assert(Tree { value: 1, left: some(leaf(2)), right: none } == Tree {
+    assert(Tree { value: 1, left: Some(leaf(2)), right: None } == Tree {
         value: 1,
-        left: some(leaf(2)),
-        right: none,
+        left: Some(leaf(2)),
+        right: None,
     });
 })

@@ -98,10 +98,10 @@ test({
     assert([umax] == [umax]);
 
     // Optionals.
-    let o: u64? = some(3);
+    let o: u64? = Some(3);
     assert(o? == 3);
-    assert(o != some(umax));
-    assert(some(umax).value_or(0) == umax);
+    assert(o != Some(umax));
+    assert(Some(umax).value_or(0) == umax);
 
     // Sets and dicts — the scalar rules follow the same predicate.
     let s = #{1, 2};

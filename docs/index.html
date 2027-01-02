@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">321 files, 3157 items.</p>
+      <p class="summary">321 files, 3160 items.</p>
 
       <section class="guide">
         <h2>Guide</h2>
@@ -1064,7 +1064,7 @@
         <li>
           <a class="file" href="crates-aipl-codegen-src-find_trailing_whitespace.html">crates/aipl-codegen/src/find_trailing_whitespace.aipl</a>
 
-          <p class="file-summary">The parser's trailing-whitespace locator: the compiler calls this through the FFI (see <code>install_parser_hooks</code>) from <code>reject_trailing_whitespace</code> on every parse, and <code>aipl check</code> exercises it via the <code>.test</code> block below. It returns a <code>Span?</code> — an optional builtin <code>Span</code> returned over the FFI — locating the first offending run, or <code>none</code> when there is none; <code>aipl_str_iter_next</code> walks <code>src</code> byte-by-byte, so the offsets are byte offsets, matching the parser's error rendering.</p>
+          <p class="file-summary">The parser's trailing-whitespace locator: the compiler calls this through the FFI (see <code>install_parser_hooks</code>) from <code>reject_trailing_whitespace</code> on every parse, and <code>aipl check</code> exercises it via the <code>.test</code> block below. It returns a <code>Span?</code> — an optional builtin <code>Span</code> returned over the FFI — locating the first offending run, or <code>None</code> when there is none; <code>aipl_str_iter_next</code> walks <code>src</code> byte-by-byte, so the offsets are byte offsets, matching the parser's error rendering.</p>
 
 
           <span class="private-count"><a href="crates-aipl-codegen-src-find_trailing_whitespace.html#private">1 private</a></span>
@@ -2393,7 +2393,7 @@
         <li>
           <a class="file" href="crates-aipl-codegen-src-lint-assert_some_equal.html">crates/aipl-codegen/src/lint/assert_some_equal.aipl</a>
 
-          <p class="file-summary">The <code>assert_some_equal</code> lint: <code>assert(x == some(v))</code> — a test asserting that an optional holds a value by comparing it with <code>some(v)</code>. <code>assert(x? == v)</code> says it with one less constructor: <code>?</code> ends the test, as a failure, when <code>x</code> is <code>none</code>, so the comparison that follows only has to say what <code>x</code> holds. It is how a test already reads a result (<code>parse(s)? == v</code>), and the error of one (<code>parse(s)!? == &quot;message&quot;</code>) is the same shape.</p>
+          <p class="file-summary">The <code>assert_some_equal</code> lint: <code>assert(x == Some(v))</code> — a test asserting that an optional holds a value by comparing it with <code>Some(v)</code>. <code>assert(x? == v)</code> says it with one less constructor: <code>?</code> ends the test, as a failure, when <code>x</code> is <code>None</code>, so the comparison that follows only has to say what <code>x</code> holds. It is how a test already reads a result (<code>parse(s)? == v</code>), and the error of one (<code>parse(s)!? == &quot;message&quot;</code>) is the same shape.</p>
 
 
           <span class="private-count"><a href="crates-aipl-codegen-src-lint-assert_some_equal.html#private">2 private</a></span>
@@ -2436,7 +2436,7 @@
         <li>
           <a class="file" href="crates-aipl-codegen-src-lint-case_match.html">crates/aipl-codegen/src/lint/case_match.aipl</a>
 
-          <p class="file-summary">What the three <code>as_case</code> lints on a <code>match</code> or <code>let .. else</code> share: recognising a variant case's pattern, the arm that gives up with <code>none</code>, the places where a <code>?</code> would leave the function with the answer the construct had, and the statement that advice spells.</p>
+          <p class="file-summary">What the three <code>as_case</code> lints on a <code>match</code> or <code>let .. else</code> share: recognising a variant case's pattern, the arm that gives up with <code>None</code>, the places where a <code>?</code> would leave the function with the answer the construct had, and the statement that advice spells.</p>
 
 
           <span class="private-count"><a href="crates-aipl-codegen-src-lint-case_match.html#private">3 private</a></span>
@@ -3778,7 +3778,7 @@
         <li>
           <a class="file" href="crates-aipl-codegen-src-lint-option_match.html">crates/aipl-codegen/src/lint/option_match.aipl</a>
 
-          <p class="file-summary">What the lints on a <code>match</code> over an optional share: recognising the two-arm <code>some(v) =&gt; .., none =&gt; ..</code> shape, and quoting its receiver back in the advice.</p>
+          <p class="file-summary">What the lints on a <code>match</code> over an optional share: recognising the two-arm <code>Some(v) =&gt; .., None =&gt; ..</code> shape, and quoting its receiver back in the advice.</p>
 
 
           <span class="private-count"><a href="crates-aipl-codegen-src-lint-option_match.html#private">1 private</a></span>
@@ -4116,7 +4116,7 @@
         <li>
           <a class="file" href="crates-aipl-codegen-src-lint-result_match.html">crates/aipl-codegen/src/lint/result_match.aipl</a>
 
-          <p class="file-summary">What the lints on a <code>match</code> over a result share: recognising the two-arm <code>ok(v) =&gt; .., err(e) =&gt; ..</code> shape, and telling an arm that hands its binding straight back from one that rebuilds it.</p>
+          <p class="file-summary">What the lints on a <code>match</code> over a result share: recognising the two-arm <code>Ok(v) =&gt; .., Err(e) =&gt; ..</code> shape, and telling an arm that hands its binding straight back from one that rebuilds it.</p>
 
 
           <span class="private-count"><a href="crates-aipl-codegen-src-lint-result_match.html#private">1 private</a></span>
@@ -4518,7 +4518,7 @@
         <li>
           <a class="file" href="crates-aipl-codegen-src-lint-value_or_compare.html">crates/aipl-codegen/src/lint/value_or_compare.aipl</a>
 
-          <p class="file-summary">The <code>value_or_compare</code> lint: <code>x.value_or(' ') == '.'</code> — an optional compared against a literal by first filling its <code>none</code> with a <em>second</em> literal, chosen only so the comparison rejects it. <code>x == some('.')</code> asks the question directly: <code>none</code> fails the comparison on its own, so there is no made-up value to invent, and no reader has to confirm that the two literals differ. Same for <code>!=</code>.</p>
+          <p class="file-summary">The <code>value_or_compare</code> lint: <code>x.value_or(' ') == '.'</code> — an optional compared against a literal by first filling its <code>None</code> with a <em>second</em> literal, chosen only so the comparison rejects it. <code>x == some('.')</code> asks the question directly: <code>None</code> fails the comparison on its own, so there is no made-up value to invent, and no reader has to confirm that the two literals differ. Same for <code>!=</code>.</p>
 
 
 
@@ -4546,7 +4546,7 @@
         <li>
           <a class="file" href="crates-aipl-codegen-src-lint-value_or_same_literal.html">crates/aipl-codegen/src/lint/value_or_same_literal.aipl</a>
 
-          <p class="file-summary">The <code>value_or_same_literal</code> lint: <code>x.value_or(0) == 0</code> — an optional compared against the <em>same</em> literal it is filled with, which asks &quot;is it none, or that literal&quot;. <code>x.is_none_or(|n| n == 0)</code> asks that directly, without making up a value for the <code>none</code> that the comparison was always going to accept. <code>x.value_or(0) != 0</code> is the negation, which is only true for a <code>some</code> that is not the literal: <code>x.is_some_and(|n| n != 0)</code>.</p>
+          <p class="file-summary">The <code>value_or_same_literal</code> lint: <code>x.value_or(0) == 0</code> — an optional compared against the <em>same</em> literal it is filled with, which asks &quot;is it none, or that literal&quot;. <code>x.is_none_or(|n| n == 0)</code> asks that directly, without making up a value for the <code>None</code> that the comparison was always going to accept. <code>x.value_or(0) != 0</code> is the negation, which is only true for a <code>some</code> that is not the literal: <code>x.is_some_and(|n| n != 0)</code>.</p>
 
 
 
@@ -4880,7 +4880,7 @@
           <p class="file-summary"><code>aipl_syntax::ast::Pattern</code> as AIPL declares it. One of the files the AST is declared across; see <code>ast.aipl</code>.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-pat.html#private">16 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-pat.html#private">17 private</a></span>
 
 
           <ul class="items">
@@ -4898,6 +4898,21 @@
             <li>
               <a href="crates-aipl-codegen-src-pat.html#item-Pattern"><code>Pattern</code></a>
               <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-pat.html#item-builtin_case_name"><code>builtin_case_name</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-pat.html#item-written_case_name"><code>written_case_name</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-pat.html#item-lowercase_case_refusal"><code>lowercase_case_refusal</code></a>
+              <span class="kind kind-fn">fn</span>
             </li>
 
             <li>
@@ -5250,7 +5265,7 @@
           <p class="file-summary">Items rewritten through their file's view: every name a file wrote becomes the global name it stands for, so the items of all the files can be put together in one program.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-rewrite.html#private">30 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-rewrite.html#private">29 private</a></span>
 
 
           <ul class="items">
@@ -5763,7 +5778,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_as_case.html">crates/aipl-mono/src/builtin_as_case.aipl</a>
 
-          <p class="file-summary"><code>A: arm of V</code> is the case written as the type argument, so the result is an optional of <code>V</code> <em>without every other case</em> — <code>Circle?</code>, the one case's own type — exactly as <code>collect_arms</code> types its array. The value is the same either way, so the refinement costs nothing at run time, and <code>if (let some(c) = shape.as_case::&lt;Circle&gt;())</code> hands back something a <code>let Circle(r) = c;</code> destructures with no <code>match</code>.</p>
+          <p class="file-summary"><code>A: arm of V</code> is the case written as the type argument, so the result is an optional of <code>V</code> <em>without every other case</em> — <code>Circle?</code>, the one case's own type — exactly as <code>collect_arms</code> types its array. The value is the same either way, so the refinement costs nothing at run time, and <code>if (let Some(c) = shape.as_case::&lt;Circle&gt;())</code> hands back something a <code>let Circle(r) = c;</code> destructures with no <code>match</code>.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_as_case.html#private">1 private</a></span>
@@ -6035,7 +6050,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_collect_some.html">crates/aipl-mono/src/builtin_collect_some.aipl</a>
 
-          <p class="file-summary">It is the other half of a map whose function may decline: <code>xs$read()</code> is a <code>T?[]</code>, one slot per element, and this keeps the answers. The elements stay in order, and the result is no longer than the receiver. A loop that pushes only when <code>if (let some(v) = f(x))</code> matches is this, written the long way.</p>
+          <p class="file-summary">It is the other half of a map whose function may decline: <code>xs$read()</code> is a <code>T?[]</code>, one slot per element, and this keeps the answers. The elements stay in order, and the result is no longer than the receiver. A loop that pushes only when <code>if (let Some(v) = f(x))</code> matches is this, written the long way.</p>
 
 
 
@@ -6583,7 +6598,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_find_index.html">crates/aipl-mono/src/builtin_find_index.aipl</a>
 
-          <p class="file-summary">It is <code>find_if</code> answering a different question: both stop at the first element satisfying <code>pred</code>, and where that one hands back the element, this hands back where it was. The optional carries the not-found case, so an empty array needs no special handling — and <code>none</code> is a genuinely different answer from <code>some(0)</code>, which is why the position cannot be reported as a bare <code>u64</code>.</p>
+          <p class="file-summary">It is <code>find_if</code> answering a different question: both stop at the first element satisfying <code>pred</code>, and where that one hands back the element, this hands back where it was. The optional carries the not-found case, so an empty array needs no special handling — and <code>None</code> is a genuinely different answer from <code>Some(0)</code>, which is why the position cannot be reported as a bare <code>u64</code>.</p>
 
 
 
@@ -6619,7 +6634,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_first.html">crates/aipl-mono/src/builtin_first.aipl</a>
 
-          <p class="file-summary">Indexing already yields an optional — <code>some(elem)</code> in bounds, <code>none</code> out of bounds — so the empty case needs no special handling: <code>[][0]</code> is <code>none</code>.</p>
+          <p class="file-summary">Indexing already yields an optional — <code>Some(elem)</code> in bounds, <code>None</code> out of bounds — so the empty case needs no special handling: <code>[][0]</code> is <code>None</code>.</p>
 
 
 
@@ -7105,7 +7120,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_is_none_or.html">crates/aipl-mono/src/builtin_is_none_or.aipl</a>
 
-          <p class="file-summary">The mirror of <code>is_some_and</code>: that one is false for <code>none</code>, this one true. It is what <code>x.value_or(0) == 0</code> means, said without choosing a stand-in for the <code>none</code> that the comparison is meant to accept (<code>x.is_none_or(|n| n == 0)</code>), and it answers the question that is asked when an absent value should pass a check as well as one that satisfies it.</p>
+          <p class="file-summary">The mirror of <code>is_some_and</code>: that one is false for <code>None</code>, this one true. It is what <code>x.value_or(0) == 0</code> means, said without choosing a stand-in for the <code>None</code> that the comparison is meant to accept (<code>x.is_none_or(|n| n == 0)</code>), and it answers the question that is asked when an absent value should pass a check as well as one that satisfies it.</p>
 
 
 
@@ -7195,7 +7210,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_is_true.html">crates/aipl-mono/src/builtin_is_true.aipl</a>
 
-          <p class="file-summary">It ends a test taken through an optional: <code>x$contains(y).is_true()</code> asks whether <code>x</code> holds a value that contains <code>y</code>, where <code>x.is_some_and(|v| v.contains(y))</code> says the same with a name for the value to introduce and then repeat. A <code>none</code> and a <code>some(false)</code> are both not true, so the answer is always a plain <code>bool</code>.</p>
+          <p class="file-summary">It ends a test taken through an optional: <code>x$contains(y).is_true()</code> asks whether <code>x</code> holds a value that contains <code>y</code>, where <code>x.is_some_and(|v| v.contains(y))</code> says the same with a name for the value to introduce and then repeat. A <code>None</code> and a <code>Some(false)</code> are both not true, so the answer is always a plain <code>bool</code>.</p>
 
 
 
@@ -7562,7 +7577,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_nonempty_last.html">crates/aipl-mono/src/builtin_nonempty_last.aipl</a>
 
-          <p class="file-summary"><code>nonempty_first</code>'s mirror, and <code>last</code> for an array the type system knows is not empty. The <code>none</code> arm recurses for the reason <code>nonempty_first</code>'s does.</p>
+          <p class="file-summary"><code>nonempty_first</code>'s mirror, and <code>last</code> for an array the type system knows is not empty. The <code>None</code> arm recurses for the reason <code>nonempty_first</code>'s does.</p>
 
 
 
@@ -7580,7 +7595,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_only.html">crates/aipl-mono/src/builtin_only.aipl</a>
 
-          <p class="file-summary">It is what <code>let [x] = xs else { return none; };</code> asks, as an expression: <code>let x = xs.only()?;</code>. <code>first</code> is the element of an array that has one, <code>last</code> the element at the end, and this is the element of an array that is <em>only</em> that — none when there is no element, and none when there is more than one, since nothing says which was meant.</p>
+          <p class="file-summary">It is what <code>let [x] = xs else { return None; };</code> asks, as an expression: <code>let x = xs.only()?;</code>. <code>first</code> is the element of an array that has one, <code>last</code> the element at the end, and this is the element of an array that is <em>only</em> that — none when there is no element, and none when there is more than one, since nothing says which was meant.</p>
 
 
 
@@ -8402,7 +8417,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_zip_exact.html">crates/aipl-mono/src/builtin_zip_exact.aipl</a>
 
-          <p class="file-summary"><code>zip</code> stops at the shorter array, which is the right answer when the lengths are the caller's to choose and the wrong one when a mismatch is a mistake it should hear about. This is the second case: the length check and the pairing are one call, and a mismatch is a <code>none</code> to answer rather than a silently shortened result. No lint steers a hand-written <code>if (xs.len() != ys.len()) { .. }</code> before a <code>zip</code> here: what the branch does is the caller's, so there is no shape to match precisely.</p>
+          <p class="file-summary"><code>zip</code> stops at the shorter array, which is the right answer when the lengths are the caller's to choose and the wrong one when a mismatch is a mistake it should hear about. This is the second case: the length check and the pairing are one call, and a mismatch is a <code>None</code> to answer rather than a silently shortened result. No lint steers a hand-written <code>if (xs.len() != ys.len()) { .. }</code> before a <code>zip</code> here: what the branch does is the caller's, so there is no shape to match precisely.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_zip_exact.html#private">1 private</a></span>

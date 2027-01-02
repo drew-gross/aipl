@@ -140,14 +140,14 @@ test({
     let v = [1, 2, 3, 4, 5];
 
     // A named function, in bounds and out.
-    assert(`{v.map(dbl)[1]} {v.map(dbl)[99]}` == "some(4) none");
+    assert(`{v.map(dbl)[1]} {v.map(dbl)[99]}` == "Some(4) None");
 
     // A lambda, and the free-call spelling of the same shape.
-    assert(`{v.map(|x| x * 10)[3]} {map(v, dbl)[0]}` == "some(40) some(2)");
+    assert(`{v.map(|x| x * 10)[3]} {map(v, dbl)[0]}` == "Some(40) Some(2)");
 
     // The index is an expression, not a literal — it is evaluated once either
     // way, and the fusion moves it ahead of the (dropped) mapping calls.
-    assert(`{v.map(dbl)[v.len() - 2]}` == "some(8)");
+    assert(`{v.map(dbl)[v.len() - 2]}` == "Some(8)");
 
     // The `Span` reading: the same node, slicing instead of indexing.
     assert(`{v.map(dbl)[Span { start: 1, end: 3 }]}` == "[4, 6]");
@@ -163,18 +163,18 @@ test({
 
     // A loop with a branch in its step, and a loop whose steps depend on one another.
     assert(
-        `{labelled(v)[1]} {labelled(v)[4]} {labelled(v)[9]}` == `some("small4") some("big10") none`,
+        `{labelled(v)[1]} {labelled(v)[4]} {labelled(v)[9]}` == `Some("small4") Some("big10") None`,
     );
     assert(`{labelled(v)[Span { start: 2, end: 4 }]}` == `["small6", "big8"]`);
-    assert(`{totals(v)[3]} {totals(v)[0]}` == "some(10) some(1)");
+    assert(`{totals(v)[3]} {totals(v)[0]}` == "Some(10) Some(1)");
 
     // A `str` receiver, which is the `char` sequence and not an array block —
     // so the fused `s[i]` is a `char?` where the unfused `map` built a `str[]`.
-    assert(`{"abc".map(bracket)[1]}` == `some("[b]")`);
+    assert(`{"abc".map(bracket)[1]}` == `Some("[b]")`);
 
-    // An empty receiver: `none` either way, and `f` is never called.
+    // An empty receiver: `None` either way, and `f` is never called.
     let empty: i64[] = [];
-    assert(`{empty.map(dbl)[0]}` == "none");
+    assert(`{empty.map(dbl)[0]}` == "None");
 
     assert(`{walk(v)}` == "30");
 })

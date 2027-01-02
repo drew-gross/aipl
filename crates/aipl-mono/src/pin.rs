@@ -6964,6 +6964,16 @@ fn call_typed(
             }
         }
         let mut msg = format!("call to undefined fn {:?}", display(name));
+        if let Some(written) = match &*name {
+            "some" => Some("Some"),
+            "ok" => Some("Ok"),
+            "err" => Some("Err"),
+            _ => None,
+        } {
+            msg.push_str(&format!(
+                " — the cases of an optional and of a result are capitalised: write `{written}`"
+            ));
+        }
         if let Some(import) = aipl_syntax::builtin::Builtin::import_statement(name) {
             msg.push_str(&format!(
                 " — \"{name}\" is a builtin; import it with `{import}`"

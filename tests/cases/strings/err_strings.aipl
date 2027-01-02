@@ -23,7 +23,7 @@ fn str_plus_i64() -> i64 { "hi" + 5 }
 // and the usual arm rules apply: no duplicate, no missing `_`, `_` last.
 fn match_ctor_arm(s: str) -> str {
     match (s) {
-        some(v) => v,
+        Some(v) => v,
         _ => "default",
     }
 }
@@ -90,7 +90,7 @@ error: arithmetic operand: expected str, got i64
 error: "match" on a str expects string literals, `[..]` patterns, or `_`
   --> ./tests/cases/strings/err_strings.aipl:26:9
    |
-26 |         some(v) => v,
+26 |         Some(v) => v,
    |         ^^^^^^^
 
 error: duplicate "a" arm

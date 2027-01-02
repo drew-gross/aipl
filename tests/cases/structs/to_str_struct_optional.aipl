@@ -20,24 +20,24 @@ test({
 
         // -> Person { name: "al", age: 30, active: true }
 
-        // Optionals render as `some(<inner>)` / `none`.
-        print(to_str(some(7))); // some(7)
-        print(to_str(some("hi"))); // some("hi")
-        print(to_str(some('z'))); // some('z')
+        // Optionals render as `Some(<inner>)` / `None`.
+        print(to_str(Some(7))); // some(7)
+        print(to_str(Some("hi"))); // some("hi")
+        print(to_str(Some('z'))); // some('z')
         print(to_str(""[0])); // none
 
         // Nesting: an optional renders its inner value whatever that value is,
         // including an array.
-        print(to_str(some([1, 2]))); // some([1, 2])
+        print(to_str(Some([1, 2]))); // some([1, 2])
     };
     assert(out == """
         Point { x: 1, y: 2 }
         Person { name: "al", age: 30, active: true }
-        some(7)
-        some("hi")
-        some('z')
-        none
-        some([1, 2])
+        Some(7)
+        Some("hi")
+        Some('z')
+        None
+        Some([1, 2])
 
     """);
 })

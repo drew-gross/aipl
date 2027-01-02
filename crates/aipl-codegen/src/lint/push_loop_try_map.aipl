@@ -52,29 +52,29 @@ import { collect_some, is_empty, is_nonempty } from lists;
 pub fn push_loop_try_map(self: Let) -> LintHit? {
     let looped = self.plain_seeded_loop()?;
     let ArrayLit(elements) = looped.seed.kind.as_case::<ArrayLit>()?;
-    if (elements.is_nonempty() || looped.iterable.kind.is_case::<Range>()) { return none; };
+    if (elements.is_nonempty() || looped.iterable.kind.is_case::<Range>()) { return None; };
 
     // An else-less `if` around the push is the filter; anything else in the body is work the
     // pipeline has nowhere to put.
     mut statement = looped.body.lone_statement()?;
-    mut guard: Expr? = none;
+    mut guard: Expr? = None;
     if (let If(condition, then, otherwise) = statement.kind) {
-        if (otherwise.kind != Unit) { return none; };
-        set guard = some(condition);
+        if (otherwise.kind != Unit) { return None; };
+        set guard = Some(condition);
         set statement = then.lone_statement()?;
     };
     let Try(derived) = statement.pushed(looped.name, Push)?.element.kind.as_case::<Try>()?;
     if (derived.kind.is_ident(looped.variable) || !derived.is_liftable(looped.name) || !guard
         $is_liftable(looped.name)
         .value_or(true)) {
-        return none;
+        return None;
     };
     let lambda = `(|{looped.variable}| ..)`;
-    let filter: (BuiltinTag, str)? = if (guard.is_some()) { some((Filter, lambda)) } else { none };
-    some(looped.pipeline_hit(
+    let filter: (BuiltinTag, str)? = if (guard.is_some()) { Some((Filter, lambda)) } else { None };
+    Some(looped.pipeline_hit(
         "filled by this loop and nothing else",
         "",
-        [filter, some((TryMap, `{lambda}?`))].collect_some(),
+        [filter, Some((TryMap, `{lambda}?`))].collect_some(),
     ))
 }.test({
     // The push, and the push behind a guard.

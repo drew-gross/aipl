@@ -64,7 +64,7 @@ pub fn mangled(self: SuperType) -> str {
         Optional(element) => `opt_{element.mangled()}`,
         Set(element, order) => `{order.set_mangle()}_{element.mangled()}`,
         Dict(key, value) => `dict_{key.mangled()}_{value.mangled()}`,
-        Result(ok, error) => `res_{ok.mangled()}_{error.mangled()}`,
+        Result(Ok, error) => `res_{ok.mangled()}_{error.mangled()}`,
         Fn(parameters, returned, ..) => `fn_{parameters.mangled_all("_")}_{returned.mangled()}`,
         Tuple(elements) => `tuple_{elements.mangled_all("_")}`,
         Generic(name, []) => float_spelled(name).value_or(flat(name)),
@@ -82,9 +82,9 @@ fn flat(name: str) -> str { name.split("$").join(sep="_").split("!").join(sep="_
 # float's own name wherever it is written as a primitive.
 fn float_spelled(name: str) -> str? {
     match (name) {
-        "__builtin_IEEE754Float32" => some("IEEE754Float32"),
-        "__builtin_IEEE754Float64" => some("IEEE754Float64"),
-        _ => none,
+        "__builtin_IEEE754Float32" => Some("IEEE754Float32"),
+        "__builtin_IEEE754Float64" => Some("IEEE754Float64"),
+        _ => None,
     }
 }
 
@@ -152,7 +152,7 @@ fn part(self: SuperType[], index: i64) -> SuperType { self[index].value_or(Unit)
 
 # The type whose nodes start at `self[at]`.
 fn decoded(self: TypeNode[], at: i64) -> Decoded {
-    let some(TypeNode { shape, text, parts }) = self[at] else {
+    let Some(TypeNode { shape, text, parts }) = self[at] else {
         return Decoded { ty: Unit, next: at + 1 };
     };
     mut next = at + 1;

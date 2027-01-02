@@ -272,7 +272,7 @@
           </h3>
           <pre class="signature"><code>fn peek(self: W) -&#62; FmtTok?</code></pre>
 
-          <div class="doc"><p>The token at the cursor, or <code>none</code> past the end.</p></div>
+          <div class="doc"><p>The token at the cursor, or <code>None</code> past the end.</p></div>
 
 
 
@@ -1327,7 +1327,7 @@
           </h3>
           <pre class="signature"><code>fn case_params(self: W, acc0: Doc[]) -&#62; WDocs!FmtError</code></pre>
 
-          <div class="doc"><p>The payload slots, up to (not consuming) the closing <code>)</code>. A slot is named when an identifier is followed by <code>:</code> — the same two-token look the grammar takes, and the only place a <code>:</code> can sit second in a type is a dict's <code>#{K: V}</code>, which starts with <code>#</code>. A named slot may carry a default, spaced like a parameter's.</p><p><code>k?: T</code> is the omit-able slot (see <code>one_param</code>). It needs one token more of look than a plain named slot, and that is exactly the look the grammar cannot take — which is why <code>?:</code> reaches the parser as a single terminal there. Here the two are still separate tokens, so the third position is what tells <code>Circle(i64?)</code> from <code>Many(max?: u64 = none)</code>.</p><p>A slot's <code># ..</code> lines sit above it, inside the parentheses, and are part of its item — hard lines, so one documented slot breaks the whole payload to a slot per line, the same way a documented case breaks the variant.</p></div>
+          <div class="doc"><p>The payload slots, up to (not consuming) the closing <code>)</code>. A slot is named when an identifier is followed by <code>:</code> — the same two-token look the grammar takes, and the only place a <code>:</code> can sit second in a type is a dict's <code>#{K: V}</code>, which starts with <code>#</code>. A named slot may carry a default, spaced like a parameter's.</p><p><code>k?: T</code> is the omit-able slot (see <code>one_param</code>). It needs one token more of look than a plain named slot, and that is exactly the look the grammar cannot take — which is why <code>?:</code> reaches the parser as a single terminal there. Here the two are still separate tokens, so the third position is what tells <code>Circle(i64?)</code> from <code>Many(max?: u64 = None)</code>.</p><p>A slot's <code># ..</code> lines sit above it, inside the parentheses, and are part of its item — hard lines, so one documented slot breaks the whole payload to a slot per line, the same way a documented case breaks the variant.</p></div>
 
 
 
@@ -1781,7 +1781,7 @@
           </h3>
           <pre class="signature"><code>fn block_laid_out(self: W, fit_statements: bool) -&#62; WDoc!FmtError</code></pre>
 
-          <div class="doc"><p><code>block_layout</code>, with <code>fit_statements</code> letting a block of statements stay on one line when it fits: <code>{ return none; }</code>. A second statement, or a comment, puts a line break between entries, which breaks the enclosing group whatever the width.</p></div>
+          <div class="doc"><p><code>block_layout</code>, with <code>fit_statements</code> letting a block of statements stay on one line when it fits: <code>{ return None; }</code>. A second statement, or a comment, puts a line break between entries, which breaks the enclosing group whatever the width.</p></div>
 
 
 
@@ -3186,7 +3186,7 @@
           </h3>
           <pre class="signature"><code>fn hug_close(self: W, start: u64) -&#62; u64?</code></pre>
 
-          <div class="doc"><p>Index of the bracket closing the one at <code>start</code>, or <code>none</code> if unbalanced. A loop for the same reason as <code>range_has_stmt</code>: it walks token by token to the match, which on a large construct is far too deep to recurse.</p></div>
+          <div class="doc"><p>Index of the bracket closing the one at <code>start</code>, or <code>None</code> if unbalanced. A loop for the same reason as <code>range_has_stmt</code>: it walks token by token to the match, which on a large construct is far too deep to recurse.</p></div>
 
 
 
@@ -3201,7 +3201,7 @@
           </h3>
           <pre class="signature"><code>fn hug_open(self: W, end: u64) -&#62; u64?</code></pre>
 
-          <div class="doc"><p>Index of the bracket opening the one closed at <code>end</code>, or <code>none</code> if unbalanced — <code>hug_close</code> walked backwards.</p></div>
+          <div class="doc"><p>Index of the bracket opening the one closed at <code>end</code>, or <code>None</code> if unbalanced — <code>hug_close</code> walked backwards.</p></div>
 
 
 

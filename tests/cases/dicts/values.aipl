@@ -14,11 +14,11 @@ fn array_values() -> #{i64: i64[]} { #{1: [10, 20], 2: [30]} }.test({
     assert(d.get(1)? == [10, 20]);
 })
 
-fn optional_values() -> #{i64: i64?} { #{1: some(5), 2: none} }.test({
+fn optional_values() -> #{i64: i64?} { #{1: Some(5), 2: None} }.test({
     let d = optional_values();
-    assert(d == #{1: some(5), 2: none});
+    assert(d == #{1: Some(5), 2: None});
     assert(d.get(1)?? == 5);
-    assert(d.get(2)? == none);
+    assert(d.get(2)? == None);
 })
 
 fn struct_values() -> #{str: Point} { #{"o": Point { x: 1, y: 2 }} }.test({

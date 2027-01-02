@@ -35,7 +35,7 @@ struct Measurement {
 }
 
 # Where a `shim random { .. }` block's numbers come from: the seed to start the sequence at, or
-# `none` to seed from the clock. `seeded_with_int` and `seeded_with_clock` make one.
+# `None` to seed from the clock. `seeded_with_int` and `seeded_with_clock` make one.
 struct RandomProvider { seed: u64? }
 
 # A rectangular grid of `T`, written `T[,]`: `width` cells to a row, the rows stored one after
@@ -55,6 +55,6 @@ test({
             body: "",
         }.headers[0]?.value == "b",
     );
-    assert(RandomProvider { seed: none }.seed == none);
+    assert(RandomProvider { seed: None }.seed == None);
     assert(Grid { width: 2, cells: [1, 2, 3, 4] }.width == 2);
 })

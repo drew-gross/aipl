@@ -10,11 +10,11 @@ struct Wide { p: i64, q: i64, r: i64, s: str }
 // core is the 8-byte pointer. `extra` is an optional of an ordinary *inline*
 // struct, so one `Node` carries both kinds of optional at once — a pointer core
 // beside a 32-byte struct core.
-struct Node { val: i64, next: Node?, extra: Wide? = none }
+struct Node { val: i64, next: Node?, extra: Wide? = None }
 
 // `n` is opaque, so the struct is really built on the heap and read back out of
 // it rather than folded away.
-fn make(n: i64) -> Node { val: n, next: none, extra: some(Wide { p: n, q: 5, r: 6, s: "z" }) }.test({
+fn make(n: i64) -> Node { val: n, next: None, extra: Some(Wide { p: n, q: 5, r: 6, s: "z" }) }.test({
     let w = make(3); #[allow]
     assert(w.val == 3);
 
@@ -23,9 +23,9 @@ fn make(n: i64) -> Node { val: n, next: none, extra: some(Wide { p: n, q: 5, r: 
     assert(w.extra$s? == "z");
 
     // The boxed-pointer optional beside it is unaffected.
-    assert(w.next == none);
+    assert(w.next == None);
 
-    // The `= none` default writes a 16-byte `none` into the wider field, and
+    // The `= None` default writes a 16-byte `None` into the wider field, and
     // only the tag is ever read back out of it.
-    assert(Node { val: 5, next: none }.extra == none);
+    assert(Node { val: 5, next: None }.extra == None);
 })

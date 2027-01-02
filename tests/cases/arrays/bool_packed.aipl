@@ -10,10 +10,10 @@ fn packed() -> bool[] { [true, false, true, true, false, false, true, false, tru
     assert(xs == [true, false, true, true, false, false, true, false, true]);
     assert(len(xs) == 9);
 
-    // Indexing yields `bool?` in bounds, `none` out of bounds.
+    // Indexing yields `bool?` in bounds, `None` out of bounds.
     assert(xs[0]? == true);
     assert(xs[8]? == true); // in the second byte
-    assert(xs[9] == none);
+    assert(xs[9] == None);
 
     // Iteration reads each packed bit in order.
     mut trues = 0;

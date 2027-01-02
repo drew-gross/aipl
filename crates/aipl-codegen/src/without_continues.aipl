@@ -178,15 +178,15 @@ fn arm_paths(self: MatchArm[]) -> u64 {
 }
 
 # `self` followed by `rest`, with each `continue` of `self` replaced by the end of the body, and
-# `rest` where `self` falls through. `none` when that cannot be said.
+# `rest` where `self` falls through. `None` when that cannot be said.
 fn lifted(self: Expr, rest: Expr) -> Expr? {
     if (!self.has_continue()) { return self.then(rest); };
 
     // What follows is copied into each place `self` falls through at, so it is only allowed to be
     // the end of the body when there are several.
-    if (self.paths() > 1 && !rest.is_end()) { return none; };
+    if (self.paths() > 1 && !rest.is_end()) { return None; };
     match (self.kind) {
-        Continue => some(Expr { ..self, kind: Unit }),
+        Continue => Some(Expr { ..self, kind: Unit }),
         Seq(a, b) => {
             let after = b.lifted(rest)?;
             a.lifted(after)
@@ -194,7 +194,7 @@ fn lifted(self: Expr, rest: Expr) -> Expr? {
         Let(name, value, body, ty, mutable) => if (value.has_continue() || rest
             .names_in()
             .has(name)) {
-            none
+            None
         } else {
             body
                 .lifted(rest)
@@ -204,51 +204,51 @@ fn lifted(self: Expr, rest: Expr) -> Expr? {
             .binders()
             .map(|name| rest.names_in().has(name))
             .any()) {
-            none
+            None
         } else {
             body.lifted(rest).map(|inner| Expr { ..self, kind: LetPattern(binding, value, inner) })
         },
         Assign(target, value, body) => if (value.has_continue() || target.has_continue()) {
-            none
+            None
         } else {
             body.lifted(rest).map(|inner| Expr { ..self, kind: Assign(target, value, inner) })
         },
         If(condition, then, otherwise) => if (condition.has_continue()) {
-            none
+            None
         } else {
             let inner = rest.unit_tail();
             let moved_then = then.lifted(inner)?;
             let moved_else = otherwise.lifted(inner)?;
-            some(self.followed_by_end(If(condition, moved_then, moved_else), rest))
+            Some(self.followed_by_end(If(condition, moved_then, moved_else), rest))
         },
         IfLet(arm, scrutinee, otherwise) => if (scrutinee.has_continue()) {
-            none
+            None
         } else {
             let inner = rest.unit_tail();
             let moved_arm = arm.lifted_arm(inner)?;
             let moved_else = otherwise.lifted(inner)?;
-            some(self.followed_by_end(IfLet(moved_arm, scrutinee, moved_else), rest))
+            Some(self.followed_by_end(IfLet(moved_arm, scrutinee, moved_else), rest))
         },
         LetElse(arm, scrutinee, otherwise) => if (scrutinee.has_continue()) {
-            none
+            None
         } else {
             let inner = rest.unit_tail();
             let moved_arm = arm.lifted_arm(inner)?;
             let moved_else = otherwise.lifted_arm(inner)?;
-            some(self.followed_by_end(LetElse(moved_arm, scrutinee, moved_else), rest))
+            Some(self.followed_by_end(LetElse(moved_arm, scrutinee, moved_else), rest))
         },
         Match(scrutinee, arms) => if (scrutinee.has_continue()) {
-            none
+            None
         } else {
             // An arm that cannot take `rest` is missing from the result, which is how it is told.
             let moved = arms$lifted_arm(rest.unit_tail()).collect_some();
             if (moved.len() != arms.len()) {
-                none
+                None
             } else {
-                some(self.followed_by_end(Match(scrutinee, moved), rest))
+                Some(self.followed_by_end(Match(scrutinee, moved), rest))
             }
         },
-        _ => none,
+        _ => None,
     }
 }
 
@@ -302,7 +302,7 @@ pub fn tail_marker(self: Expr) -> Expr {
 fn lifted_arm(self: MatchArm, rest: Expr) -> MatchArm? {
     if (self.body.paths() > 0 && !rest.is_end()) {
         let names = rest.names_in();
-        if (self.pattern.pat_bindings().map(|binder| names.has(binder)).any()) { return none; };
+        if (self.pattern.pat_bindings().map(|binder| names.has(binder)).any()) { return None; };
     };
     self.body.lifted(rest).map(|body| MatchArm { ..self, body })
 }
@@ -310,10 +310,10 @@ fn lifted_arm(self: MatchArm, rest: Expr) -> MatchArm? {
 # `self`, which has no `continue`, followed by `rest`: where it ends is where `rest` begins.
 fn then(self: Expr, rest: Expr) -> Expr? {
     match (self.kind) {
-        Unit => some(rest),
+        Unit => Some(rest),
         Seq(a, b) => b.then(rest).map(|after| Expr { ..self, kind: Seq(a, after) }),
         Let(name, value, body, ty, mutable) => if (rest.names_in().has(name)) {
-            none
+            None
         } else {
             body
                 .then(rest)
@@ -323,7 +323,7 @@ fn then(self: Expr, rest: Expr) -> Expr? {
             .binders()
             .map(|name| rest.names_in().has(name))
             .any()) {
-            none
+            None
         } else {
             body.then(rest).map(|after| Expr { ..self, kind: LetPattern(binding, value, after) })
         },
@@ -331,9 +331,9 @@ fn then(self: Expr, rest: Expr) -> Expr? {
             .then(rest)
             .map(|after| Expr { ..self, kind: Assign(target, value, after) }),
         _ => if (self.is_end()) {
-            some(rest)
+            Some(rest)
         } else {
-            some(Expr { ..self, kind: Seq(self, rest) })
+            Some(Expr { ..self, kind: Seq(self, rest) })
         },
     }
 }

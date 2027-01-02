@@ -393,15 +393,15 @@ fn is_variant(self: Declarations, name: str) -> bool {
 # The problem with giving `arguments` to the generic `base`, when one is not accepted: a type that
 # misses its parameter's bound, a wrong number of them, or no such generic.
 fn refusal(self: Declarations, base: str, arguments: SuperType[]) -> str? {
-    let (kind, type_vars) = if (let some(declared) = self.structs.get(base)) {
+    let (kind, type_vars) = if (let Some(declared) = self.structs.get(base)) {
         ("struct", declared.type_vars)
-    } else if (let some(declared) = self.variants.get(base)) {
+    } else if (let Some(declared) = self.variants.get(base)) {
         ("variant", declared.type_vars)
     } else {
-        return some(`unknown generic type "{base.display()}" (no such generic struct or variant)`);
+        return Some(`unknown generic type "{base.display()}" (no such generic struct or variant)`);
     };
-    let some(pairs) = type_vars.zip_exact(arguments) else {
-        return some(
+    let Some(pairs) = type_vars.zip_exact(arguments) else {
+        return Some(
             `generic type "{base.display()}" expects {type_vars.len()} type argument(s), got {arguments.len()}`,
         );
     };
@@ -410,24 +410,24 @@ fn refusal(self: Declarations, base: str, arguments: SuperType[]) -> str? {
         let held = argument.unrefined();
         // A refinement parameter takes cases, which are not a type to hold to it.
         if (bound != Cases && !bound.accepts(held, self)) {
-            return some(
+            return Some(
                 `{kind} "{base.display()}": type parameter "{name}" requires bound "{bound.show_bound()}", but it was given type "{held.type_text()}"`,
             );
         };
     }
-    none
+    None
 }
 
 # The struct or variant `application` is, its fields' types made concrete.
 fn instance_of(self: Declarations, Application { base, arguments }) -> Instance {
     let name = SpanStr { text: generic_instance_name(base, arguments), span: 0..0 };
-    if (let some(StructDecl { type_vars, fields }) = self.structs.get(base)) {
+    if (let Some(StructDecl { type_vars, fields }) = self.structs.get(base)) {
         let bound_to = type_vars$name.zip(arguments).to_dict();
         let written = fields$ty$substituted(bound_to);
         Instance {
             item: Struct(StructDecl {
                 name,
-                doc: none,
+                doc: None,
                 type_vars: [],
                 fields: fields
                     .zip(written)
@@ -439,12 +439,12 @@ fn instance_of(self: Declarations, Application { base, arguments }) -> Instance 
     } else {
         let VariantDecl { type_vars, cases } = self.variants
             .get(base)
-            .value_or(VariantDecl { name, doc: none, type_vars: [], cases: [] });
+            .value_or(VariantDecl { name, doc: None, type_vars: [], cases: [] });
         let bound_to = type_vars$name.zip(arguments).to_dict();
         Instance {
             item: Variant(VariantDecl {
                 name,
-                doc: none,
+                doc: None,
                 type_vars: [],
                 cases: cases.map(|variant_case| VariantCase {
                     ..variant_case,
@@ -469,17 +469,17 @@ pub fn generics_lowered(self: DeclaredItem[]) -> DeclaredItem[]!GenericFault {
     mut queue = self$requests().join().reverse();
     mut made: DeclaredItem[] = [];
     mut seen: #{str} = #{};
-    while (let some(Request { application, owner, span }) = queue.last()) {
+    while (let Some(Request { application, owner, span }) = queue.last()) {
         set queue = queue.drop_last();
         let name = generic_instance_name(application.base, application.arguments);
         if (seen.has(name)) { continue; };
-        if (let some(message) = known.refusal(application.base, application.arguments)) {
-            return err(GenericFault { message, owner, span });
+        if (let Some(message) = known.refusal(application.base, application.arguments)) {
+            return Err(GenericFault { message, owner, span });
         };
         set seen.union(#{name});
         let Instance { item, needs } = known.instance_of(application);
         set made.push(item);
         set queue.extend(needs.reverse().map(|need| Request { application: need, owner, span }));
     }
-    ok([..made, ..self$lowered_item()])
+    Ok([..made, ..self$lowered_item()])
 }

@@ -42,7 +42,7 @@ fn sum(self: List) -> i64 {
     }
 }
 
-fn leaf(v: i64) -> Node { v, next: none, kids: [] }
+fn leaf(v: i64) -> Node { v, next: None, kids: [] }
 
 fn total(self: Node) -> i64 {
     mut s = self.v;
@@ -94,14 +94,14 @@ test({
         print(to_str(climb(3)));
         print(to_str(Climb(Term(1), [Prec { power: 1, right: false }])));
         print(to_str(Mixed { tails: [Cons(1, Nil), Nil], head: Cons(2, Nil) }));
-        print(to_str(Node { v: 1, next: some(leaf(2)), kids: [leaf(3)] }));
+        print(to_str(Node { v: 1, next: Some(leaf(2)), kids: [leaf(3)] }));
     };
     assert(out == """
         Both { head: Cons(2, Cons(1, Cons(0, Nil))), nums: [7, 8] }
         Both { head: Cons(4, Cons(2, Cons(1, Cons(1, Nil)))), nums: [7, 8] }
         Climb(Term(1), [Prec { power: 1, right: false }])
         Mixed { tails: [Cons(1, Nil), Nil], head: Cons(2, Nil) }
-        Node { v: 1, next: some(Node { v: 2, next: none, kids: [] }), kids: [Node { v: 3, next: none, kids: [] }] }
+        Node { v: 1, next: Some(Node { v: 2, next: None, kids: [] }), kids: [Node { v: 3, next: None, kids: [] }] }
 
     """);
 })
@@ -131,14 +131,14 @@ test({
     // Weak self reference and strong same-group array on one value.
     let n = Node {
         v: 1,
-        next: some(leaf(2)),
-        kids: [leaf(3), Node { v: 4, next: none, kids: [leaf(5)] }],
+        next: Some(leaf(2)),
+        kids: [leaf(3), Node { v: 4, next: None, kids: [leaf(5)] }],
     };
     assert(n.total() == 15);
     assert(leaf(6).total() == 6);
     assert(n == Node {
         v: 1,
-        next: some(leaf(2)),
-        kids: [leaf(3), Node { v: 4, next: none, kids: [leaf(5)] }],
+        next: Some(leaf(2)),
+        kids: [leaf(3), Node { v: 4, next: None, kids: [leaf(5)] }],
     });
 })

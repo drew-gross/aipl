@@ -1,10 +1,10 @@
 # `A: arm of V` is the case written as the type argument, so the result is an optional of `V`
 # *without every other case* — `Circle?`, the one case's own type — exactly as `collect_arms`
 # types its array. The value is the same either way, so the refinement costs nothing at run
-# time, and `if (let some(c) = shape.as_case::<Circle>())` hands back something a
+# time, and `if (let Some(c) = shape.as_case::<Circle>())` hands back something a
 # `let Circle(r) = c;` destructures with no `match`.
 #
-# The shorthand for `match (x) { Circle(..) => some(x), _ => none }`, which the
+# The shorthand for `match (x) { Circle(..) => Some(x), _ => None }`, which the
 # `match_case_as_case` lint asks for.
 
 import { equal as ==, not_equal as != } from builtins;
@@ -12,25 +12,25 @@ import { equal as ==, not_equal as != } from builtins;
 # What the tests convert.
 variant Shape = Circle(i64) | Square(i64) | Dot
 
-# `self` as the case `A` stands for, or `none` when it is another. The case is written as a type
+# `self` as the case `A` stands for, or `None` when it is another. The case is written as a type
 # argument, a constructor name payload-carrying or not: `shape.as_case::<Circle>()`.
 #
 # See `collect_arms` for keeping the elements of an array that are one case, and
 # `case_of` for reading which case a single value is.
 pub fn as_case<V: variant, A: arm of V>(self: V) -> A? {
     match (self) {
-        A(matched) => some(matched),
-        _ => none,
+        A(matched) => Some(matched),
+        _ => None,
     }
 }.test({
     assert((Circle(1).as_case::<Circle>())? == Circle(1));
-    assert(Square(2).as_case::<Circle>() == none);
+    assert(Square(2).as_case::<Circle>() == None);
     assert((Dot.as_case::<Dot>())? == Dot);
     // The function-call form is the same call.
     assert((as_case::<Square>(Square(2)))? == Square(2));
     // The payload decides nothing: only which case it is.
     assert(Circle(1).as_case::<Circle>() != Circle(2).as_case::<Circle>());
-    if (let some(c) = Circle(7).as_case::<Circle>()) {
+    if (let Some(c) = Circle(7).as_case::<Circle>()) {
         let Circle(r) = c;
         assert(r == 7);
     } else {

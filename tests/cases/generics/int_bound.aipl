@@ -27,8 +27,8 @@ test({
     assert(out == """
         5
         255
-        some(1)
-        some(-4)
+        Some(1)
+        Some(-4)
 
     """);
 })

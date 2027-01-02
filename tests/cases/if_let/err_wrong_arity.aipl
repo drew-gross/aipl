@@ -1,7 +1,7 @@
-fn f(x: i64?) -> i64 { if (let some(a, b) = x) { a } else { 0 } }
+fn f(x: i64?) -> i64 { if (let Some(a, b) = x) { a } else { 0 } }
 --- check --compile ---
 error: constructor "some" binds 1 value(s), but 2 given
  --> ./tests/cases/if_let/err_wrong_arity.aipl:1:32
   |
-1 | fn f(x: i64?) -> i64 { if (let some(a, b) = x) { a } else { 0 } }
+1 | fn f(x: i64?) -> i64 { if (let Some(a, b) = x) { a } else { 0 } }
   |                                ^^^^^^^^^^

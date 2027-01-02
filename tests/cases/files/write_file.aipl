@@ -1,5 +1,5 @@
 # `write_string_to_file(path, contents) -> !str` writes `contents` to `path`,
-# returning `ok()` on success and `err(message)` on any failure. It carries the
+# returning `Ok()` on success and `Err(message)` on any failure. It carries the
 # `!write_files` effect (distinct from `!read_files`). The harness runs in a
 # temp dir, so writes land beside the program — the `expect file:` section below
 # validates what was actually written, directly (no read-back needed). The test
@@ -16,18 +16,18 @@ fn write_to(path: str, contents: str) !write_files -> !str {
     shim write_files {
         write_string_to_file = |path, contents| {
             set written.push(`{path}={contents}`);
-            if (path.starts_with("no_such_dir/")) { err("could not write file") } else { ok() }
+            if (path.starts_with("no_such_dir/")) { Err("could not write file") } else { Ok() }
         },
     } {
         // ok() on a writable path.
         match (write_to("rt.txt", "ok")) {
-            ok => assert(true),
-            err(..) => assert(false),
+            Ok => assert(true),
+            Err(..) => assert(false),
         };
         // err(message) when the directory doesn't exist.
         match (write_to("no_such_dir/x.txt", "data")) {
-            ok => assert(false),
-            err(e) => assert(e == "could not write file"),
+            Ok => assert(false),
+            Err(e) => assert(e == "could not write file"),
         };
     };
     assert(written == ["rt.txt=ok", "no_such_dir/x.txt=data"]); // both attempts reached the shim
@@ -38,7 +38,7 @@ fn main() !prints !write_files {
     print(to_str(write_string_to_file("nope/out.txt", "x"))); // err("...")
 }
 --- stdout ---
-ok()
-err("could not write file")
+Ok()
+Err("could not write file")
 --- expect file: out.txt ---
 round trip

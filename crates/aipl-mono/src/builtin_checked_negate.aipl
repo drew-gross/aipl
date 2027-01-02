@@ -1,6 +1,6 @@
 import { checked_sub, equal as ==, wrapping_sub } from builtins;
 
-# `some(-x)` when the negation fits in the type, and `none` when it does not: the smallest value of
+# `Some(-x)` when the negation fits in the type, and `None` when it does not: the smallest value of
 # a signed type, whose negation is one past the largest, and any nonzero value of an unsigned type.
 pub fn checked_negate<T: int>(self: T) -> T? {
     // Zero is `x - x`: a generic body has no way to write a literal of `T`.
@@ -11,15 +11,15 @@ pub fn checked_negate<T: int>(self: T) -> T? {
     assert(checked_negate(0)? == 0);
     assert(5.checked_negate()? == -5);
     assert(checked_negate(9223372036854775807)? == -9223372036854775807);
-    assert(checked_negate(-9223372036854775808) == none);
+    assert(checked_negate(-9223372036854775808) == None);
 
     // An unsigned type can only negate zero.
     let zero: u8 = 0;
     let one: u8 = 1;
     assert(checked_negate(zero)? == 0);
-    assert(checked_negate(one) == none);
+    assert(checked_negate(one) == None);
     let min: i8 = -128;
     let high: i8 = 127;
-    assert(checked_negate(min) == none);
+    assert(checked_negate(min) == None);
     assert(checked_negate(high)? == -127);
 })

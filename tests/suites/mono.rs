@@ -143,7 +143,7 @@ fn a_calls_type_arguments_follow_from_its_parts() {
              set xs.extend([3, 4]);
              let words = \"ab\".starts_with(\"a\");
              let kept = xs.map(|x| x + 1).filter(|x| x == 3);
-             let found = some(kept.len());
+             let found = Some(kept.len());
              if (words && found.is_some()) { 1 } else { 0 }
          }";
     let prog = aipl::loader::load_program_sources(&[("./main.aipl", src)]).expect("load");
@@ -283,7 +283,7 @@ fn inline_keeps_a_try() {
     // body that uses one is still a call.
     let names = inlined_names(
         "import { value_or } from builtins;
-         fn first(xs: i64[]) -> i64? { let x = xs[0]?; some(x) }
+         fn first(xs: i64[]) -> i64? { let x = xs[0]?; Some(x) }
          fn main() -> i64 { first([1]).value_or(0) }",
     );
     assert!(names.contains(&"first".to_string()), "got {names:?}");
@@ -382,7 +382,7 @@ fn any_optional_instances_per_inner_type() {
     let names = mono_names(
         "import { wrapping_add as + } from builtins;
          fn g(x: any?) -> i64 { 0 }
-         fn main() -> i64 { g(some(1)) + g(some('a')) }",
+         fn main() -> i64 { g(Some(1)) + g(Some('a')) }",
     );
     assert_eq!(names, vec!["g$char", "g$i64", "main"]);
 }
@@ -393,7 +393,7 @@ fn each_any_param_is_an_independent_type_variable() {
     // independently and need not agree; the instance is named with both.
     let names = mono_names(
         "fn h(xs: any[], x: any?) -> i64 { 0 }
-         fn main() -> i64 { h([1, 2], some('a')) }",
+         fn main() -> i64 { h([1, 2], Some('a')) }",
     );
     assert_eq!(names, vec!["h$i64$char", "main"]);
 }
@@ -414,7 +414,7 @@ fn named_type_param_unifies_across_uses() {
     // `value_or<T>(s: T?, d: T)` — both uses of T resolve to one instance.
     let names = mono_names(
         "fn value_or<T: any>(s: T?, d: T) -> T { d }
-         fn main() -> i64 { value_or(some(1), 2) }",
+         fn main() -> i64 { value_or(Some(1), 2) }",
     );
     assert_eq!(names, vec!["main", "value_or$i64"]);
 }
@@ -423,7 +423,7 @@ fn named_type_param_unifies_across_uses() {
 fn named_type_param_distinct_instances_per_type() {
     let names = mono_names(
         "fn value_or<T: any>(s: T?, d: T) -> T { d }
-         fn main() -> i64 { value_or(some('a'), 'b'); value_or(some(1), 2) }",
+         fn main() -> i64 { value_or(Some('a'), 'b'); value_or(Some(1), 2) }",
     );
     assert_eq!(names, vec!["main", "value_or$char", "value_or$i64"]);
 }
@@ -434,7 +434,7 @@ fn named_type_param_inferred_from_other_argument() {
     // like any other: `T` is `i64`, and the instance is the ordinary one.
     let names = mono_names(
         "fn value_or<T: any>(s: T?, d: T) -> T { d }
-         fn main() -> i64 { value_or(none, 5) }",
+         fn main() -> i64 { value_or(None, 5) }",
     );
     assert_eq!(names, vec!["main", "value_or$i64"]);
 }
@@ -481,7 +481,7 @@ fn concrete_arg_gives_the_literal_its_width() {
     // concrete int parameter still works" requirement, made executable.
     let names = mono_names(
         "fn value_or<T: any>(s: T?, d: T) -> T { d }
-         fn main() -> i64 { let n: u8? = none; value_or(n, 0); 0 }",
+         fn main() -> i64 { let n: u8? = None; value_or(n, 0); 0 }",
     );
     assert_eq!(names, vec!["main", "value_or$u8"]);
 }
@@ -515,8 +515,8 @@ fn empty_array_arg_is_an_array_of_the_default_type() {
 fn none_literal_is_an_optional_of_the_default_type() {
     // A bare `none` nothing constrains is an `i64?`, so `any?` is instantiated at `i64`.
     let names = mono_names(
-        "fn is_present(x: any?) -> bool { match (x) { some(v) => true, none => false } }
-         fn main() -> i64 { if (is_present(none)) { 1 } else { 0 } }",
+        "fn is_present(x: any?) -> bool { match (x) { Some(v) => true, None => false } }
+         fn main() -> i64 { if (is_present(None)) { 1 } else { 0 } }",
     );
     assert_eq!(names, vec!["is_present$i64", "main"]);
 }
@@ -536,7 +536,7 @@ fn empty_and_none_in_separate_any_params_are_independent() {
     // Two anonymous `any` params are independent type variables, each settling on the default.
     let names = mono_names(
         "fn h(xs: any[], x: any?) -> i64 { 0 }
-         fn main() -> i64 { h([], none) }",
+         fn main() -> i64 { h([], None) }",
     );
     assert_eq!(names, vec!["h$i64$i64", "main"]);
 }
@@ -567,12 +567,12 @@ fn loading_a_program_twice_names_everything_alike() {
     let src =
         "import { is_err_and, map_err, map_ok, value_or, value_or_err } from builtins;\nimport { sort_by } from lists;
                fn main() -> i64 {
-                   let r = ok(1);
+                   let r = Ok(1);
                    r.map_err(|e| e).map_ok(|v| v);
                    r.is_err_and(|e| e);
-                   value_or_err(none, \"x\");
+                   value_or_err(None, \"x\");
                    sort_by([1], |x| x);
-                   value_or(none, 0)
+                   value_or(None, 0)
                }";
     let load = || {
         let program = aipl::loader::load_program_sources(&[("./main.aipl", src)]).expect("load");

@@ -2688,7 +2688,7 @@ pub extern "C" fn aipl_test_fail_none() {
     let label = test_report_label();
     if !label.is_null() {
         print_fail_header(label);
-        out_bytes(b"  `?` propagated a `none`");
+        out_bytes(b"  `?` propagated a `None`");
         out_site();
         out_bytes(b"\n");
     }

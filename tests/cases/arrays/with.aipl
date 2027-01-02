@@ -1,5 +1,5 @@
 # `with` replaces one element of an array, as a new array: `xs.with(i, v)` is
-# `some(copy)` when `i` is in range and `none` when it is not. Arrays have no
+# `Some(copy)` when `i` is in range and `None` when it is not. Arrays have no
 # element assignment because a write past the end has nowhere to go; this is the
 # version that answers.
 #
@@ -17,9 +17,9 @@ fn basics() {}.test({
     assert([1, 2, 3].with(0, 9)? == [9, 2, 3]);
     assert([1, 2, 3].with(2, 9)? == [1, 2, 9]);
     // Past the end, and an empty receiver: nothing to replace.
-    assert([1, 2, 3].with(3, 9) == none);
-    assert([1, 2, 3].with(100, 9) == none);
-    assert([1, 2][..0].with(0, 9) == none);
+    assert([1, 2, 3].with(3, 9) == None);
+    assert([1, 2, 3].with(100, 9) == None);
+    assert([1, 2][..0].with(0, 9) == None);
     assert(with([1, 2], 0, 7)? == [7, 2]); // free-call form
     // The receiver is not changed.
     let xs = [1, 2, 3];
@@ -34,7 +34,7 @@ fn other_elements() {}.test({
     assert([[1], [2, 3]].with(0, [7, 8])? == [[7, 8], [2, 3]]);
     assert([true, false, true].with(1, true)? == [true, true, true]);
     assert([true, true, true].with(2, false)? == [true, true, false]);
-    assert([true, false].with(2, true) == none);
+    assert([true, false].with(2, true) == None);
     let narrow: u8[] = [1, 2, 3];
     assert(narrow.with(1, 200)? == [1, 200, 3]);
     assert([Mark(1), Blank].with(1, Mark(2))? == [Mark(1), Mark(2)]);
@@ -74,8 +74,8 @@ test({
         print(to_str(xs));
     };
     assert(out == """
-        some([10, 99, 30])
-        none
+        Some([10, 99, 30])
+        None
         [1, 20, 30]
         [10, 20, 30]
 

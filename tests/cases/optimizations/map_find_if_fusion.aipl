@@ -63,9 +63,9 @@ fn first_big_twice(xs: i64[]) -> str {
 
 test({
     let xs = many();
-    assert(`{first_big(xs)}` == "some(10)");
-    assert(first_big_twice(xs) == "some(10) some(2000)");
-    assert(`{[1, 2].map(stepped).find_if(|y| 99 < y)}` == "none");
+    assert(`{first_big(xs)}` == "Some(10)");
+    assert(first_big_twice(xs) == "Some(10) Some(2000)");
+    assert(`{[1, 2].map(stepped).find_if(|y| 99 < y)}` == "None");
 })
 --- report ---
 allocations       9

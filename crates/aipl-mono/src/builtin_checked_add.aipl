@@ -1,6 +1,6 @@
 import { equal as ==, saturating_add, wrapping_add } from builtins;
 
-# `some(a + b)` when the sum fits in the type, and `none` when it does not. It is the third answer
+# `Some(a + b)` when the sum fits in the type, and `None` when it does not. It is the third answer
 # to overflow beside `wrapping_add` (wraps) and `saturating_add` (stops at the end of the range),
 # for a caller that wants to branch on it.
 #
@@ -9,7 +9,7 @@ import { equal as ==, saturating_add, wrapping_add } from builtins;
 # and saturates to the end of it, and those are never the same value.
 pub fn checked_add<T: int>(self: T, b: T) -> T? {
     let wrapped = wrapping_add(self, b);
-    if (wrapped == saturating_add(self, b)) { some(wrapped) } else { none }
+    if (wrapped == saturating_add(self, b)) { Some(wrapped) } else { None }
 }.test({
     assert(checked_add(1, 2)? == 3);
     assert(checked_add(-5, 3)? == -2);
@@ -17,8 +17,8 @@ pub fn checked_add<T: int>(self: T, b: T) -> T? {
 
     // The ends of `i64`.
     assert(checked_add(9223372036854775806, 1)? == 9223372036854775807);
-    assert(checked_add(9223372036854775807, 1) == none);
-    assert(checked_add(-9223372036854775808, -1) == none);
+    assert(checked_add(9223372036854775807, 1) == None);
+    assert(checked_add(-9223372036854775808, -1) == None);
     assert(checked_add(-9223372036854775808, 9223372036854775807)? == -1);
 
     // Another width, signed and unsigned.
@@ -26,10 +26,10 @@ pub fn checked_add<T: int>(self: T, b: T) -> T? {
     let more: u8 = 55;
     let one: u8 = 56;
     assert(checked_add(high, more)? == 255);
-    assert(checked_add(high, one) == none);
+    assert(checked_add(high, one) == None);
     let low: i8 = -100;
     let lower: i8 = -29;
-    assert(checked_add(low, lower) == none);
+    assert(checked_add(low, lower) == None);
     let still: i8 = -28;
     assert(checked_add(low, still)? == -128);
 })

@@ -14,11 +14,11 @@ import {
 } from builtins;
 
 fn safe_add(a: i64, b: i64, allow_neg: bool) -> i64!str {
-    if (!allow_neg && (a < 0 || b < 0)) { return err("negative"); };
-    ok(a + b)
+    if (!allow_neg && (a < 0 || b < 0)) { return Err("negative"); };
+    Ok(a + b)
 }
 
-fn describe_result(r: i64!str) -> str { if (let ok(v) = r) { to_str(v) } else { "error" } }
+fn describe_result(r: i64!str) -> str { if (let Ok(v) = r) { to_str(v) } else { "error" } }
 
 fn greet(name: str) -> str {
     if (let "world" = name) { "hello, world!" } else { `hi, {name}` }

@@ -25,7 +25,7 @@ test({
         print(to_str(at(0, 3).is_in_bounds_of(grid)));
         print(to_str((1, 1).is_in_bounds_of(grid)));
         // Agrees with indexing.
-        print(to_str(grid[at(0, 3)] == none));
+        print(to_str(grid[at(0, 3)] == None));
     };
     assert(out == """
         true

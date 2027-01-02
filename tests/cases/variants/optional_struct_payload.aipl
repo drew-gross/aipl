@@ -14,7 +14,7 @@ variant Aaa = Nothing | Has(Zzz?, i64, str)
 // Opaque so the constructor survives known-constructor elimination and the
 // payload is really read back out of the variant's storage.
 fn build(n: i64) -> Aaa {
-    if (n > 0) { Has(some(Zzz { p: 22, q: 33, r: heap_str("inner") }), 99, "tl") } else { Nothing }
+    if (n > 0) { Has(Some(Zzz { p: 22, q: 33, r: heap_str("inner") }), 99, "tl") } else { Nothing }
 }.test({
     match (build(1)) {
         Nothing => assert(false),

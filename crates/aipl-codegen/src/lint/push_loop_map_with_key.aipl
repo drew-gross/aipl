@@ -98,10 +98,10 @@ pub fn push_loop_map_with_key(Function { body }) -> LintHit[] {
 
 # `self` as the advice for the loop it is, when it pushes one value for each key and value.
 fn map_with_key_hit(self: SeededLoop) -> LintHit? {
-    let some(key) = self.index else { return none; };
+    let Some(key) = self.index else { return None; };
     let guard = self.accumulation(Push)?.guard;
-    if (guard.is_some() || self.iterable.kind.is_case::<Range>()) { return none; };
-    some(self.pipeline_hit(
+    if (guard.is_some() || self.iterable.kind.is_case::<Range>()) { return None; };
+    Some(self.pipeline_hit(
         "filled by this loop and nothing else",
         "",
         [(MapWithKey, `(|{key}, {self.variable}| ..)`)],

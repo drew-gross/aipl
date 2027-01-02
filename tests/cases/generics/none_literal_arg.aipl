@@ -1,8 +1,8 @@
-# A bare `none` passed to an `any?` parameter pins nothing: no argument names
+# A bare `None` passed to an `any?` parameter pins nothing: no argument names
 # the payload type, and none ever can. So the instance doesn't take the
 # parameter at all — monomorphization drops it (marking the instance `$dn0`)
-# and the body declares the `none` itself, which is all the caller was passing.
-# `match` over it always takes the `none` arm.
+# and the body declares the `None` itself, which is all the caller was passing.
+# `match` over it always takes the `None` arm.
 #
 # This case asserts the *behaviour* — that the call still answers `false`. It
 # cannot see the parameter being dropped: the instance is single-use, so
@@ -14,9 +14,9 @@ import { equal as == } from builtins;
 
 fn is_present(x: any?) -> bool {
     match (x) {
-        some(..) => true,
-        none => false,
+        Some(..) => true,
+        None => false,
     }
 }.test({
-    assert(is_present(none) == false);
+    assert(is_present(None) == false);
 })

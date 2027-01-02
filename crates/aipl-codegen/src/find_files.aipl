@@ -4,21 +4,21 @@
 import { equal as ==, list_files } from builtins;
 import { ends_with, filter, is_empty, sort } from lists;
 
-# Every file at or below `dir` whose path ends with `ext`, sorted. `err(..)` if
+# Every file at or below `dir` whose path ends with `ext`, sorted. `Err(..)` if
 # the tree can't be walked at all — see the `list_files` builtin.
 pub fn find_files(
     # The directory walked.
     dir: str,
     # What a path must end with.
     ext: str,
-) !list_files -> str[]!Error { ok(with_extension(list_files(dir)?, ext)) }.test({
+) !list_files -> str[]!Error { Ok(with_extension(list_files(dir)?, ext)) }.test({
     // `list_files` is the disk-touching half, so a stand-in answers for it; the
     // end-to-end walk is `tests/cases/files/list_files.aipl`.
-    shim list_files { list_files = |dir| err("could not list files") } {
-        assert(find_files("no_such_dir_xyz_12345", ".aipl") == err("could not list files"));
+    shim list_files { list_files = |dir| Err("could not list files") } {
+        assert(find_files("no_such_dir_xyz_12345", ".aipl") == Err("could not list files"));
     };
-    shim list_files { list_files = |dir| ok(["b/x.aipl", "a.txt", "a.aipl"]) } {
-        assert(find_files("anywhere", ".aipl") == ok(["a.aipl", "b/x.aipl"]));
+    shim list_files { list_files = |dir| Ok(["b/x.aipl", "a.txt", "a.aipl"]) } {
+        assert(find_files("anywhere", ".aipl") == Ok(["a.aipl", "b/x.aipl"]));
     };
 })
 

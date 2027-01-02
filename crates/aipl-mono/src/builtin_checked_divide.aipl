@@ -9,7 +9,7 @@ import {
     wrapping_sub,
 } from builtins;
 
-# `some(a / b)` when there is a quotient in the type, and `none` when there is not: a zero divisor,
+# `Some(a / b)` when there is a quotient in the type, and `None` when there is not: a zero divisor,
 # or the smallest value of a signed type divided by `-1`, whose quotient is one past the largest.
 # `saturating_divide` answers `MAX` for both, so a caller that must tell them from a true `MAX` asks
 # this.
@@ -25,9 +25,9 @@ pub fn checked_divide<T: int>(self: T, b: T) -> T? {
         wrapping_mul(quotient, b),
         saturating_remainder(self, b),
     ) == self) {
-        some(quotient)
+        Some(quotient)
     } else {
-        none
+        None
     }
 }.test({
     assert(checked_divide(7, 2)? == 3);
@@ -37,9 +37,9 @@ pub fn checked_divide<T: int>(self: T, b: T) -> T? {
     assert(checked_divide(0, 5)? == 0);
 
     // No quotient: a zero divisor, even for a zero dividend, and `MIN / -1`.
-    assert(checked_divide(7, 0) == none);
-    assert(checked_divide(0, 0) == none);
-    assert(checked_divide(-9223372036854775808, -1) == none);
+    assert(checked_divide(7, 0) == None);
+    assert(checked_divide(0, 0) == None);
+    assert(checked_divide(-9223372036854775808, -1) == None);
     assert(checked_divide(-9223372036854775808, 1)? == -9223372036854775808);
     assert(checked_divide(9223372036854775807, -1)? == -9223372036854775807);
     assert(checked_divide(-9223372036854775808, 2)? == -4611686018427387904);
@@ -49,8 +49,8 @@ pub fn checked_divide<T: int>(self: T, b: T) -> T? {
     let two: u8 = 2;
     let zero: u8 = 0;
     assert(checked_divide(big, two)? == 127);
-    assert(checked_divide(big, zero) == none);
+    assert(checked_divide(big, zero) == None);
     let min: i8 = -128;
     let minus_one: i8 = -1;
-    assert(checked_divide(min, minus_one) == none);
+    assert(checked_divide(min, minus_one) == None);
 })

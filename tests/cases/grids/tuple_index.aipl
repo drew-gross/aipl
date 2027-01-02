@@ -26,11 +26,11 @@ test({
         print(to_str(row_of((7, 8))));
         // They flex in an array being compared, and as a default.
         print(to_str([at(0, 1), at(2, 3)] == [(0, 1), (2, 3)]));
-        let none_at: (u64, u64)? = none;
+        let none_at: (u64, u64)? = None;
         print(to_str(none_at.value_or((4, 5))));
         print(to_str(grid[cell]));
         print(to_str(grid[at(0, 1)]));
-        // Off the grid is `none`, as with two indexes.
+        // Off the grid is `None`, as with two indexes.
         print(to_str(grid[at(2, 0)]));
         set grid[cell] = 30 else {};
         set grid[at(5, 5)] = 9 else {
@@ -39,14 +39,14 @@ test({
         print(to_str(grid));
     };
     assert(out == """
-        some(4)
-        some(1)
+        Some(4)
+        Some(1)
         7
         true
         (4, 5)
-        some(3)
-        some(2)
-        none
+        Some(3)
+        Some(2)
+        None
         missed
         [[1, 2], [30, 4]]
 

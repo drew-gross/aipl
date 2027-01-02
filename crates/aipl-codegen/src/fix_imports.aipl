@@ -53,8 +53,8 @@ struct Edit { start: u64, end: u64, text: str }
 pub fn without_unused_imports(src: str) -> str {
     let (code, sections) = split_test_sections(src);
     match (aipl_parse_surface_file(code)) {
-        err(..) => src,
-        ok(parsed) => {
+        Err(..) => src,
+        Ok(parsed) => {
             let unused = parsed.program.hoist_test_fns().resolve_callees().unused_names();
             let kept_lines = parsed.allows.map(|marker| code.line_of(marker.start)).to_set();
             let edits = parsed.program.items
@@ -114,9 +114,9 @@ struct Plan { edit: Edit, moved: Moved[], at: u64 }
 # The library `self` is written from, when it is one of the builtin libraries.
 fn builtin_library(self: ImportSource) -> str? {
     match (self) {
-        Path(..) => none,
-        Builtins => some("builtins"),
-        Library(named) => some(named),
+        Path(..) => None,
+        Builtins => Some("builtins"),
+        Library(named) => Some(named),
     }
 }
 
@@ -124,8 +124,8 @@ fn builtin_library(self: ImportSource) -> str? {
 # does not hold it: a name its library spells, or a type or case its source exports, stays where it
 # is.
 fn holder(library: str, name: str) -> str? {
-    if (builtin_imported(library, name) != none || builtin_exporting(library, name) != none) {
-        return none;
+    if (builtin_imported(library, name) != None || builtin_exporting(library, name) != None) {
+        return None;
     };
     library_holding(name).filter(|holding| holding != library)
 }
@@ -152,7 +152,7 @@ fn planned(self: Import, src: str) -> Plan? {
     let Import(ImportDecl { source_span }) = self;
     let moved = self.moving(src);
     let edit = self.removal(src, moved$local.to_set(), #{})?;
-    some(Plan { edit, moved, at: src.statement_end(source_span.end) })
+    Some(Plan { edit, moved, at: src.statement_end(source_span.end) })
 }
 
 # The entries of `self` that move to `to`, as an import's list spells them.
@@ -167,7 +167,7 @@ fn append_point(self: Import[], library: str) -> u64? {
 }
 
 fn append_point_in(self: Import(ImportDecl { names, source }), library: str) -> u64? {
-    if (source.builtin_library() != some(library)) { return none; };
+    if (source.builtin_library() != Some(library)) { return None; };
     names.last()$extent()$end
 }
 
@@ -178,8 +178,8 @@ fn append_point_in(self: Import(ImportDecl { names, source }), library: str) -> 
 pub fn with_imports_moved(src: str) -> str {
     let (code, sections) = split_test_sections(src);
     match (aipl_parse_surface_file(code)) {
-        err(..) => src,
-        ok(parsed) => {
+        Err(..) => src,
+        Ok(parsed) => {
             let imports = parsed.program.items.collect_arms::<Import>();
             let plans = imports$planned(code).collect_some();
             let moved = plans$moved.join();
@@ -193,7 +193,7 @@ pub fn with_imports_moved(src: str) -> str {
                 )
                 .collect_some();
             let written = destinations
-                .filter(|to| imports.append_point(to) == none)
+                .filter(|to| imports.append_point(to) == None)
                 .map(|to| `import \{ {moved.entries_for(to)} \} from {to};\n`)
                 .join(sep="");
             let at = plans.last()$at.value_or(code.len());
@@ -275,15 +275,15 @@ fn removal(
     );
     let first = names[0]?.name.span.start;
     let last = names[names.len() - 1]?.extent().end;
-    if (kept.len() == names.len() || src[first..last].has_comment()) { return none; };
+    if (kept.len() == names.len() || src[first..last].has_comment()) { return None; };
     if (kept.is_empty()) {
-        return some(Edit {
+        return Some(Edit {
             start: src.import_start(first),
             end: src.statement_end(source_span.end),
             text: "",
         });
     };
-    some(Edit {
+    Some(Edit {
         start: first,
         end: last,
         text: kept.map(|entry| src[entry.extent()]).join(sep=", "),

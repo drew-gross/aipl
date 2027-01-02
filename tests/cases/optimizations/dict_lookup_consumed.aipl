@@ -1,5 +1,5 @@
 # A dict lookup that is destructured on the spot (`match`, `?`, `value_or`, `is_some_and`,
-# `== some(..)`) is one test of whether the key is bound and, where it is, a read of the
+# `== Some(..)`) is one test of whether the key is bound and, where it is, a read of the
 # value: the optional `get` would build is never built. A lookup whose dict is a temporary
 # keeps building it, since the address it would test is gone with the temporary.
 
@@ -23,8 +23,8 @@ fn table() -> #{str: Entry} {
 
 fn tag_count(entries: #{str: Entry}, key: str) -> u64 {
     match (entries.get(key)) {
-        some(entry) => entry.tags.len(),
-        none => 0, #[allow]
+        Some(entry) => entry.tags.len(),
+        None => 0, #[allow]
     }
 }.test({
     assert(tag_count(table(), "a") == 2);
@@ -46,7 +46,7 @@ fn has_tags(entries: #{str: Entry}, key: str) -> bool {
 })
 
 fn is_named(entries: #{str: Entry}, key: str, name: str) -> bool {
-    entries.get(key)$name == some(name)
+    entries.get(key)$name == Some(name)
 }.test({
     assert(is_named(table(), "a", "alpha"));
     assert(!is_named(table(), "a", "beta"));
@@ -58,16 +58,16 @@ fn first_tag(entries: #{str: Entry}, key: str) -> str? {
     tags.first()
 }.test({
     assert(first_tag(table(), "a")? == "x");
-    assert(first_tag(table(), "b") == none);
-    assert(first_tag(table(), "c") == none);
+    assert(first_tag(table(), "b") == None);
+    assert(first_tag(table(), "c") == None);
 })
 
 # The value read out is a copy: writing the dict afterwards leaves it as it was.
 fn tags_before_write(table: #{str: Entry}, key: str) -> u64 {
     mut entries = table;
     let before = match (entries.get(key)) {
-        some(entry) => entry.tags,
-        none => [], #[allow]
+        Some(entry) => entry.tags,
+        None => [], #[allow]
     };
     set entries.insert_key(key, Entry { name: "replaced", tags: [] });
     before.len()
@@ -79,8 +79,8 @@ fn tags_before_write(table: #{str: Entry}, key: str) -> u64 {
 # A dict that is a temporary is not a place the address can outlive, so this lookup is not opened.
 fn temporary_dict(key: str) -> u64 {
     match (table().get(key)) {
-        some(entry) => entry.tags.len(),
-        none => 0, #[allow]
+        Some(entry) => entry.tags.len(),
+        None => 0, #[allow]
     }
 }.test({
     assert(temporary_dict("a") == 2);

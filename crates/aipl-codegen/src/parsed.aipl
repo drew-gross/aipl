@@ -44,7 +44,7 @@ pub variant Stmt =
         otherwise: Expr,
         span: Span,
         written: WrittenNames,
-        on_error: MatchArm? = none
+        on_error: MatchArm? = None
     )
     | Assign(lhs: Expr, value: Expr, span: Span)
     | For(name: str, name_span: Span, index: str?, iterable: Expr, body: Expr, span: Span)
@@ -84,7 +84,7 @@ pub struct FnAttr {
 }
 
 # A `.test` block's contents as its production hands them up: the functions
-# declared in it, and the statement chain — `none` while nothing has followed
+# declared in it, and the statement chain — `None` while nothing has followed
 # yet, which is how `test_tail` tells "the expression before the `;` was the
 # block's value" from "the rest of the block follows".
 pub struct TestBlock { fns: Function[], body: Expr? }
@@ -94,28 +94,28 @@ pub struct TestBlock { fns: Function[], body: Expr? }
 # parser sees the sugar at all.
 pub fn resolve_body(name: str, body: ParsedBody, return_ty: SuperType?) -> Expr!ParseError {
     match (body) {
-        Block(e) => ok(e),
+        Block(e) => Ok(e),
         Construct(fields, span) => {
             let ty_name = construct_ty_name(name, return_ty, span)?;
-            ok(ConstructExpr(ty_name, fields).at(span))
+            Ok(ConstructExpr(ty_name, fields).at(span))
         },
     }
 }.test({
-    assert(resolve_body("f", Block(num(1)), none)?.show_expr() == "1");
+    assert(resolve_body("f", Block(num(1)), None)?.show_expr() == "1");
     let fields = [FieldInit { name: "x", value: num(1) }];
     let shorthand = Construct(fields, 0..0);
-    assert(resolve_body("f", shorthand, some(Named("P")))?.show_expr() == "P { x: 1 }");
+    assert(resolve_body("f", shorthand, Some(Named("P")))?.show_expr() == "P { x: 1 }");
     // A generic return contributes its base name.
     assert(
         resolve_body(
             "f",
             shorthand,
-            some(Generic("Pair", [Named("T")])),
+            Some(Generic("Pair", [Named("T")])),
         )?.show_expr() == "Pair { x: 1 }",
     );
     // No return type, or one that is not a struct, has nothing to name.
-    assert(resolve_body("f", shorthand, none).is_err_and(|e| e.span == 0..0));
-    assert(resolve_body("f", shorthand, some(Unit)).is_err_and(|e| e.span == 0..0));
+    assert(resolve_body("f", shorthand, None).is_err_and(|e| e.span == 0..0));
+    assert(resolve_body("f", shorthand, Some(Unit)).is_err_and(|e| e.span == 0..0));
 })
 
 # The shorthand names no type, so the return type has to. A generic return
@@ -126,9 +126,9 @@ fn construct_ty_name(name: str, return_ty: SuperType?, span: Span) -> str!ParseE
         message: `fn "{name}": a \`\{ field: value, .. \}\` body needs a struct return type to name, but this function declares no return type; add \`-> Struct\`, or give the literal its type`,
         span,
     })?;
-    if (let Named(n) = declared) { return ok(n); };
-    if (let Generic(base, _) = declared) { return ok(base); };
-    err(ParseError {
+    if (let Named(n) = declared) { return Ok(n); };
+    if (let Generic(base, _) = declared) { return Ok(base); };
+    Err(ParseError {
         message: `fn "{name}": a \`\{ field: value, .. \}\` body needs a struct return type to name, but this function returns {declared.type_text()}; give the literal its type, or return a struct`,
         span,
     })

@@ -3,7 +3,7 @@
 # `i64` — fixing the literal at 64 bits for good — the function is
 # monomorphized once per literal value, with the literal inlined into the body
 # in place of the parameter. That is the same bow-out an empty `[]` or a bare
-# `none` argument takes (see `empty_array_arg` / `none_literal_arg`), for the
+# `None` argument takes (see `empty_array_arg` / `none_literal_arg`), for the
 # same reason: the argument names no type the instance can't supply itself.
 #
 # The instance names are not observable from a case file — post-mono inlining

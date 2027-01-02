@@ -22,7 +22,7 @@ test({
         print(to_str(r.starts_with("Hello"))); // true
         print(to_str(r.ends_with("world!"))); // true
         print(to_str(len(r))); // 18  (stored at the root)
-        print(to_str(r[0] == some('H'))); // true  (indexing walks to the index)
+        print(to_str(r[0] == Some('H'))); // true  (indexing walks to the index)
     };
     assert(out == """
         true

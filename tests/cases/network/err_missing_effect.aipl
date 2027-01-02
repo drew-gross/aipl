@@ -5,8 +5,8 @@ import { http_get } from network;
 
 fn subject() !prints {
     match ("http://localhost/".http_get()) {
-        ok(r) => print(r.body),
-        err(e) => print(e),
+        Ok(r) => print(r.body),
+        Err(e) => print(e),
     };
 }
 --- check --compile ---

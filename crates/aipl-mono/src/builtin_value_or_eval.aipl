@@ -8,18 +8,18 @@ import { push } from lists;
 # fallback makes a pure call and one that prints makes a call that prints.
 pub fn value_or_eval<T: any, E: effects>(self: T?, fallback: () !E -> T) !E -> T {
     match (self) {
-        some(v) => v,
-        none => fallback(),
+        Some(v) => v,
+        None => fallback(),
     }
 }.test({
-    assert(some(5).value_or_eval(|| 9) == 5);
-    assert(none.value_or_eval(|| 9) == 9);
-    assert(some("here").value_or_eval(|| "fallback") == "here");
-    assert(none.value_or_eval(|| "fallback") == "fallback");
+    assert(Some(5).value_or_eval(|| 9) == 5);
+    assert(None.value_or_eval(|| 9) == 9);
+    assert(Some("here").value_or_eval(|| "fallback") == "here");
+    assert(None.value_or_eval(|| "fallback") == "fallback");
 
     // A fallback that is not run is not evaluated: it would fail the assertion if it were.
     assert(
-        some(1).value_or_eval(|| {
+        Some(1).value_or_eval(|| {
             assert(false);
             2
         }) == 1,
@@ -27,10 +27,10 @@ pub fn value_or_eval<T: any, E: effects>(self: T?, fallback: () !E -> T) !E -> T
 
     // A captured value.
     let base = 40;
-    assert(none.value_or_eval(|| base + 2) == 42);
+    assert(None.value_or_eval(|| base + 2) == 42);
 
     // A named function.
-    assert(none.value_or_eval(forty_two) == 42);
+    assert(None.value_or_eval(forty_two) == 42);
 
     // The effects of the fallback are the call's: a shimmed `print` records it.
     mut seen: str[] = [];
@@ -43,7 +43,7 @@ pub fn value_or_eval<T: any, E: effects>(self: T?, fallback: () !E -> T) !E -> T
         },
     } {
         assert(
-            none.value_or_eval(|| {
+            None.value_or_eval(|| {
                 print("ran");
                 7
             }) == 7,

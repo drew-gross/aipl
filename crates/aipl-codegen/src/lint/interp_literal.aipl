@@ -26,9 +26,9 @@ pub fn interp_literal(self: Expr { source, kind }) -> LintHit? {
     } else if (matches (kind) { Str(..) } && !raw) {
         "string"
     } else {
-        return none;
+        return None;
     };
-    some(lint_message(message(what)))
+    Some(lint_message(message(what)))
 }.test({
     assert(lint_with_messages("fn f() -> str { `a: {'a'}` }", OfInterpolation(interp_literal))? == [
         message("char"),

@@ -1,5 +1,5 @@
 # A `k?: T` parameter's default is not a free choice: the form's whole meaning
-# is "leaving the argument out yields `none`", so any other default would be a
+# is "leaving the argument out yields `None`", so any other default would be a
 # value of `T?` that no call site can spell — supplying the parameter passes a
 # bare `T`. A parameter whose default a caller can also pass is the ordinary
 # `k: T = <default>`.

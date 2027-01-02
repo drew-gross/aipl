@@ -53,7 +53,7 @@ fn opt_styles(r: Rule?) -> i64[] { r.map(styles).value_or([]) }
 fn deep(n: i64) -> Rule {
     match (n) {
         0 => Leaf,
-        _ => Then([Many(deep(n - 1), some(deep(n - 1))), Many(deep(n - 1), none)]),
+        _ => Then([Many(deep(n - 1), Some(deep(n - 1))), Many(deep(n - 1), None)]),
     }
 }
 
@@ -70,11 +70,11 @@ test({
     // The shapes one at a time: nothing, one bare group, a group with a
     // separator, and a `Then` that only passes its children through.
     assert(
-        `{gather([Leaf])} {gather([Many(Leaf, none)])} {gather([Many(Leaf, some(Leaf))])}` == "0 1 1",
+        `{gather([Leaf])} {gather([Many(Leaf, None)])} {gather([Many(Leaf, Some(Leaf))])}` == "0 1 1",
     );
-    assert(`{gather([Then([])])} {gather([Then([Leaf, Many(Leaf, none)])])}` == "0 1");
+    assert(`{gather([Then([])])} {gather([Then([Leaf, Many(Leaf, None)])])}` == "0 1");
     // Several producers into one accumulator, and the recurrence as a series.
-    assert(`{gather([Leaf, Many(Leaf, none), Many(Leaf, none)])}` == "2");
+    assert(`{gather([Leaf, Many(Leaf, None), Many(Leaf, None)])}` == "2");
     assert(
         `{gather([deep(1)])} {gather([deep(2)])} {gather([deep(3)])} {gather([deep(4)])}` == "2 8 26 80",
     );

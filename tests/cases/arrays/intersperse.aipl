@@ -28,7 +28,7 @@ test({
 
         // Generic over the element type — the separator is an ordinary element.
         print([1, 2, 3].intersperse(0).len().to_str());
-        print(([1, 2, 3].intersperse(0)[1] == some(0)).to_str());
+        print(([1, 2, 3].intersperse(0)[1] == Some(0)).to_str());
 
         // Free-call form.
         print(intersperse([7, 8], 9).len().to_str());

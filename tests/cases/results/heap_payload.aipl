@@ -4,27 +4,27 @@
 
 import { equal as ==, print } from builtins;
 
-fn lookup(k: str) -> str!str { if (k == "x") { ok("found-x") } else { err(`missing: {k}`) } }
+fn lookup(k: str) -> str!str { if (k == "x") { Ok("found-x") } else { Err(`missing: {k}`) } }
 
 // `?` on a `str!str`: the ok `str` is unwrapped (and owned) here; an err `str`
 // is propagated to the caller. Concatenation forces fresh heap allocations.
 fn greet(k: str) -> str!str {
     let v = lookup(k)?;
-    ok(`hello {v}`)
+    Ok(`hello {v}`)
 }
 
 fn show(r: str!str) -> str {
     match (r) {
-        ok(v) => `ok({v})`,
-        err(e) => `err({e})`,
+        Ok(v) => `ok({v})`,
+        Err(e) => `err({e})`,
     }
 }.test({
     assert(show(greet("x")) == "ok(hello found-x)");
     assert(show(greet("y")) == "err(missing: y)");
 
     // Direct construction + match, no propagation.
-    assert(show(ok("a")) == "ok(a)");
-    assert(show(err("b")) == "err(b)");
+    assert(show(Ok("a")) == "ok(a)");
+    assert(show(Err("b")) == "err(b)");
 })
 
 test({

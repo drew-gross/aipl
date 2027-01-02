@@ -10,12 +10,12 @@ import { equal as ==, logical_and as &&, wrapping_increment as ++ } from builtin
 # letter ends the count).
 pub fn common_space_prefix(a: str, b: str) -> i64 {
     // Walk forward while both strings still have a space at index `i`. `s[i]`
-    // yields `some(c)` for the byte there and `none` past the end, so comparing
-    // it to `some(' ')` is true only when that index is a space on both sides —
+    // yields `Some(c)` for the byte there and `None` past the end, so comparing
+    // it to `Some(' ')` is true only when that index is a space on both sides —
     // the loop stops at the first index where either isn't a leading space, and
     // that index is the prefix length.
     mut i = 0;
-    while (a[i] == some(' ') && b[i] == some(' ')) {
+    while (a[i] == Some(' ') && b[i] == Some(' ')) {
         set i++;
     }
     i

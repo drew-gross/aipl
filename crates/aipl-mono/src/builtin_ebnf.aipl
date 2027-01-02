@@ -225,8 +225,8 @@ fn prod_line<K: variant, A: any>(p: Production<K, A>, names: str[]) -> str {
 # refuses it, since a dump is a debug rendering and should not fail.
 fn desugared<K: variant, A: any>(p: Production<K, A>) -> Production<K, A> {
     match (desugar_rule(p.rule)) {
-        ok(rule) => Production { ..p, rule },
-        err(..) => p,
+        Ok(rule) => Production { ..p, rule },
+        Err(..) => p,
     }
 }
 
@@ -257,8 +257,8 @@ fn render_rule<K: variant>(r: Rule<K>, names: str[], ctx: Ctx) -> str {
         // and the reader does not need one: the brackets are right there.
         Many(sub, min, max, sep, trailing_sep, leading_sep, nested_in, ..) => {
             let reps = match (sep) {
-                some(s) => render_list(sub, s, min, max, trailing_sep, leading_sep, names),
-                none => {
+                Some(s) => render_list(sub, s, min, max, trailing_sep, leading_sep, names),
+                None => {
                     let body = render_rule(sub, names, Item);
                     `{body}{rep_suffix(min, max)}`
                 },
@@ -298,12 +298,12 @@ fn render_rule<K: variant>(r: Rule<K>, names: str[], ctx: Ctx) -> str {
 # renders as, because it is the same rule.
 fn rep_suffix(min: u64, max: u64?) -> str {
     match (min, max) {
-        (1, some(1)) => "",
-        (0, some(1)) => "?",
-        (lo, some(hi)) => `\{{lo},{hi}\}`,
-        (0, none) => "*",
-        (1, none) => "+",
-        (lo, none) => `\{{lo},\}`,
+        (1, Some(1)) => "",
+        (0, Some(1)) => "?",
+        (lo, Some(hi)) => `\{{lo},{hi}\}`,
+        (0, None) => "*",
+        (1, None) => "+",
+        (lo, None) => `\{{lo},\}`,
     }
 }
 
@@ -371,8 +371,8 @@ fn climb_precs<K: variant>(r: Rule<K>) -> Prec[] {
         // A bracketed repetition begins with its opening bracket, so that is
         // where a climb could sit; an unbracketed one begins with its body.
         Many(sub, _, _, _, _, _, nested_in, ..) => match (nested_in) {
-            some(brackets) => first_precs([brackets.0, sub]),
-            none => climb_precs(sub),
+            Some(brackets) => first_precs([brackets.0, sub]),
+            None => climb_precs(sub),
         },
         Maybe(sub) | Expect(sub) => climb_precs(sub),
         Term(..) | Literal(..) | Named(..) | NamedIdx(..) | Refuse(..) => [],
@@ -473,7 +473,7 @@ pub fn first_sets<K: variant, A: any>(g: Grammar<K, A>) -> First<K>[]!ParseError
     // It fails only the way `link` fails.
     let r_bad: Rule<Tok> = Named("nope");
     let bad = Grammar { prods: [one("a", r_bad)] };
-    assert(first_sets(bad) == err(ParseError { message: `no rule named "nope"`, span: 0..0 }));
+    assert(first_sets(bad) == Err(ParseError { message: `no rule named "nope"`, span: 0..0 }));
 })
 
 # The fixed point itself, over an already-linked grammar. Split out because the
@@ -495,7 +495,7 @@ fn linked_first_sets<K: variant, A: any>(g: LinkedGrammar<K, A>) -> First<K>[]!P
             set sets = next;
         };
     }
-    ok(sets)
+    Ok(sets)
 }
 
 # What an arbitrary rule can begin with, given `sets` — the FIRST sets of the
@@ -512,8 +512,8 @@ fn linked_first_sets<K: variant, A: any>(g: LinkedGrammar<K, A>) -> First<K>[]!P
 # is safe here.
 pub fn rule_first<K: variant>(r: LinkedRule<K>, sets: First<K>[]) -> First<K>!ParseError {
     match (r) {
-        Term(k) => ok(First { kinds: #{k} }),
-        Literal(s) => ok(First { texts: #{s} }),
+        Term(k) => Ok(First { kinds: #{k} }),
+        Literal(s) => Ok(First { texts: #{s} }),
         // A sequence begins with its first element — and also with its second,
         // when the first can match nothing, and so on. It is nullable only when
         // every element is.
@@ -528,13 +528,13 @@ pub fn rule_first<K: variant>(r: LinkedRule<K>, sets: First<K>[]) -> First<K>!Pa
                     set acc = First { ..acc.merge(sub_first), nullable: sub_first.nullable };
                 };
             }
-            ok(acc)
+            Ok(acc)
         },
         // A choice begins with anything any alternative does, and is nullable
         // when any one is. Order does not matter here even though it matters to
         // the parse: this is what *could* start a match, not which branch takes
         // it.
-        OneOf(rs) => ok(rs.try_map(|sub| rule_first(sub, sets))?.fold(First {}, merge)),
+        OneOf(rs) => Ok(rs.try_map(|sub| rule_first(sub, sets))?.fold(First {}, merge)),
         // A separated list begins with its item, and with its separator only
         // when it allows a leading one — then the optional separator in front
         // is the sequence `sep? item`, and contributes like one.
@@ -543,20 +543,20 @@ pub fn rule_first<K: variant>(r: LinkedRule<K>, sets: First<K>[]) -> First<K>!Pa
         // Written as the sequence it is, so a nullable `open` still lets the
         // body contribute.
         Many(sub, min, _, sep, _, leading_sep, nested_in, ..) => match (nested_in) {
-            some(brackets) => rule_first(Then([brackets.0, sub, brackets.1]), sets),
-            none => {
+            Some(brackets) => rule_first(Then([brackets.0, sub, brackets.1]), sets),
+            None => {
                 let head = sep
                     .map(|s| if (leading_sep) { Then([Maybe(s), sub]) } else { sub })
                     .value_or(sub);
                 let first = rule_first(head, sets)?;
-                ok(First { ..first, nullable: first.nullable || min == 0 })
+                Ok(First { ..first, nullable: first.nullable || min == 0 })
             },
         },
-        Maybe(sub) => ok(First { ..rule_first(sub, sets)?, nullable: true }),
+        Maybe(sub) => Ok(First { ..rule_first(sub, sets)?, nullable: true }),
         // It begins with what its rule does, and is nullable for a different
         // reason than `Maybe`: where the rule is missing it still matches, with
         // nothing consumed. So whatever follows it can begin the sequence too.
-        Expect(sub) => ok(First { ..rule_first(sub, sets)?, nullable: true }),
+        Expect(sub) => Ok(First { ..rule_first(sub, sets)?, nullable: true }),
         // A climb begins with its atom: an operator only ever appears after one.
         Climb(atom, precs) => rule_first(atom, sets),
         NamedIdx(i) => sets[i].value_or_err(ParseError {
@@ -566,7 +566,7 @@ pub fn rule_first<K: variant>(r: LinkedRule<K>, sets: First<K>[]) -> First<K>!Pa
         // A refusal begins with nothing and can match nothing: a sequence
         // that reaches one is an error, not a match, so what follows it in the
         // sequence never contributes.
-        Refuse(..) => ok(First {}),
+        Refuse(..) => Ok(First {}),
     }
 }.test({
     // The message a `rule_first` failure reports — and a distinguishable string when
@@ -574,8 +574,8 @@ pub fn rule_first<K: variant>(r: LinkedRule<K>, sets: First<K>[]) -> First<K>!Pa
     // `builtin_grammar.aipl`'s `failure_message` is the same idea over a `str!ParseError`.
     fn first_msg(r: LinkedRule<Tok>, sets: First<Tok>[]) -> str {
         match (rule_first(r, sets)) {
-            ok(f) => `unexpectedly computed: {f.show_first()}`,
-            err(e) => e.message,
+            Ok(f) => `unexpectedly computed: {f.show_first()}`,
+            Err(e) => e.message,
         }
     }
 
@@ -690,7 +690,7 @@ pub fn show_first_sets<K: variant, A: any>(g: Grammar<K, A>) -> str!ParseError {
     // One set per production, in production order — `first_sets` and
     // `prod_names` both map over `g.prods` — so the two zip.
     let sets = first_sets(g)?;
-    ok(zip(prod_names(g), sets, with=|n: str, f: First<K>| { `{n} = {f.show_first()}` }).join(
+    Ok(zip(prod_names(g), sets, with=|n: str, f: First<K>| { `{n} = {f.show_first()}` }).join(
         sep="\n",
     ))
 }.test({

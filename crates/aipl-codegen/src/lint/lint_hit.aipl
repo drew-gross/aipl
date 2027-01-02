@@ -111,7 +111,7 @@ pub struct LintHit {
     # What the code the hit points at could be written as instead. It is shown after the message, as
     # the file would write it: each call the lint made up is written under the name the file imports
     # its builtin by, and the imports it lacks are named, as for the builtins in `named`.
-    replacement: Expr? = none,
+    replacement: Expr? = None,
 }
 
 # Some text and what its message goes on to name. An operator builtin is written as its operator
@@ -170,17 +170,17 @@ pub fn at(self: LintHit, span: Span) -> LintHit {
 
 # The call `self` made up, as the builtin it calls and whether it is called as a method: what
 # decides
-# how the file can write it, since an operator has no method spelling. `none` for a call a file
+# how the file can write it, since an operator has no method spelling. `None` for a call a file
 # wrote
 # itself, which carries the name it was written under.
 fn made_call(self: Call(callee, _, written, method_style, ..)) -> (BuiltinTag, bool)? {
     let Builtin(tag) = callee.as_case::<Builtin>()?;
-    if (written.is_some()) { return none; };
-    some((tag, method_style))
+    if (written.is_some()) { return None; };
+    Some((tag, method_style))
 }.test({
     assert(Call(Builtin(Len), [ident("x")]).made_call()? == (Len, false));
     assert(Call(Builtin(Len), [ident("x")], method_style=true).made_call()? == (Len, true));
-    assert(Call(Builtin(Len), [ident("x")], name=some("size")).made_call() == none);
+    assert(Call(Builtin(Len), [ident("x")], name=Some("size")).made_call() == None);
 })
 
 # Every call in `self` that a lint made up, each once, and every projection step it made up: a step
@@ -201,7 +201,7 @@ fn made_calls(self: Expr) -> (BuiltinTag, bool)[] {
     ));
     assert(both.made_calls() == [(Union, false), (Len, true)]);
 
-    let step = expr(Projection(ident("x"), "", some([ident("y")]), step=some(Equal)));
+    let step = expr(Projection(ident("x"), "", Some([ident("y")]), step=Some(Equal)));
     assert(step.made_calls() == [(Equal, true)]);
 })
 
@@ -210,18 +210,18 @@ fn made_calls(self: Expr) -> (BuiltinTag, bool)[] {
 fn with_spellings(self: Expr, written: (BuiltinTag, bool) -> str) -> Expr {
     let rebuilt = self.map_subexprs(|child| child.with_spellings(written));
     match (rebuilt.kind) {
-        Call(Builtin(tag), args, none, method_style, kwargs, type_args) => Expr {
+        Call(Builtin(tag), args, None, method_style, kwargs, type_args) => Expr {
             ..rebuilt,
             kind: Call(
                 Builtin(tag),
                 args,
-                name=some(written(tag, method_style)),
+                name=Some(written(tag, method_style)),
                 method_style=method_style,
                 kwargs=kwargs,
                 type_args=type_args,
             ),
         },
-        Projection(receiver, _, args, type_args, some(tag), kwargs) => Expr {
+        Projection(receiver, _, args, type_args, Some(tag), kwargs) => Expr {
             ..rebuilt,
             kind: Projection(
                 receiver,
@@ -234,7 +234,7 @@ fn with_spellings(self: Expr, written: (BuiltinTag, bool) -> str) -> Expr {
         _ => rebuilt,
     }
 }.test({
-    let step = expr(Projection(ident("x"), "", some([ident("y")]), step=some(Equal)));
+    let step = expr(Projection(ident("x"), "", Some([ident("y")]), step=Some(Equal)));
     assert(step.with_spellings(|tag, method_style| "same").expr_text() == "x$same(y)");
     let made = expr(Call(Builtin(Len), [ident("x")], method_style=true));
     assert(made.with_spellings(|tag, method_style| "size").expr_text() == "x.size()");
@@ -247,25 +247,25 @@ fn with_spellings(self: Expr, written: (BuiltinTag, bool) -> str) -> Expr {
 struct Written { text: str, spellings: Spelling[] }
 
 # The text a hit's replacement adds to its message, with each call it made up written as `spell`
-# says. `none` when some call cannot be written.
+# says. `None` when some call cannot be written.
 fn written_replacement(self: Expr, spell: (BuiltinTag, bool) -> Spelling?) -> Written? {
     let needs = self.made_calls();
     let spellings = needs.map(|(tag, method_style)| spell(tag, method_style)).collect_some();
-    if (spellings.len() != needs.len()) { return none; };
+    if (spellings.len() != needs.len()) { return None; };
     let text = self
         .with_spellings(|tag, method_style| spell(tag, method_style)$text.value_or(""))
         .expr_text();
-    some(Written { text: ` — write "{text}"`, spellings })
+    Some(Written { text: ` — write "{text}"`, spellings })
 }
 
-# `self` as the hit it is for a file that writes each thing it names as `spell` says, or `none`
+# `self` as the hit it is for a file that writes each thing it names as `spell` says, or `None`
 # when some of them cannot be written: the advice is dropped.
 pub fn filled_with(self: LintHit, spell: (BuiltinTag, bool) -> Spelling?) -> FilledHit? {
     let named_spellings = self.named
         .map(|Named { builtin, by_name }| spell(builtin, by_name))
         .collect_some();
-    if (named_spellings.len() != self.named.len()) { return none; };
-    let written = if (let some(replacement) = self.replacement) {
+    if (named_spellings.len() != self.named.len()) { return None; };
+    let written = if (let Some(replacement) = self.replacement) {
         replacement.written_replacement(spell)?
     } else {
         Written { text: "", spellings: [] }
@@ -283,24 +283,24 @@ pub fn filled_with(self: LintHit, spell: (BuiltinTag, bool) -> Spelling?) -> Fil
     } else {
         ""
     };
-    some(FilledHit {
+    Some(FilledHit {
         ..hit(`{text}{self.tail}{written.text}{hint}`, self.span),
         squelchable: self.squelchable,
     })
 }.test({
     let advice = unfilled(AsCase, "write ", "(x)", 4..5);
     assert(advice.filled_with(
-        |need, by_name| some(Spelling {
+        |need, by_name| Some(Spelling {
             text: "as_case",
-            request: some(Request { library: "builtins", item: "as_case" }),
+            request: Some(Request { library: "builtins", item: "as_case" }),
         }),
     )? == hit("write as_case(x), importing `as_case` from builtins", 4..5));
     assert(advice.filled_with(
-        |need, by_name| some(Spelling { text: "isa", request: none }),
+        |need, by_name| Some(Spelling { text: "isa", request: None }),
     )? == hit("write isa(x)", 4..5));
 
     // Advice for what cannot be written is dropped.
-    assert(advice.filled_with(|need, by_name| none) == none);
+    assert(advice.filled_with(|need, by_name| None) == None);
 
     // Several missing imports read as a sentence: `a` and `b`, or `a`, `b` and `c`.
     let chain = LintHit {
@@ -314,23 +314,23 @@ pub fn filled_with(self: LintHit, spell: (BuiltinTag, bool) -> Spelling?) -> Fil
     };
     assert(
         chain.filled_with(
-            |need, by_name| some(Spelling {
+            |need, by_name| Some(Spelling {
                 text: "x",
-                request: some(Request { library: "builtins", item: "x" }),
+                request: Some(Request { library: "builtins", item: "x" }),
             }),
         )?.message == "x.x.x, importing `x` from builtins",
     );
     assert(
         chain.filled_with(
             |need, by_name| match (need) {
-                Join => some(Spelling { text: "join", request: none }),
-                Filter => some(Spelling {
+                Join => Some(Spelling { text: "join", request: None }),
+                Filter => Some(Spelling {
                     text: "filter",
-                    request: some(Request { library: "builtins", item: "filter" }),
+                    request: Some(Request { library: "builtins", item: "filter" }),
                 }),
-                _ => some(Spelling {
+                _ => Some(Spelling {
                     text: "map",
-                    request: some(Request { library: "builtins", item: "map" }),
+                    request: Some(Request { library: "builtins", item: "map" }),
                 }),
             },
         )?.message == "filter.map.join, importing `filter` and `map` from builtins",
@@ -344,16 +344,16 @@ pub fn filled_with(self: LintHit, spell: (BuiltinTag, bool) -> Spelling?) -> Fil
     };
     assert(
         pair.filled_with(
-            |need, by_name| some(Spelling {
+            |need, by_name| Some(Spelling {
                 text: "n",
-                request: some(Request { library: "builtins", item: "n" }),
+                request: Some(Request { library: "builtins", item: "n" }),
             }),
         )?.message == "a n b n c, importing `n` from builtins",
     );
 })
 
 # `self` with each thing it names written as `spelled`, the spelling a file that imports them has
-# (`none`: it imports none, and the advice names the import). For a lint's own test of the message
+# (`None`: it imports none, and the advice names the import). For a lint's own test of the message
 # it gives.
 pub fn filled_assuming(self: LintHit, spelled: str?) -> str {
     self
@@ -361,11 +361,11 @@ pub fn filled_assuming(self: LintHit, spelled: str?) -> str {
             |tag, by_name| {
                 let BuiltinEntry { import_name, library as entry_library } = BUILTINS[tag];
                 let library = entry_library.spelling();
-                some(match (spelled) {
-                    some(text) => Spelling { text, request: none },
-                    none => Spelling {
+                Some(match (spelled) {
+                    Some(text) => Spelling { text, request: None },
+                    None => Spelling {
                         text: import_name,
-                        request: some(Request { library, item: import_name }),
+                        request: Some(Request { library, item: import_name }),
                     },
                 })
             },
@@ -373,10 +373,10 @@ pub fn filled_assuming(self: LintHit, spelled: str?) -> str {
         $message
         .value_or("")
 }.test({
-    assert(unfilled(Len, "use ", "()", 0..1).filled_assuming(some("size")) == "use size()");
+    assert(unfilled(Len, "use ", "()", 0..1).filled_assuming(Some("size")) == "use size()");
     assert(
         unfilled(Len, "use ", "()", 0..1).filled_assuming(
-            none,
+            None,
         ) == "use len(), importing `len` from lists",
     );
 })
@@ -424,7 +424,7 @@ pub fn filled(self: LintHit[], items: Item[]) -> FilledHit[] {
 # What the program lint `lint` says of the program `src` parses to, as it says it. The one way the
 # program lints' `.test` blocks run a lint over source text: pass the lint function itself.
 pub fn lint_hits(src: str, lint: (ResolvedProgram) -> LintHit[]) -> LintHit[]!ParseFailure {
-    ok(lint(aipl_parse_surface_file(src)?.program.hoist_test_fns().resolve_callees()))
+    Ok(lint(aipl_parse_surface_file(src)?.program.hoist_test_fns().resolve_callees()))
 }.test({
     assert(lint_hits(
         "fn f() { }",
@@ -437,7 +437,7 @@ pub fn lint_hits(src: str, lint: (ResolvedProgram) -> LintHit[]) -> LintHit[]!Pa
 
 # [`lint_hits`], keeping only the messages.
 pub fn lint_messages(src: str, lint: (ResolvedProgram) -> LintHit[]) -> str[]!ParseFailure {
-    ok(lint_hits(src, lint)?.shown())
+    Ok(lint_hits(src, lint)?.shown())
 }.test({
     assert(lint_messages(
         "fn f() { }",
@@ -572,7 +572,7 @@ pub fn run_program_lints(self: Program, lints: ProgramLint[]) -> LintHit[] {
 # What the program lint `run` says of the program `src` parses to, as it says it. The way a program
 # lint's `.test` blocks run it: pass the lint's run, `OfConstant(constant_name)`.
 pub fn lint_program_hits(src: str, run: ProgramRun) -> LintHit[]!ParseFailure {
-    ok(
+    Ok(
         aipl_parse_surface_file(src)?.program
             .hoist_test_fns()
             .resolve_callees()
@@ -685,14 +685,14 @@ pub fn run_lints(self: Function, lints: Lint[]) -> LintHit[] {
     // A lint of tail matches is run over the `match` and `if let` expressions the function ends in,
     // and not over one that only gives a binding its value.
     assert(lint_function_messages(
-        "fn f(o: i64?) -> i64? { match (o) { some(v) => some(v), none => none } }",
+        "fn f(o: i64?) -> i64? { match (o) { Some(v) => Some(v), None => None } }",
         |function| function.run_lints([
             named("tails", OfTailMatches(|tail| [lint_message("tail")])),
         ]),
     )? == ["tail"]);
     assert(
         lint_function_messages(
-            "fn f(o: i64?) -> i64? { let y = match (o) { some(v) => some(v), none => none }; y }",
+            "fn f(o: i64?) -> i64? { let y = match (o) { Some(v) => Some(v), None => None }; y }",
             |function| function.run_lints([
                 named("tails", OfTailMatches(|tail| [lint_message("tail")])),
             ]),
@@ -775,7 +775,7 @@ pub fn unfilled_hits_of(self: Function[], lints: Lint[]) -> LintHit[] {
 # file's
 # imports decide how they are written. Every builtin counts as imported.
 pub fn lint_lints_unfilled(src: str, lints: Lint[]) -> LintHit[]!ParseFailure {
-    ok(
+    Ok(
         aipl_parse_surface_file(src)?.program
             .hoist_test_fns()
             .resolve_with_every_builtin()
@@ -787,7 +787,7 @@ pub fn lint_lints_unfilled(src: str, lints: Lint[]) -> LintHit[]!ParseFailure {
 # What `lints` report for the program `src` parses to, filled in for the imports `src` has.
 pub fn lint_lints_filled_messages(src: str, lints: Lint[]) -> str[]!ParseFailure {
     let program = aipl_parse_surface_file(src)?.program.hoist_test_fns().resolve_callees();
-    ok(program.functions().unfilled_hits_of(lints).filled(program.items)$message)
+    Ok(program.functions().unfilled_hits_of(lints).filled(program.items)$message)
 }
 
 # `self` as lints that are not in the registry: the registry's names only pick a lint out of its
@@ -819,7 +819,7 @@ pub fn lint_with_unfilled(
 
 # [`lint_with_unfilled`], shown as messages.
 pub fn lint_with_messages(src: str, runs: LintRun*) -> str[]!ParseFailure {
-    ok(lint_with_unfilled(src, runs)?.shown())
+    Ok(lint_with_unfilled(src, runs)?.shown())
 }.test({
     assert(lint_with_messages(
         "fn f() { }",
@@ -863,20 +863,20 @@ pub fn lint_function_unfilled_hits(
     lint: (Function) -> LintHit*,
 ) -> FilledHit[]!ParseFailure {
     let program = aipl_parse_surface_file(src)?.program.hoist_test_fns().resolve_callees();
-    ok(program.functions().unfilled_hits(lint).filled(program.items))
+    Ok(program.functions().unfilled_hits(lint).filled(program.items))
 }
 
 # [`lint_function_unfilled_hits`], keeping only the messages.
 pub fn lint_function_unfilled_messages(
     src: str,
     lint: (Function) -> LintHit*,
-) -> str[]!ParseFailure { ok(lint_function_unfilled_hits(src, lint)?$message) }
+) -> str[]!ParseFailure { Ok(lint_function_unfilled_hits(src, lint)?$message) }
 
 # What the function lint `lint` says of the program `src` parses to, as it says it: the
 # [`LintHit`]s, before any file's imports decide how they are written. Every builtin counts as
 # imported, so a lint's own tests are about the shape it finds and nothing about imports.
 pub fn lint_function_unfilled(src: str, lint: (Function) -> LintHit*) -> LintHit[]!ParseFailure {
-    ok(
+    Ok(
         aipl_parse_surface_file(src)?.program
             .hoist_test_fns()
             .resolve_with_every_builtin()
@@ -887,7 +887,7 @@ pub fn lint_function_unfilled(src: str, lint: (Function) -> LintHit*) -> LintHit
 
 # [`lint_function_unfilled`], shown as messages.
 pub fn lint_function_messages(src: str, lint: (Function) -> LintHit*) -> str[]!ParseFailure {
-    ok(lint_function_unfilled(src, lint)?.shown())
+    Ok(lint_function_unfilled(src, lint)?.shown())
 }
 
 # `self` as messages: each stretch of text followed by the builtin it names, written as its import

@@ -185,8 +185,8 @@ fn local_of(self: #{str: FileLocals}, path: str, name: str) -> Local? {
         },
     };
     assert(files.local_of("a", "f")$global? == "g");
-    assert(files.local_of("a", "h")$global == none);
-    assert(files.local_of("b", "f")$global == none);
+    assert(files.local_of("a", "h")$global == None);
+    assert(files.local_of("b", "f")$global == None);
 })
 
 # A variant, by its global name, with the names of its cases.
@@ -238,7 +238,7 @@ pub struct FileSource { label: str, path: str, source: str }
 struct Note { message: str, span: Span }
 
 # A problem found while loading, in `file` unless it is in none.
-pub struct Diagnostic { message: str, span: Span?, file: FileSource?, note: Note? = none }
+pub struct Diagnostic { message: str, span: Span?, file: FileSource?, note: Note? = None }
 
 # What came of trying to load a file: the file, where it could be read and parsed, and every problem
 # found in it. A file may have both.
@@ -260,7 +260,7 @@ fn tried(
 
     // The text of the file: the one the caller gave, or what is read from the disk.
     let source = match (next) {
-        Text(_, source, _) => ok(source),
+        Text(_, source, _) => Ok(source),
         // The compiler's text is the table's: no file on the disk is read for it.
         Builtin(..) => compiler_source_of(path.file_label()).value_or_err(
             "the compiler carries no source for this file",
@@ -269,8 +269,8 @@ fn tried(
     }.map_err(|message| [unreadable(path, next.imported_by(), message, results)])?;
 
     let FileResult { file as parsed_file, errors } = load_source(path, source);
-    let some(file) = parsed_file else { return err(errors); };
-    ok(Tried { file, errors })
+    let Some(file) = parsed_file else { return Err(errors); };
+    Ok(Tried { file, errors })
 }
 
 # `unembedded` with what it embeds read in, the one place a file's text comes from another file, and
@@ -286,10 +286,10 @@ fn embedded_and_checked(
     mut loaded = unembedded;
     mut errors = found;
     match (unembedded.with_embeds(project_root, data)) {
-        ok(embedded) => {
+        Ok(embedded) => {
             set loaded = embedded;
         },
-        err(problems) => {
+        Err(problems) => {
             set errors.extend(problems);
         },
     };
@@ -334,7 +334,7 @@ pub fn load_files(
     // stays file 0.
     let types_path = `{builtin_dir}/{BUILTIN_TYPES_FILE}`;
     mut builtin_paths = #{..internals$path(), types_path};
-    mut queue = [Builtin(types_path, none), ..loadable.reverse()];
+    mut queue = [Builtin(types_path, None), ..loadable.reverse()];
 
     // The files the host supplied for an `embed` to read, by path.
     let data: #{str: str} = roots
@@ -355,7 +355,7 @@ pub fn load_files(
         .map(|path| callee_implemented_in(path.file_label()))
         .collect_some()
         .to_set();
-    while (let some(next) = queue.last()) {
+    while (let Some(next) = queue.last()) {
         set queue = queue.drop_last();
 
         // A file loaded already, or one that failed to load, is skipped.
@@ -365,25 +365,25 @@ pub fn load_files(
         // A cached file is neither read nor parsed.
         let parsed = cached
             .get(path)
-            .map(|file| ok(Tried { file, errors: [] }))
+            .map(|file| Ok(Tried { file, errors: [] }))
             .value_or_eval(|| tried(next, project_root, results));
         let attempt = match (parsed) {
-            ok(Tried { file, errors }) => ok(embedded_and_checked(
+            Ok(Tried { file, errors }) => Ok(embedded_and_checked(
                 file,
                 errors,
                 project_root,
                 data,
             )),
-            err(errors) => err(errors),
+            Err(errors) => Err(errors),
         };
         set results.insert_key(
             path,
             match (attempt) {
-                ok(Tried { file, errors }) => FileResult { file: some(file), errors },
-                err(errors) => FileResult { file: none, errors },
+                Ok(Tried { file, errors }) => FileResult { file: Some(file), errors },
+                Err(errors) => FileResult { file: None, errors },
             },
         );
-        let ok(Tried { file as loaded }) = attempt else { continue; };
+        let Ok(Tried { file as loaded }) = attempt else { continue; };
         let imports = loaded.imports.collect_arms::<FromFile>();
 
         // Only a file that can be read is queued: a source the caller supplied takes its turn where
@@ -397,7 +397,7 @@ pub fn load_files(
                 ) && !dependency.written.is_absolute() && !dependency.target.leaves(),
             )
             .reverse()) {
-            let imported_by = some(ImportedBy { importer: path, written, span });
+            let imported_by = Some(ImportedBy { importer: path, written, span });
             set queue.push(if (compilers) {
                 Builtin(target, imported_by)
             } else {
@@ -422,7 +422,7 @@ pub fn load_files(
             .to_set();
         set builtin_paths.union(wanted_builtins);
         for (let path : wanted_builtins) {
-            set queue.push(Builtin(path, none));
+            set queue.push(Builtin(path, None));
         }
     }
 
@@ -434,7 +434,7 @@ pub fn load_files(
     mut errors: Diagnostic[] = [];
     for (let path, FileResult { errors as result_errors, file as result_file } : results) {
         set errors.extend(result_errors);
-        if (let some(file) = result_file) {
+        if (let Some(file) = result_file) {
             let builtin = builtin_paths.has(path);
             if (!builtin) {
                 set errors.extend(file.unprovided_imports(results, supplied, project_root));
@@ -453,43 +453,43 @@ pub fn load_files(
         let names = colliding$path;
         set errors.push(Diagnostic {
             message: `{names.oxford_join()} make the same file id, which names what each defines: rename all but one`,
-            span: none,
-            file: none,
+            span: None,
+            file: None,
         });
     }
-    if (errors.is_nonempty()) { return err(errors); };
+    if (errors.is_nonempty()) { return Err(errors); };
     mut scoped_files: ScopedFile[] = [];
     for (let file : files) {
         match (file.scoped()) {
-            ok(scoped_file) => {
+            Ok(scoped_file) => {
                 set scoped_files.push(scoped_file);
             },
-            err(found) => {
+            Err(found) => {
                 set errors.extend(found);
             },
         };
     }
-    if (errors.is_nonempty()) { return err(errors); };
+    if (errors.is_nonempty()) { return Err(errors); };
     let locals = scoped_files
         .map(|ScopedFile { file, locals }| (file.path, FileLocals { named: locals }))
         .to_dict();
     mut viewed_files: LoadedFile[] = [];
     for (let ScopedFile { file, locals as own } : scoped_files) {
         match (file.viewed(own, locals, builtin_dir)) {
-            ok(viewed_file) => match (viewed_file.operator_gated()) {
-                ok(gated) => {
+            Ok(viewed_file) => match (viewed_file.operator_gated()) {
+                Ok(gated) => {
                     set viewed_files.push(gated);
                 },
-                err(found) => {
+                Err(found) => {
                     set errors.extend(found);
                 },
             },
-            err(found) => {
+            Err(found) => {
                 set errors.extend(found);
             },
         };
     }
-    if (errors.is_nonempty()) { return err(errors); };
+    if (errors.is_nonempty()) { return Err(errors); };
     let ctor_cases: #{str: str[]} = viewed_files
         $variants
         .join()
@@ -497,11 +497,11 @@ pub fn load_files(
         .to_dict();
     // Every name a file uses is imported, a constructor named by a pattern as much as any other.
     let unimported = viewed_files$constructors_gated(ctor_cases).join();
-    if (unimported.is_nonempty()) { return err(unimported); };
-    ok(viewed_files$with_rewritten(ctor_cases))
+    if (unimported.is_nonempty()) { return Err(unimported); };
+    Ok(viewed_files$with_rewritten(ctor_cases))
 }.test({
     // Reads are what each test says they are.
-    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+    shim read_files { read_file_to_string = |path| Err(`unexpected read of {path}`) } {
         // Sources the caller supplied load in the order they were given, whoever imports them.
         let supplied = load_files(
             [
@@ -509,7 +509,7 @@ pub fn load_files(
                 Text("./lib.aipl", "pub fn f() { }"),
             ],
             "./main.aipl",
-            none,
+            None,
             "./builtins",
         )?;
         // The builtin types are loaded with every program, after its own files.
@@ -535,7 +535,7 @@ pub fn load_files(
         shim read_files {
             read_file_to_string = |path| {
                 set read.push(path);
-                ok("pub fn a() { } pub fn b() { }")
+                Ok("pub fn a() { } pub fn b() { }")
             },
         } {
             let files = load_files(
@@ -546,7 +546,7 @@ pub fn load_files(
                     ),
                 ],
                 "./main.aipl",
-                some("/p"),
+                Some("/p"),
                 "/builtins",
             )?;
             assert(files$path == [
@@ -563,7 +563,7 @@ pub fn load_files(
         let reached = load_files(
             [Text("./main.aipl", "import { first } from lists; fn g() { [1].first(); }")],
             "./main.aipl",
-            none,
+            None,
             "./builtins",
         )?;
         assert(reached$path.contains("./builtins/builtin_first.aipl"));
@@ -575,7 +575,7 @@ pub fn load_files(
         let json = load_files(
             [Text("./main.aipl", """import { parse } from json; fn g() { parse("1"); }""")],
             "./main.aipl",
-            none,
+            None,
             "./builtins",
         )?;
         assert(json$path$ends_with("/builtin_cst.aipl").any());
@@ -592,7 +592,7 @@ pub fn load_files(
                 ),
             ],
             "./crates/aipl-mono/src/builtin_x.aipl",
-            none,
+            None,
             "/b",
         )!?$message == [`import "./other.aipl": the compiler carries no source for this file`]);
 
@@ -600,7 +600,7 @@ pub fn load_files(
         assert(load_files(
             [Text("./main.aipl", """import { f } from "./gone.aipl"; fn g() { f() }""")],
             "./main.aipl",
-            none,
+            None,
             "/b",
         )!?$message == [
             """imported module "gone.aipl" was not provided to compile_sources. Sources: {"./main.aipl"}""",
@@ -610,7 +610,7 @@ pub fn load_files(
         assert(load_files(
             [Text("./main.aipl", """import { f } from "./gone.aipl"; fn g() { trace(); f() }""")],
             "./main.aipl",
-            none,
+            None,
             "/b",
         )!?$message == [
             "`trace` takes exactly one argument: the expression to print (got 0)",
@@ -624,7 +624,7 @@ pub fn load_files(
                 Text("./lib.aipl", "pub fn z() { }"),
             ],
             "./main.aipl",
-            none,
+            None,
             "/b",
         )!?$message == [`"a" is not exported by lib.aipl`, `"b" is not exported by lib.aipl`]);
 
@@ -638,7 +638,7 @@ pub fn load_files(
                 Text("./other.aipl", "pub fn c() { } pub fn c() { }"),
             ],
             "./main.aipl",
-            none,
+            None,
             "/b",
         )!?$message == [
             `./main.aipl: duplicate top-level item "g"`,
@@ -650,7 +650,7 @@ pub fn load_files(
         assert(load_files(
             [Text("./main.aipl", """import { f } from "../x.aipl"; fn g() { f() }""")],
             "./main.aipl",
-            some("/p"),
+            Some("/p"),
             "/b",
         )!?$message == [
             `import "../x.aipl" leaves the project root, and a build reads nothing outside it`,
@@ -661,7 +661,7 @@ pub fn load_files(
         assert(load_files(
             [Text("./main.aipl", """import { f } from "/p/sub/f.aipl"; fn g() { f() }""")],
             "./main.aipl",
-            some("/p"),
+            Some("/p"),
             "/b",
         )!?$message == [
             `import "/p/sub/f.aipl" is an absolute path, and a project has to work wherever it is checked out`,
@@ -670,7 +670,7 @@ pub fn load_files(
         assert(load_files(
             [Text("./main.aipl", """import { f } from "../pp/x.aipl"; fn g() { f() }""")],
             "./main.aipl",
-            some("/p"),
+            Some("/p"),
             "/b",
         )!?$message == [
             `import "../pp/x.aipl" leaves the project root, and a build reads nothing outside it`,
@@ -685,33 +685,33 @@ pub fn load_files(
                 ),
             ],
             "./crates/aipl-mono/src/builtin_x.aipl",
-            some("/p"),
+            Some("/p"),
             "/b",
         )!?$message == [
             `import "../../../../x.aipl" leaves the project root, and a build reads nothing outside it`,
         ]);
         // Climbing within the root is fine.
-        shim read_files { read_file_to_string = |path| ok("pub fn f() { }") } {
+        shim read_files { read_file_to_string = |path| Ok("pub fn f() { }") } {
             assert(load_files(
                 [Text("./sub/main.aipl", """import { f } from "../lib.aipl"; fn g() { f() }""")],
                 "./main.aipl",
-                some("/p"),
+                Some("/p"),
                 "/b",
             )?$path == ["./sub/main.aipl", "./lib.aipl", "/b/builtin_types.aipl"]);
         };
 
         // A file that cannot be read is reported where it is imported, in the importing file.
-        shim read_files { read_file_to_string = |path| err("No such file") } {
+        shim read_files { read_file_to_string = |path| Err("No such file") } {
             assert(load_files(
                 [Text("./main.aipl", """import { f } from "./gone.aipl"; fn g() { f() }""")],
                 "./main.aipl",
-                some("/p"),
+                Some("/p"),
                 "/b",
             )!? == [
                 Diagnostic {
                     message: `import "./gone.aipl": No such file`,
-                    span: some(18..31),
-                    file: some(FileSource {
+                    span: Some(18..31),
+                    file: Some(FileSource {
                         label: "./main.aipl",
                         path: "./main.aipl",
                         source: """import { f } from "./gone.aipl"; fn g() { f() }""",
@@ -719,7 +719,7 @@ pub fn load_files(
                 },
             ]);
             // A root with no importer is reported alone.
-            assert(load_files([Read("./main.aipl", none)], "./main.aipl", none, "/b")!?$message == [
+            assert(load_files([Read("./main.aipl", None)], "./main.aipl", None, "/b")!?$message == [
                 "read ./main.aipl: No such file",
             ]);
         };
@@ -736,7 +736,7 @@ pub fn load_files(
         let reused = load_files(
             [Text("./lib.aipl", "pub fn f() { }"), Text("./dependency.aipl", "pub fn f() { }")],
             "./main.aipl",
-            none,
+            None,
             "/b",
             cached=#{"./lib.aipl": known},
         )?;
@@ -756,25 +756,25 @@ pub fn load_files(
                 Text("./other.aipl", "pub fn h() { }\n\n--- report ---\n"),
             ],
             "./main.aipl",
-            none,
+            None,
             "/b",
         )!?;
         assert(sectioned$message == [
             """import "./lib.aipl": that file has a `--- stdout ---` section, which makes it a case of its own, and a file with sections cannot be imported — move what is shared into a file without sections""",
             """import "./other.aipl": that file has a `--- report ---` section, which makes it a case of its own, and a file with sections cannot be imported — move what is shared into a file without sections""",
         ]);
-        assert(sectioned$span == [some(18..30), some(50..64)]);
+        assert(sectioned$span == [Some(18..30), Some(50..64)]);
         assert(sectioned$file.collect_some()$path == ["./main.aipl", "./main.aipl"]);
 
         // A syntax error is in the file that has it.
-        assert(load_files([Text("./main.aipl", "fn ")], "./main.aipl", none, "/b")!?
+        assert(load_files([Text("./main.aipl", "fn ")], "./main.aipl", None, "/b")!?
             $file
             .collect_some()
             $path == ["./main.aipl"]);
 
         // A file that fails does not end the load: the problems of every file are reported, and a
         // file that could not be loaded is reported once however many import it.
-        shim read_files { read_file_to_string = |path| err("No such file") } {
+        shim read_files { read_file_to_string = |path| Err("No such file") } {
             let errors = load_files(
                 [
                     Text("./a.aipl", "fn ("),
@@ -783,7 +783,7 @@ pub fn load_files(
                     Text("./d.aipl", """import { x } from "./gone.aipl"; fn h() { x() }"""),
                 ],
                 "./main.aipl",
-                some("/p"),
+                Some("/p"),
                 "/b",
             )!?;
             assert(errors$file.collect_some()$path == ["./a.aipl", "./b.aipl", "./c.aipl"]);
@@ -815,7 +815,7 @@ fn uses_compiler_internals(self: Pending) -> bool {
 fn imported_by(self: Pending) -> ImportedBy? {
     match (self) {
         Read(_, imported_by, _) | Builtin(_, imported_by) => imported_by,
-        Text(..) | Data(..) => none,
+        Text(..) | Data(..) => None,
     }
 }
 
@@ -829,7 +829,7 @@ fn sectioned_imports(self: LoadedFile, results: #{str: FileResult}) -> Diagnosti
         .map(|FromFile { target, written, span }| {
             let imported = results.get(target)?.file?;
             let name = imported.source.first_section_name()?;
-            some(in_file(
+            Some(in_file(
                 file_source(self.path, self.source),
                 `import "{written}": that file has a \`--- {name} ---\` section, which makes it a case of its own, and a file with sections cannot be imported — move what is shared into a file without sections`,
                 span,
@@ -841,15 +841,15 @@ fn sectioned_imports(self: LoadedFile, results: #{str: FileResult}) -> Diagnosti
 # The name of the first `--- section ---` of `self`, a file's text.
 fn first_section_name(self: str) -> str? {
     // A marker starts at column 0, so most files need no section scan.
-    if (!self.starts_with("---") && !self.contains("\n---")) { return none; };
+    if (!self.starts_with("---") && !self.contains("\n---")) { return None; };
     let (_, sections) = split_test_sections(self);
     parse_test_section_header(sections.lines().first()?)
 }.test({
     assert("fn f() { }\n--- stdout ---\nx\n".first_section_name()? == "stdout");
     assert("--- report ---".first_section_name()? == "report");
-    assert("fn f() { }".first_section_name() == none);
+    assert("fn f() { }".first_section_name() == None);
     // Dashes that mark no section.
-    assert("fn f() { }\n---\n".first_section_name() == none);
+    assert("fn f() { }\n---\n".first_section_name() == None);
 })
 
 # A file known without its `items` and `type_uses`.
@@ -895,15 +895,15 @@ fn unreadable(
     results: #{str: FileResult},
 ) -> Diagnostic {
     match (imported_by) {
-        some(ImportedBy { importer, written, span }) => Diagnostic {
+        Some(ImportedBy { importer, written, span }) => Diagnostic {
             message: `import "{written}": {message}`,
-            span: some(span),
+            span: Some(span),
             file: match (results.get(importer)$file) {
-                some(some(file)) => some(file_source(file.path, file.source)),
-                some(none) | none => none,
+                Some(Some(file)) => Some(file_source(file.path, file.source)),
+                Some(None) | None => None,
             },
         },
-        none => Diagnostic { message: `read {path}: {message}`, span: none, file: none },
+        None => Diagnostic { message: `read {path}: {message}`, span: None, file: None },
     }
 }
 
@@ -923,28 +923,28 @@ fn with_embeds(
             set items.push(item);
             continue;
         };
-        let some(Embedding { path as written, span }) = declared.embedded else {
+        let Some(Embedding { path as written, span }) = declared.embedded else {
             set items.push(item);
             continue;
         };
         let target = import_path(self.path, written);
         let text = if (written.is_absolute()) {
-            err(`it is an absolute path, and {ABSOLUTE_PATH_REASON}`)
+            Err(`it is an absolute path, and {ABSOLUTE_PATH_REASON}`)
         } else if (target.leaves()) {
-            err("it is outside the project root, and a build reads nothing outside it")
-        } else if (project_root == none) {
+            Err("it is outside the project root, and a build reads nothing outside it")
+        } else if (project_root == None) {
             data.get(target).value_or_err("a source the host supplied has no file to read")
         } else {
             read_file_to_string(target.on_disk(project_root))
         };
         match (text) {
-            ok(contents) => {
+            Ok(contents) => {
                 set items.push(Const(ConstDecl {
                     ..declared,
                     value: Expr { ..declared.value, kind: Str(contents) },
                 }));
             },
-            err(message) => {
+            Err(message) => {
                 set problems.push(in_file(
                     file_source(self.path, self.source),
                     `embed "{written}": {message}`,
@@ -953,11 +953,11 @@ fn with_embeds(
             },
         };
     }
-    if (problems.is_nonempty()) { err(problems) } else { ok(LoadedFile { ..self, items }) }
+    if (problems.is_nonempty()) { Err(problems) } else { Ok(LoadedFile { ..self, items }) }
 }.test({
-    shim read_files { read_file_to_string = |path| ok(`contents of {path}`) } {
+    shim read_files { read_file_to_string = |path| Ok(`contents of {path}`) } {
         let source = `embed TEXT: str from "./data.txt";`;
-        let loaded = load_files([Text("./main.aipl", source)], "./main.aipl", some("/p"), "/b")?;
+        let loaded = load_files([Text("./main.aipl", source)], "./main.aipl", Some("/p"), "/b")?;
         assert(loaded[0]?.items.collect_arms::<Const>()$0$value$kind == [
             Str("contents of /p/data.txt"),
         ]);
@@ -965,7 +965,7 @@ fn with_embeds(
         let supplied_data = load_files(
             [Text("./main.aipl", source), Data("./data.txt", "supplied text")],
             "./main.aipl",
-            none,
+            None,
             "/b",
         )?;
         assert(supplied_data$path == ["./main.aipl", "/b/builtin_types.aipl"]);
@@ -976,7 +976,7 @@ fn with_embeds(
         assert(load_files(
             [Text("./main.aipl", `embed TEXT: str from "/p/data.txt";`)],
             "./main.aipl",
-            some("/p"),
+            Some("/p"),
             "/b",
         )!?$message == [
             `embed "/p/data.txt": it is an absolute path, and a project has to work wherever it is checked out`,
@@ -986,7 +986,7 @@ fn with_embeds(
         assert(load_files(
             [Text("./main.aipl", outside)],
             "./main.aipl",
-            some("/p"),
+            Some("/p"),
             "/b",
         )!?$message == [
             `embed "../data.txt": it is outside the project root, and a build reads nothing outside it`,
@@ -1005,7 +1005,7 @@ fn unprovided_imports(
 ) -> Diagnostic[] {
     self.imports
         .collect_arms::<FromFile>()
-        .filter(|FromFile { target }| project_root == none && !tried.contains_key(target))
+        .filter(|FromFile { target }| project_root == None && !tried.contains_key(target))
         .map(|FromFile { target, span }| in_file(
             file_source(self.path, self.source),
             `imported module "{target.file_label()}" was not provided to compile_sources. Sources: {supplied}`,
@@ -1019,8 +1019,8 @@ pub fn file_source(path: str, source: str) -> FileSource { label: path, path, so
 # A problem at `span` in `file`.
 fn in_file(file: FileSource, message: str, span: Span) -> Diagnostic {
     message,
-    span: some(span),
-    file: some(file),
+    span: Some(span),
+    file: Some(file),
 }
 
 # `source`, the text of the file at `path`: parsed and linted, split into what it declares and what
@@ -1029,9 +1029,9 @@ fn in_file(file: FileSource, message: str, span: Span) -> Diagnostic {
 fn load_source(path: str, source: str) -> FileResult {
     let file = file_source(path, source);
     let parsed = parse_and_bake(source, path);
-    let ok(PartialLoad { program, lints, type_uses }) = parsed else (err(failure)) {
+    let Ok(PartialLoad { program, lints, type_uses }) = parsed else (Err(failure)) {
         return FileResult {
-            file: none,
+            file: None,
             errors: failure.errors.map(|error| in_file(file, error.message, error.span)),
         };
     };
@@ -1050,7 +1050,7 @@ fn load_source(path: str, source: str) -> FileResult {
         builtin: false,
         declarations: declarations$declaration(),
     };
-    FileResult { file: some(loaded), errors: lints.map(|hit| in_file(file, hit.message, hit.span)) }
+    FileResult { file: Some(loaded), errors: lints.map(|hit| in_file(file, hit.message, hit.span)) }
 }
 
 # What `self` declares.
@@ -1127,7 +1127,7 @@ fn viewed(
         for (let imported : dependency.names) {
             let name = imported.name.text;
             let source_file = dependency.target.file_label();
-            let some(local) = locals.local_of(dependency.target, name) else {
+            let Some(local) = locals.local_of(dependency.target, name) else {
                 set problems.push(in_file(
                     file,
                     `"{name}" is not exported by {source_file}`,
@@ -1188,14 +1188,14 @@ fn viewed(
         for (let imported : bringing.names) {
             let name = imported.name.text;
             let local = imported.bound().text;
-            let ok(target) = builtin_target(
+            let Ok(target) = builtin_target(
                 library,
                 name,
                 local,
                 self.builtin,
                 locals,
                 builtin_dir,
-            ) else (err(message)) {
+            ) else (Err(message)) {
                 set problems.push(in_file(file, message, imported.name.span));
                 continue;
             };
@@ -1217,8 +1217,8 @@ fn viewed(
         }
     }
 
-    if (problems.is_nonempty()) { return err(problems); };
-    ok(LoadedFile { ..self, view, import_sites: sites })
+    if (problems.is_nonempty()) { return Err(problems); };
+    Ok(LoadedFile { ..self, view, import_sites: sites })
 }
 
 # `self`, or each operator it uses that its imports do not allow, at its first use: wherever in the
@@ -1231,8 +1231,8 @@ fn operator_gated(self: LoadedFile) -> LoadedFile!Diagnostic[] {
                 (
                     name,
                     match (target) {
-                        OfOperator(builtin) => some(builtin),
-                        Named(..) | OfBuiltin(..) => none,
+                        OfOperator(builtin) => Some(builtin),
+                        Named(..) | OfBuiltin(..) => None,
                     },
                 )
             },
@@ -1258,7 +1258,7 @@ fn operator_gated(self: LoadedFile) -> LoadedFile!Diagnostic[] {
         set seen.insert(message);
         set reported.push(in_file(file, message, span));
     }
-    if (reported.is_nonempty()) { err(reported) } else { ok(self) }
+    if (reported.is_nonempty()) { Err(reported) } else { Ok(self) }
 }
 
 # What is wrong with each constructor the patterns of `self` name that its view does not reach.
@@ -1313,15 +1313,15 @@ fn builtin_target(
 ) -> Target!str {
     // A type or case the builtin's source defines: the name it has in that file, which is loaded
     // because this one imports it.
-    if (let some(tag) = builtin_exporting(library, name)) {
+    if (let Some(tag) = builtin_exporting(library, name)) {
         let exported = match (BUILTINS[tag].definition) {
             Written(written) => locals.local_of(`{builtin_dir}/{written}`, name),
-            DefinitionDeclared | Described(..) => none,
+            DefinitionDeclared | Described(..) => None,
         };
         let Local { global } = exported
             .filter(|local| local.exported)
             .value_or_err(`"{name}" is not exported by its builtin`)?;
-        return ok(Named(global));
+        return Ok(Named(global));
     };
 
     // A named operator builtin may be renamed to an ordinary name, but an operator spelling must
@@ -1329,37 +1329,37 @@ fn builtin_target(
     let operator = operator_spellings().find_if(
         |spelling| spelling.operator_named_forms().contains(name),
     );
-    if (let some(spelling) = operator) {
+    if (let Some(spelling) = operator) {
         if (library == "builtins") {
             if (local != name && local != spelling && local.operator_named_forms().is_nonempty()) {
-                return err(
+                return Err(
                     `"{name}" provides the operator "{spelling}", so it cannot be imported as "{local}" — write "{name} as {spelling}"`,
                 );
             };
-            return ok(OfOperator(name));
+            return Ok(OfOperator(name));
         };
     };
-    if (let some(tag) = builtin_imported(library, name)) {
+    if (let Some(tag) = builtin_imported(library, name)) {
         // Reserved for the builtins' own implementations.
         return if (BUILTINS[tag].library == InternalLibrary && !in_builtin) {
-            err(
+            Err(
                 `"{name}" is internal to the builtins' implementation and not available to programs`,
             )
         } else {
-            ok(OfBuiltin(tag))
+            Ok(OfBuiltin(tag))
         };
     };
     if (is_builtin_type(name) && library == name.builtin_type_library()) {
-        return ok(Named(`__builtin_{name}`));
+        return Ok(Named(`__builtin_{name}`));
     };
     // Imported from the wrong library: say which one holds it.
     let elsewhere = match (library_holding(name)) {
-        some(found) => some(found),
-        none => (if (is_builtin_type(name)) { some(name.builtin_type_library()) } else { none }),
+        Some(found) => Some(found),
+        None => (if (is_builtin_type(name)) { Some(name.builtin_type_library()) } else { None }),
     };
     let other = elsewhere.value_or_err(`"{name}" is not a builtin`)?;
-    if (other == library) { return err(`"{name}" is not a builtin`); };
-    err(
+    if (other == library) { return Err(`"{name}" is not a builtin`); };
+    Err(
         `"{name}" is not in the {library} library; import it from {other}: \`import \{ {name} \} from {other};\``,
     )
 }.test({
@@ -1370,11 +1370,11 @@ fn builtin_target(
     assert(target("builtins", "equal", "==")? == OfOperator("equal"));
     assert(target("builtins", "Span", "Span")? == Named("__builtin_Span"));
     assert(target("network", "HttpHeader", "HttpHeader")? == Named("__builtin_HttpHeader"));
-    assert(target("sets", "len", "len") == err(
+    assert(target("sets", "len", "len") == Err(
         "\"len\" is not in the sets library; import it from lists: `import { len } from lists;`",
     ));
-    assert(target("builtins", "nothing", "nothing") == err(`"nothing" is not a builtin`));
-    assert(target("builtins", "wrapping_add", "-") == err(
+    assert(target("builtins", "nothing", "nothing") == Err(`"nothing" is not a builtin`));
+    assert(target("builtins", "wrapping_add", "-") == Err(
         `"wrapping_add" provides the operator "+", so it cannot be imported as "-" — write "wrapping_add as +"`,
     ));
 })
@@ -1422,7 +1422,7 @@ fn import_conflict(
     match (prior) {
         // The later import is pointed at and the earlier one noted, whichever was resolved first,
         // so that the message reads in source order.
-        some(other) => {
+        Some(other) => {
             let (first, second) = if (other.start <= span.start) {
                 (other, span)
             } else {
@@ -1430,15 +1430,15 @@ fn import_conflict(
             };
             Diagnostic {
                 message: `{label}: {kind} "{local}" conflicts with another import`,
-                span: some(second),
-                file: some(file),
-                note: some(Note { message: `"{local}" first imported here`, span: first }),
+                span: Some(second),
+                file: Some(file),
+                note: Some(Note { message: `"{local}" first imported here`, span: first }),
             }
         },
-        none => Diagnostic {
+        None => Diagnostic {
             message: `{label}: {kind} "{local}" conflicts with a local item`,
-            span: some(span),
-            file: some(file),
+            span: Some(span),
+            file: Some(file),
             note: local_item.map(|item| Note { message: `"{local}" defined here`, span: item }),
         },
     }
@@ -1457,17 +1457,17 @@ fn scoped(self: LoadedFile) -> ScopedFile!Diagnostic[] {
     mut locals: #{str: Local} = #{};
     for (let Declaration { name as declared_name, function, public } : self.declarations) {
         let name = declared_name.text;
-        if (let some(first) = locals.get(name)) {
+        if (let Some(first) = locals.get(name)) {
             set problems.push(Diagnostic {
                 message: `{self.path}: duplicate top-level item "{name}"`,
-                span: some(declared_name.span),
-                file: some(file_source(self.path, self.source)),
-                note: some(Note { message: `"{name}" first defined here`, span: first.span }),
+                span: Some(declared_name.span),
+                file: Some(file_source(self.path, self.source)),
+                note: Some(Note { message: `"{name}" first defined here`, span: first.span }),
             });
             continue;
         };
         let canonical = if (!self.builtin) {
-            none
+            None
         } else if (function && public) {
             canonical_name(self.path.file_label(), name)
         } else {
@@ -1502,8 +1502,8 @@ fn scoped(self: LoadedFile) -> ScopedFile!Diagnostic[] {
         set variants.push(VariantCases { global, cases: cases$text });
     }
 
-    if (problems.is_nonempty()) { return err(problems); };
-    ok(ScopedFile { file: LoadedFile { ..self, variants }, locals })
+    if (problems.is_nonempty()) { return Err(problems); };
+    Ok(ScopedFile { file: LoadedFile { ..self, variants }, locals })
 }.test({
     fn at(name: str, start: u64) -> SpanStr { text: name, span: start..start + 1 }
     fn file(declarations: Declaration[]) -> LoadedFile {
@@ -1551,10 +1551,10 @@ fn scoped(self: LoadedFile) -> ScopedFile!Diagnostic[] {
         `./a.aipl: duplicate top-level item "f"`,
         `./a.aipl: duplicate top-level item "f"`,
     ]);
-    assert(problems$span == [some(8..9), some(8..9)]);
+    assert(problems$span == [Some(8..9), Some(8..9)]);
     assert(problems$note == [
-        some(Note { message: `"f" first defined here`, span: 0..1 }),
-        some(Note { message: `"f" first defined here`, span: 0..1 }),
+        Some(Note { message: `"f" first defined here`, span: 0..1 }),
+        Some(Note { message: `"f" first defined here`, span: 0..1 }),
     ]);
 })
 

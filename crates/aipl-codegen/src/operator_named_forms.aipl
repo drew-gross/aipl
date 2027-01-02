@@ -11,7 +11,7 @@ import { all, collect_some, distinct, filter, find_if, is_empty, is_nonempty, le
 # Read off the builtin table, where each builtin that provides an operator says so.
 # `is_operator_name` is the question of whether the answer is empty.
 pub fn operator_named_forms(self: str) -> str[] {
-    operator_entries().filter(|row| row.entry.operator == some(self))$entry$import_name
+    operator_entries().filter(|row| row.entry.operator == Some(self))$entry$import_name
 }.test({
     // Two flavors, in the order the compiler declares them.
     assert("+".operator_named_forms() == ["wrapping_add", "saturating_add", "float_add"]);
@@ -34,7 +34,7 @@ pub fn operator_named_forms(self: str) -> str[] {
 # spelling is the unary and the binary `-`, each with builtins of its own.
 pub fn operator_named_forms_taking(self: str, operands: u64) -> str[] {
     operator_entries()
-        .filter(|row| row.entry.operator == some(self) && row.entry.operands == operands)
+        .filter(|row| row.entry.operator == Some(self) && row.entry.operands == operands)
         $entry
         $import_name
 }.test({
@@ -55,7 +55,7 @@ pub fn operator_operands(self: str) -> u64? {
     assert("wrapping_negate".operator_operands()? == 1);
     assert("logical_not".operator_operands()? == 1);
     assert("wrapping_sub".operator_operands()? == 2);
-    assert("len".operator_operands() == none);
+    assert("len".operator_operands() == None);
 })
 
 # Every operator spelling that has named forms, in the order the table first gives them. A

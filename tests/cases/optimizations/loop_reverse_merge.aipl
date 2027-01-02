@@ -32,7 +32,7 @@ fn big_backwards(xs: i64[]) -> str { xs.reverse().filter(|x| x > 1)$to_str().joi
 
 fn last_doubled(xs: i64[]) -> i64? { xs.map(|x| x + x).reverse().first() }.test({
     assert(last_doubled([1, 2, 3])? == 6);
-    assert(last_doubled([]) == none);
+    assert(last_doubled([]) == None);
 }).benchmark({
     // The last element is read straight from `xs`: nothing is built, and the cost is the same at
     // any length.

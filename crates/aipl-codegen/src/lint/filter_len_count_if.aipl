@@ -20,11 +20,11 @@ import { is_empty, len, only } from lists;
 
 # The advice for the call `self`, when it is the length of a `filter`.
 pub fn filter_len_count_if(self: Call(callee, arguments, ..)) -> LintHit? {
-    if (callee != Builtin(Len)) { return none; };
+    if (callee != Builtin(Len)) { return None; };
     let Expr { kind } = arguments.only()?;
-    let Call(Builtin(Filter), inner_arguments, ..) = kind else { return none; };
-    if (inner_arguments.len() != 2) { return none; };
-    some(LintHit {
+    let Call(Builtin(Filter), inner_arguments, ..) = kind else { return None; };
+    if (inner_arguments.len() != 2) { return None; };
+    Some(LintHit {
         named: [
             Named { text: `"`, builtin: Filter },
             Named { text: `" then "`, builtin: Len },

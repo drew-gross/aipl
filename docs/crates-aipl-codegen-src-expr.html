@@ -104,7 +104,7 @@
 
             </li>
 
-            <li><code>written: WrittenNames? = none</code>
+            <li><code>written: WrittenNames? = None</code>
 
             </li>
 
@@ -373,7 +373,7 @@
 
             </li>
 
-            <li><code>written: WrittenNames? = none</code>
+            <li><code>written: WrittenNames? = None</code>
 
               <div class="doc"><p>Where the pattern's names are written.</p></div>
 
@@ -449,7 +449,7 @@
 
             </li>
 
-            <li id="item-Call"><code>Call(callee: Callee, args: Expr[], name: str? = none, method_style: bool = false, kwargs: #{str: KeywordArgument} = #{}, type_args: SuperType[] = [])</code>
+            <li id="item-Call"><code>Call(callee: Callee, args: Expr[], name: str? = None, method_style: bool = false, kwargs: #{str: KeywordArgument} = #{}, type_args: SuperType[] = [])</code>
 
               <div class="doc"><p>A call once <code>resolve_callees.aipl</code> has decided what it is to (<code>callee</code>), or one the compiler made of another form (an assertion's rewrite, the <code>join</code> a template lowers to), which is to its callee from the start. A call a file wrote is an <code>UnresolvedCall</code> until the first.</p></div>
 
@@ -468,9 +468,9 @@
 
                 </li>
 
-                <li><code>name: str? = none</code>
+                <li><code>name: str? = None</code>
 
-                  <div class="doc"><p>What the file wrote for the call, <code>none</code> for one the compiler made. The name a function needs to be linked under is made from the callee where it is needed, not recorded here.</p></div>
+                  <div class="doc"><p>What the file wrote for the call, <code>None</code> for one the compiler made. The name a function needs to be linked under is made from the callee where it is needed, not recorded here.</p></div>
 
                 </li>
 
@@ -496,7 +496,7 @@
 
             </li>
 
-            <li id="item-PositionalCall"><code>PositionalCall(callee: Callee, args: Expr[], name: str? = none, method_style: bool = false, type_args: SuperType[] = [])</code>
+            <li id="item-PositionalCall"><code>PositionalCall(callee: Callee, args: Expr[], name: str? = None, method_style: bool = false, type_args: SuperType[] = [])</code>
 
               <div class="doc"><p>A <code>Call</code> once its keyword arguments are made positional, which is what the expansion in <code>expand_keywords.aipl</code> turns every <code>Call</code> into: it carries no keywords, and every call after that expansion is one. The rest is as <code>Call</code>'s.</p></div>
 
@@ -524,7 +524,7 @@
 
             </li>
 
-            <li id="item-Let"><code>Let(name: str, value: Expr, body: Expr, ty: SuperType? = none, mutable: bool = false)</code>
+            <li id="item-Let"><code>Let(name: str, value: Expr, body: Expr, ty: SuperType? = None, mutable: bool = false)</code>
 
               <div class="doc"><p><code>let name = value; body</code>.</p></div>
 
@@ -545,7 +545,7 @@
 
                 </li>
 
-                <li><code>ty: SuperType? = none</code>
+                <li><code>ty: SuperType? = None</code>
 
                   <div class="doc"><p>The annotation, when one was written (<code>let name: T = value;</code>).</p></div>
 
@@ -568,7 +568,7 @@
 
             </li>
 
-            <li id="item-For"><code>For(name: str, iterable: Expr, body: Expr, index: str? = none)</code>
+            <li id="item-For"><code>For(name: str, iterable: Expr, body: Expr, index: str? = None)</code>
 
               <div class="doc"><p><code>for (let name : iterable) { body }</code>.</p></div>
 
@@ -589,9 +589,9 @@
 
                 </li>
 
-                <li><code>index: str? = none</code>
+                <li><code>index: str? = None</code>
 
-                  <div class="doc"><p>The index binder of <code>for (let index, name : iterable)</code>, <code>none</code> for the plain form. What an index is depends on what is walked (a position in an array, the key in a dict), so it is kept until mono, which lowers it.</p></div>
+                  <div class="doc"><p>The index binder of <code>for (let index, name : iterable)</code>, <code>None</code> for the plain form. What an index is depends on what is walked (a position in an array, the key in a dict), so it is kept until mono, which lowers it.</p></div>
 
                 </li>
 
@@ -633,7 +633,7 @@
 
             <li id="item-NoneLiteral"><code>NoneLiteral</code>
 
-              <div class="doc"><p><code>none</code>.</p></div>
+              <div class="doc"><p><code>None</code>.</p></div>
 
 
             </li>
@@ -654,7 +654,7 @@
 
             <li id="item-LetElse"><code>LetElse(MatchArm, Expr, MatchArm)</code>
 
-              <div class="doc"><p><code>let ok(x) = y else (err(e)) { .. };</code>: the arm whose body is the rest of the block, the value, and the arm the <code>else</code> is. Lowered by <code>desugar.aipl</code> to a <code>match</code>.</p></div>
+              <div class="doc"><p><code>let Ok(x) = y else (Err(e)) { .. };</code>: the arm whose body is the rest of the block, the value, and the arm the <code>else</code> is. Lowered by <code>desugar.aipl</code> to a <code>match</code>.</p></div>
 
 
             </li>
@@ -689,14 +689,14 @@
 
             <li id="item-Index"><code>Index(Expr, Expr)</code>
 
-              <div class="doc"><p><code>receiver[index]</code>: the element, or <code>none</code> when there is none. An index that is a range (<code>receiver[start..end]</code>, <code>receiver[start..]</code>, <code>receiver[..end]</code>) picks a sub-range of the receiver instead, which is the same kind of container, each bound clamped to it.</p></div>
+              <div class="doc"><p><code>receiver[index]</code>: the element, or <code>None</code> when there is none. An index that is a range (<code>receiver[start..end]</code>, <code>receiver[start..]</code>, <code>receiver[..end]</code>) picks a sub-range of the receiver instead, which is the same kind of container, each bound clamped to it.</p></div>
 
 
             </li>
 
             <li id="item-Try"><code>Try(Expr)</code>
 
-              <div class="doc"><p><code>operand?</code>: the operand is an optional or a result. On <code>some(v)</code> or <code>ok(v)</code> it is <code>v</code>; on <code>none</code> or <code>err(e)</code> it leaves the enclosing function at once, after releasing everything live in it, returning <code>none</code> or <code>err(e)</code>, so it is an early exit in the way <code>Return</code> is.</p><p>Which of the two it is, and what the early exit does, depends on types and on where it sits, none of which is known before type inference, so <code>Try</code> is not lowered to a <code>match</code> and a <code>return</code> the way a <code>let .. else</code> is. The checker requires an enclosing function that returns the same kind (a result with the same error type), or a lambda whose return type is still open, which the operand's kind then fixes. Codegen emits it directly. In a <code>.test</code> body a <code>none</code> or <code>err</code> fails the test with its message instead of returning, and in a <code>main -&gt; !Error</code> an <code>err</code> prints <code>error: &lt;message&gt;</code> and exits 1.</p></div>
+              <div class="doc"><p><code>operand?</code>: the operand is an optional or a result. On <code>Some(v)</code> or <code>Ok(v)</code> it is <code>v</code>; on <code>None</code> or <code>Err(e)</code> it leaves the enclosing function at once, after releasing everything live in it, returning <code>None</code> or <code>Err(e)</code>, so it is an early exit in the way <code>Return</code> is.</p><p>Which of the two it is, and what the early exit does, depends on types and on where it sits, none of which is known before type inference, so <code>Try</code> is not lowered to a <code>match</code> and a <code>return</code> the way a <code>let .. else</code> is. The checker requires an enclosing function that returns the same kind (a result with the same error type), or a lambda whose return type is still open, which the operand's kind then fixes. Codegen emits it directly. In a <code>.test</code> body a <code>None</code> or <code>err</code> fails the test with its message instead of returning, and in a <code>main -&gt; !Error</code> an <code>err</code> prints <code>error: &lt;message&gt;</code> and exits 1.</p></div>
 
 
             </li>
@@ -768,7 +768,7 @@
 
             </li>
 
-            <li id="item-ForPattern"><code>ForPattern(binding: Binding, iterable: Expr, body: Expr, index: str? = none)</code>
+            <li id="item-ForPattern"><code>ForPattern(binding: Binding, iterable: Expr, body: Expr, index: str? = None)</code>
 
               <div class="doc"><p><code>for (let (a, b) : xs) { .. }</code> and its struct and case twins, with the optional index binder. Lowered like <code>LetPattern</code>.</p></div>
 
@@ -789,7 +789,7 @@
 
             </li>
 
-            <li id="item-Projection"><code>Projection(receiver: Expr, name: str, args: Expr[]?, type_args: SuperType[] = [], step: BuiltinTag? = none, kwargs: #{str: KeywordArgument} = #{})</code>
+            <li id="item-Projection"><code>Projection(receiver: Expr, name: str, args: Expr[]?, type_args: SuperType[] = [], step: BuiltinTag? = None, kwargs: #{str: KeywordArgument} = #{})</code>
 
               <div class="doc"><p><code>receiver$name</code> and <code>receiver$name(args)</code>: the field read, or the method called, on each element of <code>receiver</code>. Lowered to <code>receiver.map(|element| element.name)</code>. The projection's <code>name_span</code> is the step's name.</p></div>
 
@@ -806,7 +806,7 @@
 
                 <li><code>args: Expr[]?</code>
 
-                  <div class="doc"><p><code>none</code> for the field read, <code>some</code> for the method call.</p></div>
+                  <div class="doc"><p><code>None</code> for the field read, <code>some</code> for the method call.</p></div>
 
                 </li>
 
@@ -814,7 +814,7 @@
 
                 </li>
 
-                <li><code>step: BuiltinTag? = none</code>
+                <li><code>step: BuiltinTag? = None</code>
 
                   <div class="doc"><p>For a lint's advice: the builtin the step was made up from, with <code>name</code> empty. The advice is written as the file would spell that builtin, which only the framework that shows it knows (<code>with_spellings</code> in <code>lint_hit.aipl</code>). A step the author wrote has none.</p></div>
 
@@ -853,20 +853,20 @@
 
             <li id="item-Range"><code>Range(start: Expr?, end: Expr?)</code>
 
-              <div class="doc"><p><code>start..end</code>, or <code>start..</code> and <code>..end</code> in an index, the only place a bound may be left out (<code>receiver[..]</code> is not a form). A bound left out is <code>none</code> rather than a stand-in value, so a bound that is present is one the author wrote. Lowered to <code>__builtin_Span { start, end }</code>.</p></div>
+              <div class="doc"><p><code>start..end</code>, or <code>start..</code> and <code>..end</code> in an index, the only place a bound may be left out (<code>receiver[..]</code> is not a form). A bound left out is <code>None</code> rather than a stand-in value, so a bound that is present is one the author wrote. Lowered to <code>__builtin_Span { start, end }</code>.</p></div>
 
 
               <ul class="slots">
 
                 <li><code>start: Expr?</code>
 
-                  <div class="doc"><p><code>none</code> for <code>..end</code>: the receiver's own beginning.</p></div>
+                  <div class="doc"><p><code>None</code> for <code>..end</code>: the receiver's own beginning.</p></div>
 
                 </li>
 
                 <li><code>end: Expr?</code>
 
-                  <div class="doc"><p><code>none</code> for <code>start..</code>: the receiver's own end.</p></div>
+                  <div class="doc"><p><code>None</code> for <code>start..</code>: the receiver's own end.</p></div>
 
                 </li>
 
@@ -914,7 +914,7 @@
 
             <li id="item-GridIndex"><code>GridIndex(receiver: Expr, row: Expr, column: Expr)</code>
 
-              <div class="doc"><p><code>receiver[row, column]</code>: the cell of a grid, or <code>none</code> off the grid. Lowered to the <code>grid_get</code> call.</p></div>
+              <div class="doc"><p><code>receiver[row, column]</code>: the cell of a grid, or <code>None</code> off the grid. Lowered to the <code>grid_get</code> call.</p></div>
 
 
             </li>

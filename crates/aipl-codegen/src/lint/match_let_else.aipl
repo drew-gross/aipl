@@ -8,11 +8,11 @@
 #     };
 #
 # — a binding of a result's value, where the error side leaves. That is
-# `let ok(v) = r else (err(e)) { return g(e); };`, which names the value once and keeps the
+# `let Ok(v) = r else (Err(e)) { return g(e); };`, which names the value once and keeps the
 # early exit as a statement.
 #
 # The `err` arm has to leave the function or go on to the next iteration, and the `ok` arm to
-# hand its binding straight back. `err(e) => return err(e)` is left alone: that is `?`.
+# hand its binding straight back. `Err(e) => return Err(e)` is left alone: that is `?`.
 #
 # The hit points at the `ok` arm's body, a short line the formatter keeps in place, so
 # `#[allow]` squelches it.
@@ -49,7 +49,7 @@ pub fn match_let_else(self: Function) -> LintHit[] {
         .descendants_of_kind::<Let>()
         $kind
         .map(|Let(name, value, _, ty, mutable)| {
-            if (ty == none && !mutable) { value.unwrapped_or_leaves(name) } else { none }
+            if (ty == None && !mutable) { value.unwrapped_or_leaves(name) } else { None }
         });
     let destructured = self.body
         .descendants_of_kind::<LetPattern>()
@@ -59,52 +59,52 @@ pub fn match_let_else(self: Function) -> LintHit[] {
 }.test({
     // A name, and the hit's advice.
     assert(lint_with_unfilled(
-        "fn f(r: i64!str) -> i64 { let n = match (r) { ok(v) => v, err(e) => { return 0; } }; n }",
+        "fn f(r: i64!str) -> i64 { let n = match (r) { Ok(v) => v, Err(e) => { return 0; } }; n }",
         OfFunction(match_let_else),
     )?.shown() == [
-        """this `match` only leaves on the error — write "let ok(n) = r else (err(e)) { .. };" with the `err` arm's statements in the block""",
+        """this `match` only leaves on the error — write "let Ok(n) = r else (Err(e)) { .. };" with the `err` arm's statements in the block""",
     ]);
 
     // A pattern that destructures the value.
     assert(lint_with_unfilled(
-        "fn f(r: P!str) -> i64 { let P { x } = match (r) { ok(p) => p, err(e) => { return 0; } }; x }",
+        "fn f(r: P!str) -> i64 { let P { x } = match (r) { Ok(p) => p, Err(e) => { return 0; } }; x }",
         OfFunction(match_let_else),
     )?.shown() == [
-        """this `match` only leaves on the error — write "let ok(P { x }) = r else (err(e)) { .. };" with the `err` arm's statements in the block""",
+        """this `match` only leaves on the error — write "let Ok(P { x }) = r else (Err(e)) { .. };" with the `err` arm's statements in the block""",
     ]);
 
     // The error handed back as it is: that is `?`.
     assert(
         lint_with_unfilled(
-            "fn f(r: i64!str) -> i64!str { let n = match (r) { ok(v) => v, err(e) => { return err(e); } }; ok(n) }",
+            "fn f(r: i64!str) -> i64!str { let n = match (r) { Ok(v) => v, Err(e) => { return Err(e); } }; Ok(n) }",
             OfFunction(match_let_else),
         )?.is_empty(),
     );
     // The error side has a value of its own, so nothing leaves.
     assert(
         lint_with_unfilled(
-            "fn f(r: i64!str) -> i64 { let n = match (r) { ok(v) => v, err(e) => 0 }; n }",
+            "fn f(r: i64!str) -> i64 { let n = match (r) { Ok(v) => v, Err(e) => 0 }; n }",
             OfFunction(match_let_else),
         )?.is_empty(),
     );
     // The value is changed on the way out.
     assert(
         lint_with_unfilled(
-            "fn f(r: i64!str) -> i64 { let n = match (r) { ok(v) => v + 1, err(e) => { return 0; } }; n }",
+            "fn f(r: i64!str) -> i64 { let n = match (r) { Ok(v) => v + 1, Err(e) => { return 0; } }; n }",
             OfFunction(match_let_else),
         )?.is_empty(),
     );
     // An annotation has nowhere to go in the pattern.
     assert(
         lint_with_unfilled(
-            "fn f(r: i64!str) -> i64 { let n: i64 = match (r) { ok(v) => v, err(e) => { return 0; } }; n }",
+            "fn f(r: i64!str) -> i64 { let n: i64 = match (r) { Ok(v) => v, Err(e) => { return 0; } }; n }",
             OfFunction(match_let_else),
         )?.is_empty(),
     );
     // Not a result.
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) -> i64 { let n = match (o) { some(v) => v, none => { return 0; } }; n }",
+            "fn f(o: i64?) -> i64 { let n = match (o) { Some(v) => v, None => { return 0; } }; n }",
             OfFunction(match_let_else),
         )?.is_empty(),
     );
@@ -115,14 +115,14 @@ fn unwrapped_or_leaves(self: Expr, bound: str) -> LintHit? {
     let ResultMatch { scrutinee, ok_binder, ok_body, err_binder, err_body } = self.kind
         .as_case::<Match>()?
         .result_match()?;
-    if (!ok_body.kind.is_ident(ok_binder) || !err_body.diverges()) { return none; };
+    if (!ok_body.kind.is_ident(ok_binder) || !err_body.diverges()) { return None; };
     if (let Seq(first, _) = err_body.kind) {
         if (let Return(value) = first.kind) {
-            if (value.passes_through(ErrConstructor, err_binder)) { return none; };
+            if (value.passes_through(ErrConstructor, err_binder)) { return None; };
         };
     };
-    some(lint_message(
-        `this \`match\` only leaves on the error — write "let ok({bound}) = {scrutinee.receiver_text()} else (err({err_binder})) \{ .. \};" with the \`err\` arm's statements in the block`,
+    Some(lint_message(
+        `this \`match\` only leaves on the error — write "let Ok({bound}) = {scrutinee.receiver_text()} else (Err({err_binder})) \{ .. \};" with the \`err\` arm's statements in the block`,
         span=ok_body.span,
     ))
 }

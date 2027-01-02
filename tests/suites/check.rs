@@ -283,8 +283,8 @@ fn one_files_cached_constants_do_not_reach_the_next() {
                  fn save() !write_files -> !Error { write_string_to_file(\"x\", \"y\") }.test({\n    \
                  mut written: str[] = [];\n    \
                  shim write_files {\n        write_string_to_file = |path, contents| {\n            \
-                 set written.push(contents);\n            ok()\n        },\n    } {\n        \
-                 assert(save() == ok());\n    };\n    assert(written == [\"y\"]);\n})\n",
+                 set written.push(contents);\n            Ok()\n        },\n    } {\n        \
+                 assert(save() == Ok());\n    };\n    assert(written == [\"y\"]);\n})\n",
             ),
             (
                 "b.aipl",
@@ -1027,7 +1027,7 @@ fn a_cli_section_is_what_main_receives() {
 fn an_expect_file_section_checks_what_the_run_wrote() {
     let writer = "import { print, to_str, write_string_to_file } from builtins;\n\n\
                   fn main() !prints !write_files {\n    print(to_str(write_string_to_file(\"out.txt\", \"written\")));\n}\n\
-                  --- stdout ---\nok()\n";
+                  --- stdout ---\nOk()\n";
     let (stdout, stderr, code) = check_here(
         "sections_expect_ok",
         &format!("{writer}--- expect file: out.txt ---\nwritten\n"),
@@ -1133,7 +1133,7 @@ fn an_errors_section_makes_a_failing_compile_the_expected_outcome() {
 
 #[test]
 fn an_errors_section_on_a_file_that_compiles_is_reported() {
-    let src = "fn ok() -> i64 { 1 }\n--- check --compile ---\nerror: nope\n";
+    let src = "fn Ok() -> i64 { 1 }\n--- check --compile ---\nerror: nope\n";
     let (stdout, stderr, code) = check_here("sections_errors_compiles", src);
     assert_eq!(stderr, "");
     assert_eq!(

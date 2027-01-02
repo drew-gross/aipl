@@ -1,7 +1,7 @@
 # `first` for an array the type system knows is not empty.
 #
 # A refined array is a plain array at runtime, so indexing it still yields an
-# optional, and the `none` arm has to be written even though the type says it
+# optional, and the `None` arm has to be written even though the type says it
 # cannot be taken. It recurses: there is no value of `T` to invent, and a call
 # that can never happen is the honest spelling of "unreachable" until the
 # language has one. (The loader resolves the call to the canonical name when
@@ -14,8 +14,8 @@ import { equal as == } from builtins;
 # array that may be empty.
 pub fn nonempty_first<T: any>(self: T[] without []) -> T {
     match (self[0]) {
-        some(v) => v,
-        none => self.nonempty_first(),
+        Some(v) => v,
+        None => self.nonempty_first(),
     }
 }.test({
     let xs: i64[] without [] = [1, 2, 3];

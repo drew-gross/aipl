@@ -35,7 +35,7 @@ pub struct Identifier {
     not_maindeck_cards: str[] = [],
     # The archetype this one names a sub-archetype of: it is only asked of the decks that archetype
     # claimed, and it asks only what tells it from the parent's other sub-archetypes.
-    parent: str? = none,
+    parent: str? = None,
 }
 
 # What `self` asks of a deck, in a line: the cards it must hold, then `one of` the cards of which it
@@ -154,9 +154,9 @@ pub fn archetype_of(self: Deck, identifiers: Identifier[]) -> Archetype!str {
         .to_set();
     let names = found.to_array();
     match (names) {
-        [] => ok(Other(self.name)),
-        [name] => ok(Meta(name)),
-        _ => err(
+        [] => Ok(Other(self.name)),
+        [name] => Ok(Meta(name)),
+        _ => Err(
             `deck {self.deck_id} ({self.name}) is more than one archetype: {names.join(sep=", ")}`,
         ),
     }
@@ -167,23 +167,23 @@ pub fn archetype_of(self: Deck, identifiers: Identifier[]) -> Archetype!str {
 
     assert(Deck { deck_id: "d", maindeck: [Card { name: "Forest" }] }.archetype_of(
         identifiers,
-    ) == ok(Meta("Landfall")));
+    ) == Ok(Meta("Landfall")));
     assert(Deck { deck_id: "d", maindeck: [Card { name: "Island" }] }.archetype_of(
         identifiers,
-    ) == ok(Meta("Control")));
+    ) == Ok(Meta("Control")));
 
     // Matching twice under one name is still one archetype.
     assert(Deck { deck_id: "d", maindeck: [Card { name: "Forest" }] }.archetype_of([
         landfall,
         landfall,
-    ]) == ok(Meta("Landfall")));
+    ]) == Ok(Meta("Landfall")));
 
     // None: `Other`, with the deck's own name.
     assert(Deck {
         deck_id: "d",
         name: "Some Deck",
         maindeck: [Card { name: "Swamp" }],
-    }.archetype_of(identifiers) == ok(Other("Some Deck")));
+    }.archetype_of(identifiers) == Ok(Other("Some Deck")));
 
     // More than one name is an error, naming the deck and the archetypes in name order.
     assert(Deck {
@@ -194,10 +194,10 @@ pub fn archetype_of(self: Deck, identifiers: Identifier[]) -> Archetype!str {
         landfall,
         control,
         Identifier { name: "Both", cards: ["Forest", "Island"] },
-    ]) == err("deck d1 (Ramp) is more than one archetype: Both, Control"));
+    ]) == Err("deck d1 (Ramp) is more than one archetype: Both, Control"));
 })
 
-# The sub-archetype that `self` is. `none` when the archetype has no sub-archetypes. A deck that
+# The sub-archetype that `self` is. `None` when the archetype has no sub-archetypes. A deck that
 # matches none of them is `Other`, and one that matches more than one name is an error naming them,
 # as for archetypes.
 pub fn sub_archetype_of(
@@ -207,15 +207,15 @@ pub fn sub_archetype_of(
     # The identifiers; the one with that parent that `self` matches names it.
     identifiers: Identifier[],
 ) -> str?!str {
-    let own = identifiers.filter(|i| i.parent == some(archetype));
-    if (own.is_empty()) { return ok(none); };
+    let own = identifiers.filter(|i| i.parent == Some(archetype));
+    if (own.is_empty()) { return Ok(None); };
     let deck_holdings = self.holdings();
     let found: #<{str} = own.filter(|i| i.identifies(deck_holdings))$name.to_set();
     let names = found.to_array();
     match (names) {
-        [] => ok(some("Other")),
-        [name] => ok(some(name)),
-        _ => err(
+        [] => Ok(Some("Other")),
+        [name] => Ok(Some(name)),
+        _ => Err(
             `deck {self.deck_id} ({self.name}) is more than one {archetype}: {names.join(sep=", ")}`,
         ),
     }
@@ -225,13 +225,13 @@ pub fn sub_archetype_of(
         name: "Selesnya",
         cards: [],
         maindeck_cards: ["Plains"],
-        parent: some("Landfall"),
+        parent: Some("Landfall"),
     };
     let mono = Identifier {
         name: "Mono-G",
         cards: [],
         not_maindeck_cards: ["Plains"],
-        parent: some("Landfall"),
+        parent: Some("Landfall"),
     };
     let identifiers = [landfall, white, mono];
     let forest = Card { name: "Forest" };
@@ -239,49 +239,49 @@ pub fn sub_archetype_of(
     assert(Deck { deck_id: "d", maindeck: [forest, Card { name: "Plains" }] }.sub_archetype_of(
         "Landfall",
         identifiers,
-    ) == ok(some("Selesnya")));
+    ) == Ok(Some("Selesnya")));
     // The sideboard does not count against `not_maindeck_cards`.
     assert(Deck {
         deck_id: "d",
         maindeck: [forest],
         sideboard: [Card { name: "Plains" }],
-    }.sub_archetype_of("Landfall", identifiers) == ok(some("Mono-G")));
+    }.sub_archetype_of("Landfall", identifiers) == Ok(Some("Mono-G")));
 
     // An archetype with none has none, and a deck none of them claims is `Other`.
-    assert(Deck { deck_id: "d", maindeck: [forest] }.sub_archetype_of("Control", identifiers) == ok(
-        none,
+    assert(Deck { deck_id: "d", maindeck: [forest] }.sub_archetype_of("Control", identifiers) == Ok(
+        None,
     ));
     assert(Deck { deck_id: "d", maindeck: [forest] }.sub_archetype_of(
         "Landfall",
         [landfall, white],
-    ) == ok(some("Other")));
+    ) == Ok(Some("Other")));
 
     // More than one is an error, and a sub-archetype is not an archetype of its own.
     assert(Deck {
         deck_id: "d1",
         name: "Ramp",
         maindeck: [forest, Card { name: "Plains" }],
-    }.sub_archetype_of("Landfall", [white, Identifier { ..mono, not_maindeck_cards: [] }]) == err(
+    }.sub_archetype_of("Landfall", [white, Identifier { ..mono, not_maindeck_cards: [] }]) == Err(
         "deck d1 (Ramp) is more than one Landfall: Mono-G, Selesnya",
     ));
-    assert(Deck { deck_id: "d", maindeck: [forest] }.archetype_of(identifiers) == ok(Meta(
+    assert(Deck { deck_id: "d", maindeck: [forest] }.archetype_of(identifiers) == Ok(Meta(
         "Landfall",
     )));
 })
 
 # The strings under `key`, or none when there is no such key.
 fn optional_string_list(self: Json, key: str) -> str[]!str {
-    if (!self.field(key).is_some()) { return ok([]); };
+    if (!self.field(key).is_some()) { return Ok([]); };
     self.string_list(key)
 }.test({
     let json = parse("""{"names":["a"]}""")?;
-    assert(json.optional_string_list("names") == ok(["a"]));
-    assert(json.optional_string_list("other") == ok([]));
+    assert(json.optional_string_list("names") == Ok(["a"]));
+    assert(json.optional_string_list("other") == Ok([]));
 })
 
 # `self` as an identifier.
 fn decode_identifier(self: Json) -> Identifier!str {
-    ok(Identifier {
+    Ok(Identifier {
         name: self.text_field("name")?,
         cards: self.string_list("cards")?,
         not_cards: self.string_list("not_cards")?,
@@ -295,14 +295,14 @@ fn decode_identifier(self: Json) -> Identifier!str {
         {"name":"Landfall","cards":["Forest"],"not_cards":[],"any_cards":["A","B"],
          "maindeck_cards":["Earthbender Ascension"]}
     """)?;
-    assert(decode_identifier(json) == ok(Identifier {
+    assert(decode_identifier(json) == Ok(Identifier {
         name: "Landfall",
         cards: ["Forest"],
         any_cards: ["A", "B"],
         maindeck_cards: ["Earthbender Ascension"],
     }));
     let bad = parse("""{"name":"X","cards":[null]}""")?;
-    assert(decode_identifier(bad) == err(`"cards" holds something that is not text`));
+    assert(decode_identifier(bad) == Err(`"cards" holds something that is not text`));
 })
 
 # The text of each element of the list under `key`, or why there is none.
@@ -314,10 +314,10 @@ fn string_list(self: Json, key: str) -> str[]!str {
         })
 }.test({
     let json = parse("""{"names":["a","b"],"mixed":["a",null],"n":3}""")?;
-    assert(json.string_list("names") == ok(["a", "b"]));
-    assert(json.string_list("mixed") == err(`"mixed" holds something that is not text`));
-    assert(json.string_list("n") == err(`"n" is not a list`));
-    assert(json.string_list("q") == err(`missing "q"`));
+    assert(json.string_list("names") == Ok(["a", "b"]));
+    assert(json.string_list("mixed") == Err(`"mixed" holds something that is not text`));
+    assert(json.string_list("n") == Err(`"n" is not a list`));
+    assert(json.string_list("q") == Err(`missing "q"`));
 })
 
 # The identifiers `config` names, or why there are none.
@@ -329,9 +329,9 @@ pub fn load_identifiers(
 ) !read_files -> Identifier[]!str {
     let all_configs = parse(read_file_to_string(path)?)?;
     let found = all_configs.list_field(config);
-    if (let err(..) = found) {
+    if (let Err(..) = found) {
         let names = all_configs.keys().value_or([]);
-        return err(
+        return Err(
             `no archetype config named "{config}"; the ones there are: {names.join(sep=", ")}`,
         );
     };
@@ -341,11 +341,11 @@ pub fn load_identifiers(
         {"First":[{"name":"A","cards":["X"],"not_cards":[],"any_cards":[],"maindeck_cards":[]}],
          "Second":[]}
     """;
-    shim read_files { read_file_to_string = |path| { ok(file) } } {
+    shim read_files { read_file_to_string = |path| { Ok(file) } } {
         let first = load_identifiers("archetypes.json", "First")?;
         assert(first$name == ["A"]);
         assert(load_identifiers("archetypes.json", "Second")?.is_empty());
-        assert(load_identifiers("archetypes.json", "Third") == err(
+        assert(load_identifiers("archetypes.json", "Third") == Err(
             `no archetype config named "Third"; the ones there are: First, Second`,
         ));
     };

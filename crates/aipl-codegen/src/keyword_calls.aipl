@@ -157,13 +157,13 @@ pub fn expand_call_args(
             } else {
                 `{described} has no keyword parameter "{name}" (a keyword parameter is one declared with a default, e.g. \`k: i64 = 0\`)`
             };
-            return err(Refusal { message, span: keyword_span });
+            return Err(Refusal { message, span: keyword_span });
         }
-        return ok(Expanded { args, wrappings: [], uses: [] });
+        return Ok(Expanded { args, wrappings: [], uses: [] });
     };
     if (args.len() != positional_names.len()) {
         let plural = if (parameters.len() == 1) { "" } else { "s" };
-        return err(
+        return Err(
             Refusal {
                 message: `{described} expects {positional_names.len()} positional arg(s), got {args.len()} (its keyword parameter{plural} must be passed by keyword: {parameter_names$quoted().join(sep=", ")})`,
                 span,
@@ -175,22 +175,22 @@ pub fn expand_call_args(
     mut uses: KeywordUse[] = [];
     for (let name, KeywordArgument { value, forwarded, span as keyword_span, name_span } : kwargs) {
         let declared = parameters.find_if(|parameter| parameter.name == name);
-        let some(KeywordParam { implicit_some }) = declared else {
+        let Some(KeywordParam { implicit_some }) = declared else {
             if (positional_names.contains(name)) {
-                return err(Refusal {
+                return Err(Refusal {
                     message: `parameter "{name}" of {described} is positional (it has no default) and cannot be passed by keyword`,
                     span: keyword_span,
                 });
             };
             let are = if (parameters.len() == 1) { " is" } else { "s are" };
-            return err(Refusal {
+            return Err(Refusal {
                 message: `{described} has no keyword parameter "{name}"; its keyword parameter{are} {parameter_names$quoted().join(sep=", ")}`,
                 span: keyword_span,
             });
         };
         set uses.push(KeywordUse { written: name_span, function, parameter: name });
         if (forwarded && !implicit_some) {
-            return err(Refusal {
+            return Err(Refusal {
                 message: `{described}: keyword parameter "{name}" is not declared "{name}?: T", so "?=" has nothing to forward — pass it as "{name} = .."`,
                 span: keyword_span,
             });
@@ -201,7 +201,7 @@ pub fn expand_call_args(
         // so a call never spells one.
         if (implicit_some && !forwarded) {
             if (value.kind.is_case::<NoneLiteral>()) {
-                return err(Refusal {
+                return Err(Refusal {
                     message: `{described}: keyword argument "{name}" cannot be "none" — leave it out instead, which is what yields none`,
                     span: value.span,
                 });
@@ -211,14 +211,14 @@ pub fn expand_call_args(
                 _ => false,
             };
             if (is_optional) {
-                return err(Refusal {
+                return Err(Refusal {
                     message: `{described}: keyword argument "{name}" takes the value itself, not an optional — drop the "some(..)"`,
                     span: value.span,
                 });
             };
             set supplied.insert_key(
                 name,
-                Call(SomeConstructor, [value], name=some("some")).at(value.span),
+                Call(SomeConstructor, [value], name=Some("some")).at(value.span),
             );
         } else {
             set supplied.insert_key(name, value);
@@ -233,20 +233,20 @@ pub fn expand_call_args(
         span,
         at,
     );
-    ok(Expanded { args: filled, wrappings, uses })
+    Ok(Expanded { args: filled, wrappings, uses })
 }.test({
-    // `fn f(a, k: i64 = 3, l?: i64 = none)`.
+    // `fn f(a, k: i64 = 3, l?: i64 = None)`.
     fn info() -> KeywordInfo? {
-        some(KeywordInfo {
+        Some(KeywordInfo {
             positional: ["a"],
             keywords: [
                 KeywordParam { name: "k", default: num(3), implicit_some: false },
                 KeywordParam { name: "l", default: expr(NoneLiteral), implicit_some: true },
             ],
             params: [
-                AnnotatedParam { name: "a", annotation: none },
-                AnnotatedParam { name: "k", annotation: none },
-                AnnotatedParam { name: "l", annotation: none },
+                AnnotatedParam { name: "a", annotation: None },
+                AnnotatedParam { name: "k", annotation: None },
+                AnnotatedParam { name: "l", annotation: None },
             ],
         })
     }
@@ -272,20 +272,20 @@ pub fn expand_call_args(
             [num(3), expr(NoneLiteral)],
             Under(0, Root),
         )?;
-        ok(filled.show_exprs())
+        Ok(filled.show_exprs())
     }
     fn refused(args: Expr[], kwargs: #{str: KeywordArgument}) -> str!str {
         expanded(args, kwargs).map_err(|refusal| refusal.message)
     }
     // What is omitted is its default; what is named replaces it, in whatever order it is written.
-    assert(expanded([num(1)], #{})? == "1, 3, none");
-    assert(expanded([num(1)], #{"k": keyword(num(2))})? == "1, 2, none");
+    assert(expanded([num(1)], #{})? == "1, 3, None");
+    assert(expanded([num(1)], #{"k": keyword(num(2))})? == "1, 2, None");
     assert(expanded([num(1)], #{"l": keyword(num(5)), "k": keyword(num(2))})? == "1, 2, some(5)");
     // A callee with no keyword parameter is left alone.
     assert(
         expand_call_args(
             "g",
-            none,
+            None,
             [num(1), num(2)],
             #{},
             0..0,
@@ -293,35 +293,35 @@ pub fn expand_call_args(
             Under(7, Root),
         )?.args.show_exprs() == "1, 2",
     );
-    assert(refused([], #{}) == err(
+    assert(refused([], #{}) == Err(
         `fn "f" expects 1 positional arg(s), got 0 (its keyword parameters must be passed by keyword: "k", "l")`,
     ));
-    assert(refused([num(1)], #{"z": keyword(num(2))}) == err(
+    assert(refused([num(1)], #{"z": keyword(num(2))}) == Err(
         `fn "f" has no keyword parameter "z"; its keyword parameters are "k", "l"`,
     ));
-    assert(refused([num(1)], #{"a": keyword(num(2))}) == err(
+    assert(refused([num(1)], #{"a": keyword(num(2))}) == Err(
         `parameter "a" of fn "f" is positional (it has no default) and cannot be passed by keyword`,
     ));
-    // `l?: T` takes the value itself, never an optional and never `none`.
-    assert(refused([num(1)], #{"l": keyword(expr(NoneLiteral))}) == err(
+    // `l?: T` takes the value itself, never an optional and never `None`.
+    assert(refused([num(1)], #{"l": keyword(expr(NoneLiteral))}) == Err(
         `fn "f": keyword argument "l" cannot be "none" — leave it out instead, which is what yields none`,
     ));
     assert(refused(
         [num(1)],
-        #{"l": keyword(expr(Call(SomeConstructor, [num(2)], name=some("some"))))},
-    ) == err(
+        #{"l": keyword(expr(Call(SomeConstructor, [num(2)], name=Some("some"))))},
+    ) == Err(
         `fn "f": keyword argument "l" takes the value itself, not an optional — drop the "some(..)"`,
     ));
     // A keyword parameter forwarded with `?=` must be the `k?` kind.
-    assert(refused([num(1)], #{"k": forwarding(num(2))}) == err(
+    assert(refused([num(1)], #{"k": forwarding(num(2))}) == Err(
         `fn "f": keyword parameter "k" is not declared "k?: T", so "?=" has nothing to forward — pass it as "k = .."`,
     ));
     assert(expanded([num(1)], #{"l": forwarding(num(2))})? == "1, 3, 2");
     // A function without keyword parameters is told so.
     assert(
-        expand_call_args("g", none, [], #{"k": keyword(num(1))}, 0..0, [], Under(0, Root))
+        expand_call_args("g", None, [], #{"k": keyword(num(1))}, 0..0, [], Under(0, Root))
             .map_ok(|done| done.args.len())
-            .map_err(|refusal| refusal.message) == err(
+            .map_err(|refusal| refusal.message) == Err(
             """fn "g" has no keyword parameter "k" (a keyword parameter is one declared with a default, e.g. `k: i64 = 0`)""",
         ),
     );
@@ -377,8 +377,8 @@ pub fn fill_defaults(
         ..supplied
             .zip(defaults)
             .map(|(given, default)| match (given) {
-                some(argument) => Given(argument),
-                none => Defaulted(default),
+                Some(argument) => Given(argument),
+                None => Defaulted(default),
             }),
     ];
 
@@ -407,7 +407,7 @@ pub fn fill_defaults(
     }
     (out, wrappings)
 }.test({
-    fn typed(name: str) -> AnnotatedParam { name, annotation: some(Primitive(I64)) }
+    fn typed(name: str) -> AnnotatedParam { name, annotation: Some(Primitive(I64)) }
     fn call(name: str) -> Expr { expr(UnresolvedCall(name, [], false)) }
     // The arguments, then the names of the bindings the call is wrapped in.
     fn shown(filled: (Expr[], Wrapping[])) -> str {
@@ -422,7 +422,7 @@ pub fn fill_defaults(
         shown(fill_defaults(
             [typed("a"), typed("b")],
             [call("g")],
-            [none],
+            [None],
             [ident("a")],
             0..0,
             Under(0, Root),
@@ -433,7 +433,7 @@ pub fn fill_defaults(
         shown(fill_defaults(
             [typed("a"), typed("b")],
             [ident("x")],
-            [none],
+            [None],
             [ident("a")],
             0..0,
             Under(0, Root),
@@ -444,7 +444,7 @@ pub fn fill_defaults(
         shown(fill_defaults(
             [typed("a"), typed("b")],
             [call("g")],
-            [none],
+            [None],
             [num(3)],
             0..0,
             Under(0, Root),
@@ -457,7 +457,7 @@ pub fn fill_defaults(
         shown(fill_defaults(
             [typed("a"), typed("b")],
             [call("g")],
-            [some(num(5))],
+            [Some(num(5))],
             [ident("a")],
             0..0,
             Under(0, Root),
@@ -470,7 +470,7 @@ pub fn fill_defaults(
         shown(fill_defaults(
             [typed("a"), typed("b"), typed("c")],
             [call("g"), call("h")],
-            [none],
+            [None],
             [ident("b")],
             0..0,
             Under(0, Root),
@@ -481,7 +481,7 @@ pub fn fill_defaults(
         shown(fill_defaults(
             [typed("a"), typed("b")],
             [ident("x")],
-            [none],
+            [None],
             [expr(Let("a", num(1), ident("a")))],
             0..0,
             Under(0, Root),
@@ -504,7 +504,7 @@ fn spliced(
     mut reading: (str, SuperType?, Expr, str)[] = [];
     for (let AnnotatedParam { name, annotation } : earlier) {
         if (free.has(name)) {
-            if (let some(argument) = argument_of.get(name)) {
+            if (let Some(argument) = argument_of.get(name)) {
                 set reading.push((
                     name,
                     annotation,
@@ -536,26 +536,26 @@ pub fn case_constructor(
     // A case of a generic variant written without its arguments is left as its name, as is the arm
     // parameter of the function being expanded, whose case is the value it was handed.
     let written = match (self) {
-        TypeVar(name) | Named(name) | Generic(name, _) => some(name),
-        _ => none,
+        TypeVar(name) | Named(name) | Generic(name, _) => Some(name),
+        _ => None,
     };
-    if (let some(name) = written) {
-        if (arms.has(name) || name.contains("@")) { return ok(name); };
+    if (let Some(name) = written) {
+        if (arms.has(name) || name.contains("@")) { return Ok(name); };
     };
     let (base, excluded) = self.without_cases();
     let found = match (base) {
         Named(name) | Generic(name, _) => variants.get(name),
-        _ => none,
+        _ => None,
     };
     let left = found$cases$filter(|case| !excluded.contains(case.name.text)).value_or([]);
-    if (let some(declared) = found) {
-        if (let some(only) = left.first()) {
+    if (let Some(declared) = found) {
+        if (let Some(only) = left.first()) {
             if (left.len() == 1) {
-                return ok(constructor_name(declared.name.text, only.name.text));
+                return Ok(constructor_name(declared.name.text, only.name.text));
             };
         };
     };
-    err(Refusal {
+    Err(Refusal {
         message: `{function} takes one case of a variant as its type argument, as in \`{function}::<Circle>(..)\``,
         span,
     })
@@ -573,7 +573,7 @@ pub fn case_constructor(
         constructor(Without(Named("Shape"), NamedCase("Circle")), #{}, variants)? == "Square@Shape",
     );
     fn refused() -> str!str {
-        err(
+        Err(
             "as_case takes one case of a variant as its type argument, as in `as_case::<Circle>(..)`",
         )
     }

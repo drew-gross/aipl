@@ -134,11 +134,11 @@ pub struct Param {
     # Records a `k?: T`, whose call site passes a bare `T`.
     implicit_some: bool,
     # The names a destructuring spells and where, for the language server.
-    written: WrittenNames? = none,
+    written: WrittenNames? = None,
     # Where the binding is written; empty for one a pass made up.
     name_span: Span = 0..0,
     # The `# ..` lines written above the parameter.
-    doc: str? = none,
+    doc: str? = None,
 }
 
 # The name of the variable the parameter is, see `name_at`.
@@ -153,7 +153,7 @@ pub fn pattern_reads(self: Param) -> Read[] {
         ty: Named("P"),
         mutable: false,
         arity: One,
-        default: none,
+        default: None,
         implicit_some: false,
     };
     assert(plain.pattern_reads().is_empty());
@@ -197,10 +197,10 @@ pub fn ordered(self: Params) -> Param[] { [..self.positional, ..self.keywords] }
         ty: Named("P"),
         mutable: false,
         arity: One,
-        default: none,
+        default: None,
         implicit_some: false,
     };
-    let keyword = Param { ..plain, binding: Name("k"), default: some(num(1)) };
+    let keyword = Param { ..plain, binding: Name("k"), default: Some(num(1)) };
     assert(Params { positional: [plain], keywords: [keyword] }.ordered() == [plain, keyword]);
     assert(Params {}.ordered().is_empty());
 })
@@ -279,18 +279,18 @@ pub fn is_test_body(self: Visibility) -> bool {
     assert(!BenchmarkStandIn("f").is_test_body());
 })
 
-# The function whose test, helper or benchmark this is, or `none` for any other function.
+# The function whose test, helper or benchmark this is, or `None` for any other function.
 pub fn tested(self: Visibility) -> str? {
     match (self) {
-        Test(owner) | Helper(_, owner) => some(owner),
-        BenchmarkBody(source) | BenchmarkStandIn(source) => some(source),
-        Public | Private | EntryPoint | BlockCarrier | BuiltinDeclaration => none,
+        Test(owner) | Helper(_, owner) => Some(owner),
+        BenchmarkBody(source) | BenchmarkStandIn(source) => Some(source),
+        Public | Private | EntryPoint | BlockCarrier | BuiltinDeclaration => None,
     }
 }.test({
     assert(Test("f").tested()? == "f");
     assert(Helper("h", "f").tested()? == "f");
     assert(BenchmarkStandIn("f").tested()? == "f");
-    assert(Private.tested() == none);
+    assert(Private.tested() == None);
 })
 
 # A function with nothing attached: what hoisting leaves, and every helper declared inside
@@ -306,8 +306,8 @@ pub struct Function {
     doc: str?,
     # For the function a `.test` or `.benchmark` block is: where the attribute is written, from
     # its `.` (the `test` or `benchmark` of a top-level block) through the `)` that closes it.
-    # `none` for every other function.
-    attribute: Span? = none,
+    # `None` for every other function.
+    attribute: Span? = None,
 }
 
 # What a function carries as written. The parser hands them over here and `hoist_test_fns` moves
@@ -319,9 +319,9 @@ pub struct Attributes {
     # plain `Function`s, so a block cannot hold another.
     test_fns: Function[] = [],
     # Where the `.test` attribute is written, from its `.` through its closing `)`.
-    test_extent: Span? = none,
+    test_extent: Span? = None,
     # The `.benchmark({ .. })` attribute.
-    benchmark: BenchmarkBlock? = none,
+    benchmark: BenchmarkBlock? = None,
 }
 
 # One `.benchmark({ .. })` attribute: its block, the functions declared inside
@@ -330,7 +330,7 @@ pub struct Attributes {
 # the attribute: from its `.` through its closing `)`.
 pub struct BenchmarkBlock { body: Expr, fns: Function[], span: Span, extent: Span }
 
-pub struct FieldDecl { name: SpanStr, ty: SuperType, default: Expr?, doc: str? = none }
+pub struct FieldDecl { name: SpanStr, ty: SuperType, default: Expr?, doc: str? = None }
 
 pub struct StructDecl {
     name: SpanStr,
@@ -395,7 +395,7 @@ pub struct ConstDecl {
     doc: str?,
     # The file an `embed` names. Last so a declaration built before it decodes as the plain constant
     # it was.
-    embedded: Embedding? = none,
+    embedded: Embedding? = None,
 }
 
 # The file an `embed` takes its text from: the path as written, and where it is written.
@@ -420,7 +420,7 @@ pub fn is_const_literal(self: Expr) -> bool {
     assert(expr(Unit).is_const_literal());
     assert(!ident("x").is_const_literal());
     fn to_set(receiver: Expr) -> Expr {
-        expr(Call(Builtin(ToSet), [receiver], name=some("to_set")))
+        expr(Call(Builtin(ToSet), [receiver], name=Some("to_set")))
     }
     assert(to_set(expr(Str("ab"))).is_const_literal());
     assert(!to_set(ident("xs")).is_const_literal());
@@ -462,7 +462,7 @@ pub variant DeclaredItem = Item without Import
 pub struct SuperProgram {
     items: SuperItem[],
     # The file's own documentation — the `# ..` block at the top that a blank line detaches from
-    # whatever follows, so it documents no declaration. `none` for a file that opens with anything
+    # whatever follows, so it documents no declaration. `None` for a file that opens with anything
     # else, and for every program a pass builds or the loader flattens, neither of which is one
     # file.
     doc: str?,
@@ -512,8 +512,8 @@ pub fn show_item(self: SuperItem) -> str {
         Refinement(r) => `{show_doc(r.doc)}{show_pub(r.is_pub)}variant {r.name.text}{show_type_params(r.type_vars)} = {r.target.type_text()}`,
         Import(d) => `import [{d.names$show_entry().join(sep=", ")}] from {show_import_source(d.source)}`,
         Const(c) => match (c.embedded) {
-            some(Embedding { path }) => `{show_doc(c.doc)}embed {c.name.text}{show_const_ty(c.ty)} from "{path}"`,
-            none => `{show_doc(c.doc)}let {c.name.text}{show_const_ty(c.ty)} = {show_expr(c.value)}`,
+            Some(Embedding { path }) => `{show_doc(c.doc)}embed {c.name.text}{show_const_ty(c.ty)} from "{path}"`,
+            None => `{show_doc(c.doc)}let {c.name.text}{show_const_ty(c.ty)} = {show_expr(c.value)}`,
         },
     }
 }.test({
@@ -522,20 +522,20 @@ pub fn show_item(self: SuperItem) -> str {
     let no_params: TypeParam[] = [];
     let s = StructDecl {
         name: span_str("struct P { x: i64 }", 7..8),
-        doc: none,
+        doc: None,
         type_vars: no_params,
         fields: [
             FieldDecl {
                 name: span_str("struct P { x: i64 }", 11..12),
                 ty: Primitive(I64),
-                default: none,
+                default: None,
             },
         ],
     };
     assert(Struct(s).show_item() == "struct P(x: i64)");
     let r = RefinementDecl {
         name: span_str("variant W = V without C", 8..9),
-        doc: none,
+        doc: None,
         type_vars: no_params,
         target: Without(Named("V"), NamedCase("C")),
     };
@@ -619,8 +619,8 @@ fn show_case(self: VariantCase) -> str {
 
 fn show_case_param(self: CaseParam) -> str {
     let slot = match (self.name) {
-        some(n) => `{n}{opt_marker(self.implicit_some)}: {self.ty.type_text()}{show_default(self.default)}`,
-        none => self.ty.type_text(),
+        Some(n) => `{n}{opt_marker(self.implicit_some)}: {self.ty.type_text()}{show_default(self.default)}`,
+        None => self.ty.type_text(),
     };
     `{show_doc(self.doc)}{slot}`
 }
@@ -781,8 +781,8 @@ pub fn path_names(name: str) -> #{str} {
 
 # The names an annotation mentions, none when it was not written.
 pub fn optional_ty_names(self: SuperType?) -> #{str} { self$ty_names().value_or(#{}) }.test({
-    assert(some(Named("A")).optional_ty_names() == #{"A"});
-    let unwritten: SuperType? = none;
+    assert(Some(Named("A")).optional_ty_names() == #{"A"});
+    let unwritten: SuperType? = None;
     assert(unwritten.optional_ty_names() == #{});
 })
 
@@ -822,7 +822,7 @@ pub fn param_names(self: Param) -> #{str} {
         ty: Named("T"),
         mutable: false,
         arity: One,
-        default: none,
+        default: None,
         implicit_some: false,
     };
     assert(param.param_names() == #{"T", "P"});

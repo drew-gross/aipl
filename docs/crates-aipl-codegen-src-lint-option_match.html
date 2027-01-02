@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/lint/option_match.aipl</code></h1>
 
-      <div class="module-doc"><p>What the lints on a <code>match</code> over an optional share: recognising the two-arm <code>some(v) =&gt; .., none =&gt; ..</code> shape, and quoting its receiver back in the advice.</p></div>
+      <div class="module-doc"><p>What the lints on a <code>match</code> over an optional share: recognising the two-arm <code>Some(v) =&gt; .., None =&gt; ..</code> shape, and quoting its receiver back in the advice.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>struct OptionMatch</code></pre>
 
-          <div class="doc"><p>A <code>match</code> of exactly a <code>some(binder)</code> arm and a <code>none</code> arm, in either order: the value matched, the name the payload is bound to, and the two arms' bodies.</p></div>
+          <div class="doc"><p>A <code>match</code> of exactly a <code>Some(binder)</code> arm and a <code>None</code> arm, in either order: the value matched, the name the payload is bound to, and the two arms' bodies.</p></div>
 
 
 
@@ -44,7 +44,7 @@
           </h3>
           <pre class="signature"><code>pub fn option_match(self: Match) -&#62; OptionMatch?</code></pre>
 
-          <div class="doc"><p><code>self</code> as an [<code>OptionMatch</code>], when it is one. <code>some</code> binds exactly its payload and <code>none</code> binds nothing; a catch-all, a third arm, <code>some(..)</code> or a payload-less <code>some</code> make it something else.</p></div>
+          <div class="doc"><p><code>self</code> as an [<code>OptionMatch</code>], when it is one. <code>some</code> binds exactly its payload and <code>None</code> binds nothing; a catch-all, a third arm, <code>Some(..)</code> or a payload-less <code>some</code> make it something else.</p></div>
 
 
 

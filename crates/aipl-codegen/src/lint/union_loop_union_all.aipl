@@ -451,49 +451,49 @@ pub fn union_loop_union_all(Function { body }) -> LintHit[] {
 # `self` as the hit for a set grown by unioning into it, when it is one.
 fn unioned(self: SeededLoop) -> LintHit? {
     let SetLit(elements, order) = self.seed.kind.as_case::<SetLit>()?;
-    if (elements.is_nonempty() || order != Unordered) { return none; };
+    if (elements.is_nonempty() || order != Unordered) { return None; };
     let ordered = self.annotation.is_some_and(|annotation| match (annotation) {
         Set(_, annotation_order) => annotation_order != Unordered,
         _ => false,
     });
     let Assign(target, value, _) = self.body.lone_statement()?.kind.as_case::<Assign>()?;
-    if (!target.kind.is_ident(self.name)) { return none; };
+    if (!target.kind.is_ident(self.name)) { return None; };
 
     // The expression unioned into the accumulator by `value`, when `value` is a union of
     // the accumulator with exactly one other thing: `out.union(out)` is `out`, and a
     // union of two other things is not a fold onto this binding at all.
-    let Call(Builtin(Union), [first, second], ..) = value.kind else { return none; };
+    let Call(Builtin(Union), [first, second], ..) = value.kind else { return None; };
     let operand = if (first.kind.is_ident(self.name) && !second.kind.is_ident(self.name)) {
         second
     } else if (second.kind.is_ident(self.name) && !first.kind.is_ident(self.name)) {
         first
     } else {
-        return none;
+        return None;
     };
 
     // `#{e}` unioned in is one element: that is `to_set`, and it is advised whatever
     // the accumulator's order.
     let single: Expr? = if (let SetLit(members, member_order) = operand.kind) {
-        if (member_order == Unordered && members.len() == 1) { members.first() } else { none }
+        if (member_order == Unordered && members.len() == 1) { members.first() } else { None }
     } else {
-        none
+        None
     };
-    if (!single.is_some() && ordered) { return none; };
+    if (!single.is_some() && ordered) { return None; };
     let mapped = single.value_or(operand);
-    if (!mapped.is_liftable(self.name)) { return none; };
+    if (!mapped.is_liftable(self.name)) { return None; };
 
     // Unioning the loop variable itself is the identity map, which the pipeline just
     // leaves out.
     let maps: (BuiltinTag, str)? = if (!mapped.kind.is_ident(self.variable)) {
-        some((Map, `(|{self.variable}| ..)`))
+        Some((Map, `(|{self.variable}| ..)`))
     } else {
-        none
+        None
     };
     let how = if (single.is_some()) { "an element at a time" } else { "a set at a time" };
     let fold = if (single.is_some()) { ToSet } else { UnionAll };
-    some(self.pipeline_hit(
+    Some(self.pipeline_hit(
         `unioned into by this loop {how} and nothing else`,
         self.annotation.map(|annotation| `: {annotation.type_text()}`).value_or(""),
-        [maps, some((fold, "()"))].collect_some(),
+        [maps, Some((fold, "()"))].collect_some(),
     ))
 }

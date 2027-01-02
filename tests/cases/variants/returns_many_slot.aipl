@@ -13,8 +13,8 @@ fn run(self: Step, n: i64) -> i64[] {
     }
 }.test({
     assert(Each(|n| [n, n]).run(2) == [2, 2]);
-    assert(Each(|n| if (n == 1) { some(n) } else { none }).run(1) == [1]);
-    assert(Each(|n| if (n == 1) { some(n) } else { none }).run(2).is_empty());
+    assert(Each(|n| if (n == 1) { Some(n) } else { None }).run(1) == [1]);
+    assert(Each(|n| if (n == 1) { Some(n) } else { None }).run(2).is_empty());
     assert(Each(|n| n * 10).run(2) == [20]);
     fn doubled(n: i64) -> i64 { n * 2 }
     assert(Each(doubled).run(3) == [6]);

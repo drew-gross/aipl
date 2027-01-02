@@ -1,4 +1,4 @@
-# `n.narrow()` converts an integer to another integer type, and is `none` when
+# `n.narrow()` converts an integer to another integer type, and is `None` when
 # the value does not fit. It is the one way to a type that cannot hold every
 # value of the source; a widening needs no call (see `widening.aipl`).
 #
@@ -22,15 +22,15 @@ struct MaybeByte { b: u8? }
 fn as_u8(n: i64) -> u8? { n.narrow() }.test({
     assert(as_u8(0)? == 0);
     assert(as_u8(255)? == 255);
-    assert(as_u8(256) == none);
-    assert(as_u8(-1) == none);
+    assert(as_u8(256) == None);
+    assert(as_u8(-1) == None);
 })
 
 fn as_i8(n: i64) -> i8? { n.narrow() }.test({
     assert(as_i8(127)? == 127);
     assert(as_i8(-128)? == -128);
-    assert(as_i8(128) == none);
-    assert(as_i8(-129) == none);
+    assert(as_i8(128) == None);
+    assert(as_i8(-129) == None);
 })
 
 // Across signedness at full width, one bit pattern reads as two different
@@ -38,24 +38,24 @@ fn as_i8(n: i64) -> i8? { n.narrow() }.test({
 fn u64_as_i64(n: u64) -> i64? { n.narrow() }.test({
     assert(u64_as_i64(5)? == 5);
     let zero: u64 = 0;
-    assert(u64_as_i64(zero - 1) == none);
+    assert(u64_as_i64(zero - 1) == None);
 })
 
 fn i64_as_u64(n: i64) -> u64? { n.narrow() }.test({
     assert(i64_as_u64(5)? == 5);
-    assert(i64_as_u64(-1) == none);
+    assert(i64_as_u64(-1) == None);
 })
 
 // Between two narrow types, and from a narrow type to a wide one of the other
 // signedness.
 fn i8_as_u16(n: i8) -> u16? { n.narrow() }.test({
     assert(i8_as_u16(100)? == 100);
-    assert(i8_as_u16(-1) == none);
+    assert(i8_as_u16(-1) == None);
 })
 
 fn u16_as_i8(n: u16) -> i8? { n.narrow() }.test({
     assert(u16_as_i8(127)? == 127);
-    assert(u16_as_i8(200) == none);
+    assert(u16_as_i8(200) == None);
 })
 
 // Each position that declares a type gives the call its target.
@@ -64,11 +64,11 @@ fn takes_byte(b: u8?) -> str { b.to_str() }
 fn positions(n: i64) -> str {
     let bound: u8? = n.narrow();
     let field = MaybeByte { b: n.narrow() };
-    let early: u8? = if (n == 0) { none } else { n.narrow() };
+    let early: u8? = if (n == 0) { None } else { n.narrow() };
     `{bound} {takes_byte(n.narrow())} {field.b} {early}`
 }.test({
-    assert(positions(7) == "some(7) some(7) some(7) some(7)");
-    assert(positions(300) == "none none none none");
+    assert(positions(7) == "Some(7) Some(7) Some(7) Some(7)");
+    assert(positions(300) == "None None None None");
 })
 
 // A `?` unwraps the optional, so its operand's target is an optional of the
@@ -76,19 +76,19 @@ fn positions(n: i64) -> str {
 fn sum_as_u8(a: i64, b: i64) -> u8? {
     let x: u8 = a.narrow()?;
     let y: u8 = b.narrow()?;
-    some(x + y)
+    Some(x + y)
 }.test({
     assert(sum_as_u8(1, 2)? == 3);
-    assert(sum_as_u8(1, 256) == none);
+    assert(sum_as_u8(1, 256) == None);
 })
 
 fn returned(n: i64) -> i16? {
     if (n != 0) { return n.narrow(); };
-    none
+    None
 }.test({
-    assert(returned(0) == none);
+    assert(returned(0) == None);
     assert(returned(-32768)? == -32768);
-    assert(returned(40000) == none);
+    assert(returned(40000) == None);
 })
 
 test({
@@ -106,9 +106,9 @@ test({
         print(positions(42));
     };
     assert(out == """
-        some(200)
-        none
-        some(42) some(42) some(42) some(42)
+        Some(200)
+        None
+        Some(42) Some(42) Some(42) Some(42)
 
     """);
 })

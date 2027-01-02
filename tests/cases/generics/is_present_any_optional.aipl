@@ -4,11 +4,11 @@ import { equal as == } from builtins;
 
 fn is_present(x: any?) -> bool {
     match (x) {
-        some(..) => true,
-        none => false,
+        Some(..) => true,
+        None => false,
     }
 }.test({
-    assert(is_present(some(7)) == true); // i64? some
-    assert(is_present(some('z')) == true); // char? some
+    assert(is_present(Some(7)) == true); // i64? some
+    assert(is_present(Some('z')) == true); // char? some
     assert(is_present(""[0]) == false); // char? none (index past end)
 })

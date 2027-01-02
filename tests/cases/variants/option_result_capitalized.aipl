@@ -6,7 +6,7 @@ import { len, map } from lists;
 
 fn unwrapped(o: i64?) -> i64 {
     match (o) {
-        Some(v) => v,
+        Some(v) => v, #[allow]
         None => 0,
     }
 }

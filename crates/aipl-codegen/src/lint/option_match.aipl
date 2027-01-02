@@ -1,5 +1,5 @@
 # What the lints on a `match` over an optional share: recognising the two-arm
-# `some(v) => .., none => ..` shape, and quoting its receiver back in the advice.
+# `Some(v) => .., None => ..` shape, and quoting its receiver back in the advice.
 
 import {
     as_case,
@@ -28,23 +28,23 @@ import { Ctor, Pattern } from "../pat.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { collect_some, contains, is_empty, is_nonempty, map, only, sort_by } from lists;
 
-# A `match` of exactly a `some(binder)` arm and a `none` arm, in either order: the
+# A `match` of exactly a `Some(binder)` arm and a `None` arm, in either order: the
 # value matched, the name the payload is bound to, and the two arms' bodies.
 pub struct OptionMatch { scrutinee: Expr, binder: str, some_body: Expr, none_body: Expr }
 
 # `self` as an [`OptionMatch`], when it is one. `some` binds exactly its payload and
-# `none` binds nothing; a catch-all, a third arm, `some(..)` or a payload-less `some`
+# `None` binds nothing; a catch-all, a third arm, `Some(..)` or a payload-less `some`
 # make it something else.
 pub fn option_match(self: Match(scrutinee, arms)) -> OptionMatch? {
-    let [some_arm, none_arm] = arms.sort_by(some_first) else { return none; };
+    let [some_arm, none_arm] = arms.sort_by(some_first) else { return None; };
     if (!some_arm.pattern.names_case("some") || !none_arm.pattern.names_case("none")) {
-        return none;
+        return None;
     };
     let bindings = some_arm.pattern.payload_binders()?;
     let none_bindings = none_arm.pattern.payload_binders()?;
     let binder = bindings.only()?;
-    if (none_bindings.is_nonempty()) { return none; };
-    some(OptionMatch { scrutinee, binder, some_body: some_arm.body, none_body: none_arm.body })
+    if (none_bindings.is_nonempty()) { return None; };
+    Some(OptionMatch { scrutinee, binder, some_body: some_arm.body, none_body: none_arm.body })
 }.test({
     // The binder and the receiver of each `match` that is one, whichever arm is first.
     fn shapes(src: str) -> str[]!ParseFailure {
@@ -61,23 +61,23 @@ pub fn option_match(self: Match(scrutinee, arms)) -> OptionMatch? {
                 )),
         )
     }
-    assert(shapes("fn f(o: i64?) -> i64 { match (o) { some(v) => v, none => 0 } }")? == ["v o"]);
-    assert(shapes("fn f(o: i64?) -> i64 { match (o) { none => 0, some(v) => v } }")? == ["v o"]);
+    assert(shapes("fn f(o: i64?) -> i64 { match (o) { Some(v) => v, None => 0 } }")? == ["v o"]);
+    assert(shapes("fn f(o: i64?) -> i64 { match (o) { None => 0, Some(v) => v } }")? == ["v o"]);
 
     // Not the shape: a catch-all, an ignored payload, a third arm.
-    assert(shapes("fn f(o: i64?) -> i64 { match (o) { some(v) => v, _ => 0 } }")?.is_empty());
-    assert(shapes("fn f(o: i64?) -> i64 { match (o) { some(..) => 1, none => 0 } }")?.is_empty());
-    assert(shapes("fn f(o: i64!str) -> i64 { match (o) { ok(v) => v, err(e) => 0 } }")?.is_empty());
+    assert(shapes("fn f(o: i64?) -> i64 { match (o) { Some(v) => v, _ => 0 } }")?.is_empty());
+    assert(shapes("fn f(o: i64?) -> i64 { match (o) { Some(..) => 1, None => 0 } }")?.is_empty());
+    assert(shapes("fn f(o: i64!str) -> i64 { match (o) { Ok(v) => v, Err(e) => 0 } }")?.is_empty());
 
     // The receiver is quoted as written when a method can follow it as it stands.
-    assert(shapes("fn f(p: P) -> i64 { match (p.x) { some(v) => v, none => 0 } }")? == ["v p.x"]);
-    assert(shapes("fn f(p: P) -> i64 { match (g(p)) { some(v) => v, none => 0 } }")? == ["v g(p)"]);
-    assert(shapes("fn f(p: P) -> i64 { match (xs[1]) { some(v) => v, none => 0 } }")? == [
+    assert(shapes("fn f(p: P) -> i64 { match (p.x) { Some(v) => v, None => 0 } }")? == ["v p.x"]);
+    assert(shapes("fn f(p: P) -> i64 { match (g(p)) { Some(v) => v, None => 0 } }")? == ["v g(p)"]);
+    assert(shapes("fn f(p: P) -> i64 { match (xs[1]) { Some(v) => v, None => 0 } }")? == [
         "v xs[1]",
     ]);
 
     // An operator's operand would take the method instead.
-    assert(shapes("fn f(a: i64?) -> i64 { match (a || b) { some(v) => v, none => 0 } }")? == [
+    assert(shapes("fn f(a: i64?) -> i64 { match (a || b) { Some(v) => v, None => 0 } }")? == [
         "v <value>",
     ]);
 })
@@ -101,7 +101,7 @@ pub fn some_first(a: MatchArm, b: MatchArm) -> bool {
 # The names a constructor pattern binds, when `self` is one.
 pub fn payload_binders(self: Pattern) -> str[]? {
     let Ctor(_, bindings, _) = self.as_case::<Ctor>()?;
-    some(bindings)
+    Some(bindings)
 }
 
 # Whether `self` is a constructor pattern for the case `want`.

@@ -173,7 +173,7 @@ fn is_name_path(self: Expr) -> bool {
 }
 
 # How long the sequence `self` produces is, as an expression that does not evaluate `self`, or
-# `none` when there is no such expression.
+# `None` when there is no such expression.
 #
 # This is what lets an array literal's spread be sized and copied without being evaluated twice.
 # The length is needed before the allocation and the elements after it, so either the length can
@@ -192,27 +192,27 @@ fn is_name_path(self: Expr) -> bool {
 # `reverse`), which is the row that matters in practice: `[..xs.map(f)]` sizes itself from
 # `len(xs)`, so `f` runs once per element rather than twice.
 #
-# Anything else, a call, a slice, an index, answers `none`, and the operand is bound instead.
+# Anything else, a call, a slice, an index, answers `None`, and the operand is bound instead.
 # Being wrong in that direction costs a binding; being wrong in the other would evaluate
 # something twice.
 fn cheap_len(self: Expr) -> Expr? {
     let length = Call(SpreadLen, [self], method_style=true).at(self.span);
     match (self.kind) {
-        UnresolvedName(..) => some(length),
-        Field(..) => if (self.is_name_path()) { some(length) } else { none },
+        UnresolvedName(..) => Some(length),
+        Field(..) => if (self.is_name_path()) { Some(length) } else { None },
         ArrayLit(elements) => if (elements$kind$is_case::<Spread>().any()) {
-            none
+            None
         } else {
-            some(Num(elements.len().narrow()?).at(self.span))
+            Some(Num(elements.len().narrow()?).at(self.span))
         },
         Call(_, args, ..) | UnresolvedCall(_, args, ..) => if (self.calls(Map) || self.calls(
             Sort,
         ) || self.calls(Reverse)) {
             args.first()?.cheap_len()
         } else {
-            none
+            None
         },
-        _ => none,
+        _ => None,
     }
 }
 
@@ -362,7 +362,7 @@ fn array_spread(ArrayLit(elements), span: Span, label: str) -> ExprKind without 
     // elements, the one spread or the run of plain ones.
     let leading = written$kind.count_while(is_not_case::<Spread>);
     let (head, rest) = written.split_at(max(leading, 1));
-    let seed = if (let some(Spread(operand)) = head.first()$kind) {
+    let seed = if (let Some(Spread(operand)) = head.first()$kind) {
         operand
     } else {
         ArrayLit(head).at(span)
@@ -399,14 +399,14 @@ fn array_spread(ArrayLit(elements), span: Span, label: str) -> ExprKind without 
     // The hoists, outermost first, so the elements are evaluated in the order they are written. The
     // node returned is the outermost `Let`, the hoist or the accumulator's own, never an array literal.
     match (hoisted.first()) {
-        some(Hoisted { name, value }) => {
+        Some(Hoisted { name, value }) => {
             mut block = Let(acc, reserved, body, mutable=true).at(span);
             for (let Hoisted { name, value } : hoisted[1..].reverse()) {
                 set block = Let(name, value, block).at(span);
             }
             Let(name, value, block)
         },
-        none => Let(acc, reserved, body, mutable=true),
+        None => Let(acc, reserved, body, mutable=true),
     }
 }
 
@@ -441,7 +441,7 @@ fn in_place_spread(elements: Expr[], span: Span, label: str) -> ExprKind without
     mut room = Num(rest$kind.count_if(is_not_case::<Spread>).narrow().value_or(0)).at(span);
     for (let Expr { kind, span as place } : rest) {
         let Spread(operand) = kind else { continue; };
-        if (let some(length) = operand.max_len()) {
+        if (let Some(length) = operand.max_len()) {
             set room = Call(Builtin(WrappingAdd), [room, length]).at(place);
         };
     }
@@ -483,10 +483,10 @@ fn in_place_spread(elements: Expr[], span: Span, label: str) -> ExprKind without
 # A literal that is not a well-formed spread (see `spread_problem`) is returned as it is.
 fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, at: Position) -> Expr? {
     let Construct(name, inits) = self.kind.as_case::<Construct>()?;
-    let [head, ..given] = inits else { return none; };
+    let [head, ..given] = inits else { return None; };
     let Spread(base) = head.value.kind.as_case::<Spread>()?;
-    let some(StructFields { names, generic }) = structs.get(name) else { return none; };
-    if (inits$value$kind.count_if(is_case::<Spread>) != 1) { return none; };
+    let Some(StructFields { names, generic }) = structs.get(name) else { return None; };
+    if (inits$value$kind.count_if(is_case::<Spread>) != 1) { return None; };
     let binding = `{SPREAD_BASE_PREFIX}{at.rendered()}`;
     let base_ref = UnresolvedName(binding).at(head.value.span);
     let fields = [
@@ -500,9 +500,9 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, at: Position)
         ),
         ..given.filter(|init| !names.contains(init.name)),
     ];
-    let annotation = if (generic) { none } else { some(Generic(name, [])) };
+    let annotation = if (generic) { None } else { Some(Generic(name, [])) };
     let built = Expr { ..self, kind: Construct(name, fields) };
-    some(Expr { ..self, kind: Let(binding, base, built, ty=annotation) })
+    Some(Expr { ..self, kind: Let(binding, base, built, ty=annotation) })
 }
 
 # What is wrong with a struct literal's `..` spread, and where it is written.
@@ -518,7 +518,7 @@ pub fn spread_problem(self: Expr<Construct>, structs: #{str: StructFields}) -> S
     let spreads = inits.filter(|init| init.value.kind.is_case::<Spread>());
     let first = spreads.first()?;
     if (spreads.len() > 1) {
-        return some(SpreadProblem {
+        return Some(SpreadProblem {
             message: `a struct literal takes at most one ".." spread`,
             span,
         });
@@ -528,12 +528,12 @@ pub fn spread_problem(self: Expr<Construct>, structs: #{str: StructFields}) -> S
     } else if (!structs.contains_key(name)) {
         `cannot spread into "{name.display()}": no such struct`
     } else {
-        return none;
+        return None;
     };
-    some(SpreadProblem { message, span: first.value.span })
+    Some(SpreadProblem { message, span: first.value.span })
 }.test({
     fn problems(source: str) -> str[] {
-        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
+        let Ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
             return ["does not parse"];
         };
         let items = program.items.reject_arms::<Import>();
@@ -568,8 +568,8 @@ pub fn spread_problems(self: DeclaredItem, structs: #{str: StructFields}) -> Spr
 fn destructure_annotation(name: str, ty: SuperType?, structs: #{str: StructFields}) -> SuperType? {
     if (!name.starts_with(DESTRUCTURE_BASE_PREFIX)) { return ty; };
     match (ty) {
-        some(Named(text)) | some(Generic(text, _)) => if (structs.get(text)$generic.is_true()) {
-            none
+        Some(Named(text)) | Some(Generic(text, _)) => if (structs.get(text)$generic.is_true()) {
+            None
         } else {
             ty
         },
@@ -635,7 +635,7 @@ pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[] {
     self.map_with_key(|index, item| item.item_desugared(structs, Under(index, Root)))
 }.test({
     fn written(source: str) -> str[] {
-        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
+        let Ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
             return ["does not parse"];
         };
         program.items.reject_arms::<Import>().spreads_desugared()$show_item()

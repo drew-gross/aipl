@@ -1,7 +1,7 @@
 # An optional may carry a *boxed* (recursive) variant payload the same way it
 # carries a str or array: the value is an 8-byte heap pointer that fits the
 # optional slot, so `value_or` unwraps it directly (a `select`), no `match`
-# needed. The `some` arm owns its list; the `none` arm falls back to a default.
+# needed. The `some` arm owns its list; the `None` arm falls back to a default.
 
 import { equal as ==, value_or, wrapping_add as + } from builtins;
 
@@ -14,7 +14,7 @@ fn sum(self: List) -> i64 {
     }
 }
 
-fn pick(b: bool) -> List? { if (b) { some(Cons(1, Cons(2, Nil))) } else { none } }.test({
+fn pick(b: bool) -> List? { if (b) { Some(Cons(1, Cons(2, Nil))) } else { None } }.test({
     let present = pick(true).value_or(Nil);
     assert(present.sum() == 3); // 1 + 2
     let absent = pick(false).value_or(Cons(9, Nil));

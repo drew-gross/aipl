@@ -7,7 +7,7 @@
 # test, as a failure, when there is none, so `let e = r!?;` binds the error of a result that has
 # one, as `assert(r!? == ..)` already reads a single claim of it.
 #
-# The `ok` arm must be exactly `assert(false)`, with `ok(..)` for its pattern, and the `err` arm
+# The `ok` arm must be exactly `assert(false)`, with `Ok(..)` for its pattern, and the `err` arm
 # must bind the error, so a `match` that does anything else with the success, or never reads the
 # error, is left alone. Arm order does not matter. `assert` is only honoured in test code, so the
 # arm itself says where the `match` is.
@@ -29,39 +29,39 @@ pub fn match_assert_false_error_of(self: Match(scrutinee, arms)) -> LintHit? {
     let [MatchArm { pattern as ok_pattern, body as ok_body }, err_arm] = arms.sort_by(
         ok_first,
     ) else {
-        return none;
+        return None;
     };
     if (!ok_pattern.ignores_payload_of("ok") || !err_arm.pattern.names_case("err")) {
-        return none;
+        return None;
     };
     let binder = err_arm.pattern.payload_binders()?.only()?;
-    if (!ok_body.is_assert_false()) { return none; };
+    if (!ok_body.is_assert_false()) { return None; };
     let operand = scrutinee.receiver_text();
-    some(lint_message(
+    Some(lint_message(
         `this \`match\` fails the test unless {operand} is an error — bind the error with "let {binder} = {operand}!?;", which fails the test when the result is ok, and write the \`err\` arm's body after it`,
         span=ok_body.span,
     ))
 }.test({
     // Either arm order; the hit is the `assert(false)`.
     assert(lint_with_unfilled(
-        """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(..) => assert(false), err(e) => assert(e == "x") }; })""",
+        """fn f() -> i64!str { Err("x") }.test({ match (f()) { Ok(..) => assert(false), Err(e) => assert(e == "x") }; })""",
         OfMatch(match_assert_false_error_of),
     )?.shown() == [
         """this `match` fails the test unless f() is an error — bind the error with "let e = f()!?;", which fails the test when the result is ok, and write the `err` arm's body after it""",
     ]);
     assert(lint_with_unfilled(
-        """fn f() -> i64!str { err("x") }.test({ match (f()) { err(e) => assert(e == "x"), ok(..) => assert(false) }; })""",
+        """fn f() -> i64!str { Err("x") }.test({ match (f()) { Err(e) => assert(e == "x"), Ok(..) => assert(false) }; })""",
         OfMatch(match_assert_false_error_of),
     )?.shown() == [
         """this `match` fails the test unless f() is an error — bind the error with "let e = f()!?;", which fails the test when the result is ok, and write the `err` arm's body after it""",
     ]);
     assert(lint_with_unfilled(
-        """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(..) => assert(false), err(e) => assert(e == "x") }; })""",
+        """fn f() -> i64!str { Err("x") }.test({ match (f()) { Ok(..) => assert(false), Err(e) => assert(e == "x") }; })""",
         OfMatch(match_assert_false_error_of),
     )?$span == [62..75]);
     // A scrutinee that cannot take a postfix as written is not quoted.
     assert(lint_with_unfilled(
-        """fn f() -> i64!str { err("x") }.test({ match (f() || f()) { ok(..) => assert(false), err(e) => assert(e == "x") }; })""",
+        """fn f() -> i64!str { Err("x") }.test({ match (f() || f()) { Ok(..) => assert(false), Err(e) => assert(e == "x") }; })""",
         OfMatch(match_assert_false_error_of),
     )?.shown() == [
         """this `match` fails the test unless <value> is an error — bind the error with "let e = <value>!?;", which fails the test when the result is ok, and write the `err` arm's body after it""",
@@ -70,31 +70,31 @@ pub fn match_assert_false_error_of(self: Match(scrutinee, arms)) -> LintHit? {
     // Not the shape: the success is used, the error is never read, a catch-all, and an optional.
     assert(
         lint_with_unfilled(
-            """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(v) => assert(v == 1), err(e) => assert(e == "x") }; })""",
+            """fn f() -> i64!str { Err("x") }.test({ match (f()) { Ok(v) => assert(v == 1), Err(e) => assert(e == "x") }; })""",
             OfMatch(match_assert_false_error_of),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(..) => assert(false), err(..) => assert(true) }; })""",
+            """fn f() -> i64!str { Err("x") }.test({ match (f()) { Ok(..) => assert(false), Err(..) => assert(true) }; })""",
             OfMatch(match_assert_false_error_of),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(..) => assert(false), _ => assert(true) }; })""",
+            """fn f() -> i64!str { Err("x") }.test({ match (f()) { Ok(..) => assert(false), _ => assert(true) }; })""",
             OfMatch(match_assert_false_error_of),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f() -> i64? { none }.test({ match (f()) { some(..) => assert(false), none => assert(true) }; })",
+            "fn f() -> i64? { None }.test({ match (f()) { Some(..) => assert(false), None => assert(true) }; })",
             OfMatch(match_assert_false_error_of),
         )?.is_empty(),
     );
 })
 
-# Whether `self` is the constructor pattern for `want` with its payload ignored: `ok(..)`.
+# Whether `self` is the constructor pattern for `want` with its payload ignored: `Ok(..)`.
 fn ignores_payload_of(self: Pattern, want: str) -> bool {
     match (self) {
         Ctor(name, _, ignored) => name == want && ignored,

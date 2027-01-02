@@ -8,12 +8,12 @@ import { HttpHeader, HttpResponse, http_get } from network;
 # The body of `self`, or why there is none.
 fn page(self: str) !http_get -> str {
     match (self.http_get()) {
-        ok(response) => `{response.status}: {response.body}`,
-        err(message) => `failed: {message}`,
+        Ok(response) => `{response.status}: {response.body}`,
+        Err(message) => `failed: {message}`,
     }
 }.test({
     shim http_get {
-        http_get = |url, timeout_seconds| ok(HttpResponse {
+        http_get = |url, timeout_seconds| Ok(HttpResponse {
             status: 200,
             headers: [HttpHeader { name: "Content-Type", value: "text/plain" }],
             body: `hello from {url}`,
@@ -21,7 +21,7 @@ fn page(self: str) !http_get -> str {
     } {
         assert("http://a.test/".page() == "200: hello from http://a.test/");
     };
-    shim http_get { http_get = |url, timeout_seconds| err("connection refused") } {
+    shim http_get { http_get = |url, timeout_seconds| Err("connection refused") } {
         assert("http://a.test/".page() == "failed: connection refused");
     };
 })

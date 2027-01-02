@@ -37,7 +37,7 @@ variant Shape =
         # The width.
         w: i64,
         # The height, `w` again when omitted.
-        h?: i64 = none
+        h?: i64 = None
     )
 
 // `//` comments are untouched: only `#` documents, so the banner style below

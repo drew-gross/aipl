@@ -1,14 +1,14 @@
 # An optional may carry a set payload (`#{i64}?`), as it may an array: a set is one
-# heap pointer, which fits the optional slot. The `some` arm owns the set; `none`
+# heap pointer, which fits the optional slot. The `some` arm owns the set; `None`
 # falls back to an empty one. An ordered set keeps its order through the optional.
 
 import { equal as ==, is_some, value_or, wrapping_add as + } from builtins;
 import { len } from lists;
 import { has, to_array, union } from sets;
 
-fn pick(b: bool) -> #{i64}? { if (b) { some(#{1, 2, 3}) } else { none } }
+fn pick(b: bool) -> #{i64}? { if (b) { Some(#{1, 2, 3}) } else { None } }
 
-fn ordered() -> #>{i64}? { some(#>{5, 9, 7}) }
+fn ordered() -> #>{i64}? { Some(#>{5, 9, 7}) }
 
 test({
     let present = pick(true).value_or(#{});
@@ -18,9 +18,9 @@ test({
 
     // Equality and matching see through it.
     assert(pick(true)? == #{3, 2, 1});
-    assert(pick(false) == none);
+    assert(pick(false) == None);
     assert(pick(true).is_some());
-    if (let some(s) = pick(true)) {
+    if (let Some(s) = pick(true)) {
         assert(s.union(#{4}).len() == 4);
     } else {
         assert(false);

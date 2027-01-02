@@ -205,7 +205,7 @@ pub fn keywords_expanded(self: DeclaredItem[], declared: #{str: KeywordInfo}) ->
         set items.push(done);
         set walk = after;
     }
-    ok(Expansion { items, uses: walk.uses })
+    Ok(Expansion { items, uses: walk.uses })
 }.test({
     // A program with no call is as it was; the walk of calls is tested where a program is loaded,
     // since a call is only the node it is once its names are resolved.
@@ -225,7 +225,7 @@ fn arm_names(self: TypeParam[]) -> str[] {
 # The position of the one `Case<..>` parameter of `self`, when it has exactly one.
 fn case_parameter_position(self: Function) -> u64? {
     let at_case = self.sig.params.ordered()$ty$is_case::<Case>();
-    if (at_case.count(true) == 1) { at_case.find_index(|is_case| is_case) } else { none }
+    if (at_case.count(true) == 1) { at_case.find_index(|is_case| is_case) } else { None }
 }
 
 # Every function of `self`, and every variant case's constructor, by the name a call of it carries
@@ -234,7 +234,7 @@ fn case_parameter_position(self: Function) -> u64? {
 fn callables(self: DeclaredItem[], declared: #{str: KeywordInfo}) -> #{str: Callable} {
     mut callables: #{str: Callable} = #{};
     for (let index, item : self) {
-        if (let some(LoweredFn(function)) = item.as_case::<LoweredFn>()) {
+        if (let Some(LoweredFn(function)) = item.as_case::<LoweredFn>()) {
             set callables.insert_key(
                 function.name.text,
                 Callable {
@@ -245,14 +245,14 @@ fn callables(self: DeclaredItem[], declared: #{str: KeywordInfo}) -> #{str: Call
                 },
             );
         };
-        if (let some(Variant(declared_variant)) = item.as_case::<Variant>()) {
+        if (let Some(Variant(declared_variant)) = item.as_case::<Variant>()) {
             for (let slot, case : declared_variant.cases) {
                 set callables.insert_key(
                     constructor_name(declared_variant.name.text, case.name.text),
                     Callable {
                         info: case.payload.as_params().keyword_info(declared_variant.type_vars),
                         declared_at: Under(slot, Under(index, Root)),
-                        case_param: none,
+                        case_param: None,
                         arms: [],
                     },
                 );
@@ -263,7 +263,7 @@ fn callables(self: DeclaredItem[], declared: #{str: KeywordInfo}) -> #{str: Call
     for (let name, info : declared) {
         set callables.insert_key(
             name,
-            Callable { info, declared_at: Under(beyond, Root), case_param: none, arms: [] },
+            Callable { info, declared_at: Under(beyond, Root), case_param: None, arms: [] },
         );
         set beyond++;
     }
@@ -288,7 +288,7 @@ fn callables(self: DeclaredItem[], declared: #{str: KeywordInfo}) -> #{str: Call
     // A function takes its declaration's place.
     assert(found.get("f")?.declared_at == Under(0, Root));
     assert(found.get("Circle@Shape")?.declared_at == Under(0, Under(1, Root)));
-    assert(found.get("f")?.case_param == none);
+    assert(found.get("f")?.case_param == None);
 
     // A builtin written in Rust stands after the items.
     let declared = #{"__builtin_http_get": found.get("f")?.info};
@@ -306,7 +306,7 @@ fn expanded_item(self: DeclaredItem, context: Context, walk: Walk, at: Position)
     match (self) {
         LoweredFn(function) => function.expanded_function(context, walk, at),
         Variant(declared) => declared.expanded_variant(context, walk),
-        _ => ok((self, walk)),
+        _ => Ok((self, walk)),
     }
 }
 
@@ -324,7 +324,7 @@ fn expanded_function(self: Function, context: Context, walk: Walk, at: Position)
     let (body, after) = self.body
         .expanded(locals, inside, after_defaults, Under(keywords.len(), at))
         .map_err(|refusal| refusal.owned_by(self.name.text))?;
-    ok((
+    Ok((
         LoweredFn(Function {
             ..self,
             sig: Signature {
@@ -335,7 +335,7 @@ fn expanded_function(self: Function, context: Context, walk: Walk, at: Position)
                         .zip(defaults)
                         .map(|(param, default)| Param {
                             ..param,
-                            default: some(default.made_positional()),
+                            default: Some(default.made_positional()),
                         }),
                 },
             },
@@ -370,7 +370,7 @@ fn expanded_variant(self: VariantDecl, context: Context, walk: Walk) -> (
         }
         set cases.push(VariantCase { ..case, payload });
     }
-    ok((Variant(VariantDecl { ..self, cases }), current))
+    Ok((Variant(VariantDecl { ..self, cases }), current))
 }
 
 # `self` with every `Call` in it a `PositionalCall`, which has no keyword arguments to hold. It is
@@ -404,14 +404,14 @@ fn expanded(self: Expr, locals: #{str}, context: Context, walk: Walk, at: Positi
         // A bare reference to a function with keyword parameters: there is no call to fill the
         // defaults at, and a function type has no keyword parameters.
         UnresolvedName(name) => if (!locals.has(name) && context.takes_keywords(name)) {
-            err(Refusal {
+            Err(Refusal {
                 message: `{name.describe()} has keyword parameters, so it cannot be passed as a function value`,
                 span: self.span,
             })
         } else {
-            ok((self, walk))
+            Ok((self, walk))
         },
-        Call(..) => self.expanded_call(none, locals, context, walk, at),
+        Call(..) => self.expanded_call(None, locals, context, walk, at),
         TypeArgs(written, types) => self.expanded_type_args(
             written,
             types,
@@ -487,7 +487,7 @@ fn expanded_scoped(
         set done.push(next);
         set current = after;
     }
-    ok((self.with_subexprs(done), current))
+    Ok((self.with_subexprs(done), current))
 }
 
 # `self`, a lambda, expanded: its parameters and the state its captures start with are the body's
@@ -505,9 +505,9 @@ fn expanded_lambda(
     mut current = walk;
     mut done: Capture[] = [];
     for (let slot, capture : captures) {
-        if (let some(init) = capture.init) {
+        if (let Some(init) = capture.init) {
             let (next, after) = init.expanded(locals, context, current, Under(slot, at))?;
-            set done.push(Capture { ..capture, init: some(next) });
+            set done.push(Capture { ..capture, init: Some(next) });
             set current = after;
         } else {
             set done.push(capture);
@@ -519,7 +519,7 @@ fn expanded_lambda(
         ..captures.filter(|capture| capture.init.is_some())$name,
     };
     let (inner_body, after) = body.expanded(inner, context, current, Under(captures.len(), at))?;
-    ok((Expr { ..self, kind: Lambda(params, inner_body, captures=done) }, after))
+    Ok((Expr { ..self, kind: Lambda(params, inner_body, captures=done) }, after))
 }
 
 # `self`, a match, expanded: an arm's bindings are locals for its body only.
@@ -550,7 +550,7 @@ fn expanded_match(
         set done.push(MatchArm { ..arm, body });
         set current = after;
     }
-    ok((Expr { ..self, kind: Match(done_scrutinee, done) }, current))
+    Ok((Expr { ..self, kind: Match(done_scrutinee, done) }, current))
 }
 
 # `self`, an `if let`, expanded: the pattern's bindings are locals for the arm's body only, not for
@@ -583,7 +583,7 @@ fn expanded_if_let(
         after_scrutinee,
         Under(2, at),
     )?;
-    ok((
+    Ok((
         Expr { ..self, kind: IfLet(MatchArm { ..arm, body }, done_scrutinee, done_otherwise) },
         after,
     ))
@@ -623,19 +623,19 @@ fn expanded_call(
     walk: Walk,
     at: Position,
 ) -> (Expr, Walk)!Refusal {
-    let some(Call(callee, args, name, method_style, kwargs, type_args)) = self.kind.as_case::<
+    let Some(Call(callee, args, name, method_style, kwargs, type_args)) = self.kind.as_case::<
         Call
     >() else {
-        return ok((self, walk));
+        return Ok((self, walk));
     };
     let function = callee.function_key();
 
     // A call of a function that takes a case (`x.as_case::<Circle>()`) puts the case in as the
     // constructor the function has been taking as an argument.
     if (type_args.is_nonempty()) {
-        if (let some(some(case_at)) = context.callables.get(function)$case_param) {
+        if (let Some(Some(case_at)) = context.callables.get(function)$case_param) {
             let [type] = type_args else {
-                return err(Refusal {
+                return Err(Refusal {
                     message: `{function.display()} takes the case as its one type argument, as in \`{function.display()}::<Circle>(..)\``,
                     span: self.span,
                 });
@@ -650,13 +650,13 @@ fn expanded_call(
             return Expr {
                 ..self,
                 kind: Call(callee, with_case, name=name, method_style=method_style, kwargs=kwargs),
-            }.expanded_call(some(position), locals, context, walk, at);
+            }.expanded_call(Some(position), locals, context, walk, at);
         };
     };
     mut current = walk;
     mut done: Expr[] = [];
     for (let i, arg : args) {
-        if (case_position == some(i)) {
+        if (case_position == Some(i)) {
             set done.push(arg);
         } else {
             let (next, after) = arg.expanded(locals, context, current, Under(i, at))?;
@@ -674,13 +674,13 @@ fn expanded_call(
     }
     // A call through a function-typed local: a function type has no keyword parameters.
     if (callee.is_case::<Local>()) {
-        if (let some(KeywordArgument { span }) = done_kwargs.values().first()) {
-            return err(Refusal {
+        if (let Some(KeywordArgument { span }) = done_kwargs.values().first()) {
+            return Err(Refusal {
                 message: `"{function}" is a function value, and a function value takes no keyword arguments`,
                 span,
             });
         };
-        return ok((
+        return Ok((
             Expr {
                 ..self,
                 kind: Call(callee, done, name=name, method_style=method_style, type_args=type_args),
@@ -711,7 +711,7 @@ fn expanded_call(
     for (let wrapping : wrappings.reverse()) {
         set kind = Let(wrapping.name, wrapping.value, kind.at(self.span), ty=wrapping.annotation);
     }
-    ok((
+    Ok((
         Expr { ..self, kind },
         Walk {
             ..after_defaults,
@@ -736,11 +736,11 @@ fn expanded_type_args(
     walk: Walk,
     at: Position,
 ) -> (Expr, Walk)!Refusal {
-    if (let some(UnresolvedName(function)) = written.kind.as_case::<UnresolvedName>()) {
+    if (let Some(UnresolvedName(function)) = written.kind.as_case::<UnresolvedName>()) {
         if (!locals.has(function)) {
-            if (let some(info) = context.callables.get(function)$info) {
+            if (let Some(info) = context.callables.get(function)$info) {
                 if (info.keywords.is_nonempty()) {
-                    return err(Refusal {
+                    return Err(Refusal {
                         message: `{function.describe()} has keyword parameters, so it cannot be passed as a function value`,
                         span: self.span,
                     });
@@ -751,7 +751,7 @@ fn expanded_type_args(
                     let argument = made_name("argument", at, `{slot}`);
                     set params.push(LambdaParam {
                         binding: Name(argument),
-                        ty: none,
+                        ty: None,
                         span: written.span,
                     });
                     set arguments.push(UnresolvedName(argument).at(written.span));
@@ -759,7 +759,7 @@ fn expanded_type_args(
                 let call = Call(
                     function.global_callee(),
                     arguments,
-                    name=some(function),
+                    name=Some(function),
                     type_args=types,
                 ).at(written.span);
                 let lambda = Expr { ..self, kind: Lambda(params, call) };
@@ -777,17 +777,17 @@ fn expanded_type_args(
 # parameter, so a call through a function-typed parameter never picks up the keyword machinery of a
 # global of the same name.
 fn expanded_defaults(self: str, context: Context, walk: Walk) -> (Expr[], Walk)!Refusal {
-    if (let some(done) = walk.defaults.get(self)) { return ok((done, walk)); };
+    if (let Some(done) = walk.defaults.get(self)) { return Ok((done, walk)); };
     if (walk.expanding.contains(self)) {
-        return err(Refusal {
+        return Err(Refusal {
             message: `cycle in keyword-parameter defaults: {[..walk.expanding, self]$display().join(sep=" -> ")}`,
             span: 0..0,
         });
     };
     // A tuple slot gives an empty array no type, so the function with no defaults names one.
     let no_defaults: Expr[] = [];
-    let some(Callable { info, declared_at as declared }) = context.callables.get(self) else {
-        return ok((no_defaults, walk));
+    let Some(Callable { info, declared_at as declared }) = context.callables.get(self) else {
+        return Ok((no_defaults, walk));
     };
     let KeywordInfo { keywords, params } = info;
     let owner = self.owner_of();
@@ -805,7 +805,7 @@ fn expanded_defaults(self: str, context: Context, walk: Walk) -> (Expr[], Walk)!
     }
     mut defaults = current.defaults;
     set defaults.insert_key(self, results);
-    ok((results, Walk { ..current, expanding: walk.expanding, defaults }))
+    Ok((results, Walk { ..current, expanding: walk.expanding, defaults }))
 }
 
 # The text of the body of the function called `name` among `self`.
@@ -819,7 +819,7 @@ pub fn body_text(self: DeclaredItem[], name: str) -> str? {
 }.test({
     let PartialLoad { program } = parse_and_bake("fn f() -> i64 { g(1) }", "t.aipl")?;
     assert(program.items.reject_arms::<Import>().body_text("f")? == "g(1)");
-    assert(program.items.reject_arms::<Import>().body_text("h") == none);
+    assert(program.items.reject_arms::<Import>().body_text("h") == None);
 })
 
 # The item the keyword defaults of `self` are written in: the function itself, or the variant of a

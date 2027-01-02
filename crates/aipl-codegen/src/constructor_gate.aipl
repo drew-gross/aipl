@@ -59,7 +59,7 @@ pub fn constructor_problems(body: Expr, r: Resolve) -> ConstructorProblem[] {
 }.test({
     fn problems(source: str, r: Resolve) -> str[] {
         let parsed = parse_and_bake(source, "t.aipl");
-        let ok(PartialLoad { program }) = parsed else { return ["does not parse"]; };
+        let Ok(PartialLoad { program }) = parsed else { return ["does not parse"]; };
         program.items
             .collect_arms::<LoweredFn>()
             $0
@@ -88,7 +88,7 @@ pub fn constructor_problems(body: Expr, r: Resolve) -> ConstructorProblem[] {
     // The builtin cases are always in scope.
     assert(
         problems(
-            "fn f(o: i64?) -> i64 { match (o) { some(v) => v, none => 0 } }",
+            "fn f(o: i64?) -> i64 { match (o) { Some(v) => v, None => 0 } }",
             shapes,
         ).is_empty(),
     );
@@ -109,7 +109,7 @@ pub fn constructor_problems(body: Expr, r: Resolve) -> ConstructorProblem[] {
 # the checker's to refuse, which it does by saying that the variant has no such case.
 fn is_imported(self: WrittenName { text, owner }, r: Resolve) -> bool {
     if (!r.ctor_cases.values().join().contains(text)) { return true; };
-    if (let some(qualifier) = owner) {
+    if (let Some(qualifier) = owner) {
         return r.qualified_constructor(`{qualifier}.{text}`).is_some();
     };
     #{"some", "ok", "err", "none"}.has(text) || text.is_binder_name() || r

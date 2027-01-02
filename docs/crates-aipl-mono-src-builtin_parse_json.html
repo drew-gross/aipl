@@ -123,7 +123,7 @@
           </h3>
           <pre class="signature"><code>pub fn parse(self: str) -&#62; Json!str</code></pre>
 
-          <div class="doc"><p>The JSON <code>self</code> denotes: <code>ok(json)</code>, or <code>err(message)</code> saying what was expected, what was found and where (the message ends <code>(at byte N)</code>).</p><p>Strict JSON: no trailing commas, no comments, and one value per document. Numbers arrive as their source spelling (<code>Number(&quot;1e9&quot;)</code>), since JSON's number syntax is wider than any one AIPL type — reading one is the consumer's policy (<code>int_parse</code>). Strings are decoded for their escapes.</p></div>
+          <div class="doc"><p>The JSON <code>self</code> denotes: <code>Ok(json)</code>, or <code>Err(message)</code> saying what was expected, what was found and where (the message ends <code>(at byte N)</code>).</p><p>Strict JSON: no trailing commas, no comments, and one value per document. Numbers arrive as their source spelling (<code>Number(&quot;1e9&quot;)</code>), since JSON's number syntax is wider than any one AIPL type — reading one is the consumer's policy (<code>int_parse</code>). Strings are decoded for their escapes.</p></div>
 
 
 

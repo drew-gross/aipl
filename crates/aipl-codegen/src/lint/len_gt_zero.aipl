@@ -51,13 +51,13 @@ pub fn len_gt_zero(self: Call(callee, args, ..)) -> LintHit? {
         1 => (args.negated_emptiness(callee)?, "a negated emptiness test"),
         2 => (args.length_against_zero(callee)?, "a length compared against 0"),
         _ => {
-            return none;
+            return None;
         },
     };
-    some(LintHit {
+    Some(LintHit {
         named: [],
         tail: what,
-        replacement: some(Call(Builtin(IsNonempty), [receiver], method_style=true).at(0..0)),
+        replacement: Some(Call(Builtin(IsNonempty), [receiver], method_style=true).at(0..0)),
     })
 }.test({
     assert(lint_with_unfilled(
@@ -163,19 +163,19 @@ pub fn len_gt_zero(self: Call(callee, args, ..)) -> LintHit? {
 # The receiver of the emptiness test the one argument `self` negates, when `callee` is `!` and it is
 # `!x.is_empty()`.
 fn negated_emptiness(self: Expr[], callee: Callee) -> Expr? {
-    if (callee != Builtin(LogicalNot)) { return none; };
+    if (callee != Builtin(LogicalNot)) { return None; };
     let Call(inner, args, ..) = self[0]?.kind.as_case::<Call>()?;
-    if (args.len() != 1 || inner != Builtin(IsEmpty)) { return none; };
+    if (args.len() != 1 || inner != Builtin(IsEmpty)) { return None; };
     args[0]
 }
 
 # The receiver of the length that the two arguments `self` compare with zero as `0 < x.len()` or
 # `x.len() > 0`, when `callee` is the comparison.
 fn length_against_zero(self: Expr[], callee: Callee) -> Expr? {
-    let [left, right] = self else { return none; };
+    let [left, right] = self else { return None; };
     if (callee == Builtin(LessThan) && left.is_zero()) { return right.length_receiver(); };
     if (callee == Builtin(GreaterThan) && right.is_zero()) { return left.length_receiver(); };
-    none
+    None
 }
 
 # The receiver of the call `self` when it is a call of `len`, however it was spelled: `x.len()` is
@@ -183,6 +183,6 @@ fn length_against_zero(self: Expr[], callee: Callee) -> Expr? {
 # free call `len(x)`.
 fn length_receiver(self: Expr) -> Expr? {
     let Call(callee, args, ..) = self.kind.as_case::<Call>()?;
-    if (callee != Builtin(Len) || args.len() != 1) { return none; };
+    if (callee != Builtin(Len) || args.len() != 1) { return None; };
     args[0]
 }

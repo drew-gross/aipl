@@ -50,15 +50,15 @@ test({
         let zero: u64 = 0;
         let huge = zero - 1;
         let wide: u64[] = [huge, 1, 5];
-        print(`{wide.minimum()} {wide.maximum() == some(huge)}`);
+        print(`{wide.minimum()} {wide.maximum() == Some(huge)}`);
     };
     assert(out == """
-        some(1) some(3) some(1) some(3)
-        some(6)
-        none some(7)
-        some("apple") some("pear")
-        some('a')
-        some(1) true
+        Some(1) Some(3) Some(1) Some(3)
+        Some(6)
+        None Some(7)
+        Some("apple") Some("pear")
+        Some('a')
+        Some(1) true
 
     """);
 })

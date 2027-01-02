@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_opt_fold.aipl</code></h1>
 
-      <div class="module-doc"><p><code>fold</code> with a fallible combiner.</p><p>From the left, <code>f</code> is not called again once a step has failed, so the fold's <em>work</em> stops at the first <code>none</code> — but the walk itself continues (AIPL has no <code>break</code>). That keeps the plain <code>for</code>, whose element access streams a <code>str</code> receiver through the char cursor; an index-driven <code>while</code> that really exits early reads <code>self[i]</code> per element, which costs far more than the leftover <code>if (ok)</code> ticks. From the right the walk is index-driven anyway and does exit early. The accumulator stays a plain <code>A</code> — the <code>ok</code> flag, not an <code>A?</code> threaded through the loop, carries the failure. A <code>mut</code> binding of an <em>optional</em> (a composite) reassigned from inside a loop body is currently miscompiled: the body's scope releases the new value's heap components while the binding still points at them, so a <code>str</code>/array/boxed accumulator would corrupt. A plain <code>A</code> binding goes through the slot-owned-reference model instead, which is correct across scopes.</p></div>
+      <div class="module-doc"><p><code>fold</code> with a fallible combiner.</p><p>From the left, <code>f</code> is not called again once a step has failed, so the fold's <em>work</em> stops at the first <code>None</code> — but the walk itself continues (AIPL has no <code>break</code>). That keeps the plain <code>for</code>, whose element access streams a <code>str</code> receiver through the char cursor; an index-driven <code>while</code> that really exits early reads <code>self[i]</code> per element, which costs far more than the leftover <code>if (ok)</code> ticks. From the right the walk is index-driven anyway and does exit early. The accumulator stays a plain <code>A</code> — the <code>ok</code> flag, not an <code>A?</code> threaded through the loop, carries the failure. A <code>mut</code> binding of an <em>optional</em> (a composite) reassigned from inside a loop body is currently miscompiled: the body's scope releases the new value's heap components while the binding still points at them, so a <code>str</code>/array/boxed accumulator would corrupt. A plain <code>A</code> binding goes through the slot-owned-reference model instead, which is correct across scopes.</p></div>
 
 
 
@@ -34,7 +34,7 @@
     direction: Direction = Left,
 ) -&#62; A?</code></pre>
 
-          <div class="doc"><p>Combine the elements one at a time with a <em>fallible</em> combiner, into an accumulator that starts as <code>init</code>: <code>f</code> returns <code>A?</code>, and the first <code>none</code> ends the fold with <code>none</code> — the remaining elements are never visited. All-<code>some</code> folds to <code>some(result)</code>, exactly as <code>fold</code> would; an empty array folds to <code>some(init)</code>.</p><p>Since the combiner's body may use <code>?</code>, a fold that can fail reads as one expression: <code>s.opt_fold(0, |acc, c| some(acc * 10 + c.to_digit()?))</code>.</p></div>
+          <div class="doc"><p>Combine the elements one at a time with a <em>fallible</em> combiner, into an accumulator that starts as <code>init</code>: <code>f</code> returns <code>A?</code>, and the first <code>None</code> ends the fold with <code>None</code> — the remaining elements are never visited. All-<code>some</code> folds to <code>Some(result)</code>, exactly as <code>fold</code> would; an empty array folds to <code>Some(init)</code>.</p><p>Since the combiner's body may use <code>?</code>, a fold that can fail reads as one expression: <code>s.opt_fold(0, |acc, c| Some(acc * 10 + c.to_digit()?))</code>.</p></div>
 
 
           <ul class="slots">
@@ -51,7 +51,7 @@
 
             <li><code>f: (A, T) -&#62; A?</code>
 
-              <div class="doc"><p>Combines the accumulator and an element into the next accumulator, or <code>none</code> to end the fold.</p></div>
+              <div class="doc"><p>Combines the accumulator and an element into the next accumulator, or <code>None</code> to end the fold.</p></div>
 
             </li>
 

@@ -123,23 +123,23 @@ pub fn ctor_refs_lowered(self: DeclaredItem[]) -> DeclaredItem[] {
 }.test({
     let shape: DeclaredItem = Variant(VariantDecl {
         name: SpanStr { text: "Shape", span: 0..0 },
-        doc: none,
+        doc: None,
         type_vars: [],
         cases: [
             VariantCase {
                 name: SpanStr { text: "Circle", span: 0..0 },
-                doc: none,
+                doc: None,
                 payload: [
                     CaseParam {
-                        name: none,
+                        name: None,
                         ty: Primitive(I64),
-                        default: none,
+                        default: None,
                         implicit_some: false,
-                        doc: none,
+                        doc: None,
                     },
                 ],
             },
-            VariantCase { name: SpanStr { text: "Point", span: 0..0 }, doc: none, payload: [] },
+            VariantCase { name: SpanStr { text: "Point", span: 0..0 }, doc: None, payload: [] },
         ],
     });
     let user = |body: Expr| {
@@ -150,11 +150,11 @@ pub fn ctor_refs_lowered(self: DeclaredItem[]) -> DeclaredItem[] {
                 type_vars: [],
                 params: Params {},
                 effects: [],
-                return_ty: none,
+                return_ty: None,
                 is_method: false,
             },
             body,
-            doc: none,
+            doc: None,
         });
         item
     };
@@ -181,19 +181,19 @@ pub fn ctor_refs_lowered(self: DeclaredItem[]) -> DeclaredItem[] {
     // payload's types and at the reference's span, and adds no function.
     let boxed: DeclaredItem = Variant(VariantDecl {
         name: SpanStr { text: "Box", span: 0..0 },
-        doc: none,
-        type_vars: [TypeParam { name: "T", bound: Any, default: none }],
+        doc: None,
+        type_vars: [TypeParam { name: "T", bound: Any, default: None }],
         cases: [
             VariantCase {
                 name: SpanStr { text: "Boxed", span: 0..0 },
-                doc: none,
+                doc: None,
                 payload: [
                     CaseParam {
-                        name: none,
+                        name: None,
                         ty: TypeVar("T"),
-                        default: none,
+                        default: None,
                         implicit_some: false,
-                        doc: none,
+                        doc: None,
                     },
                 ],
             },
@@ -203,7 +203,7 @@ pub fn ctor_refs_lowered(self: DeclaredItem[]) -> DeclaredItem[] {
     assert(generic.len() == 2);
     assert(generic$roots().join() == [
         Lambda(
-            [LambdaParam { binding: Name("__ctor0"), ty: some(TypeVar("T")), span: 3..9 }],
+            [LambdaParam { binding: Name("__ctor0"), ty: Some(TypeVar("T")), span: 3..9 }],
             PositionalCall(User("Boxed@Box", false), [UnresolvedName("__ctor0").at(3..9)]).at(3..9),
         ).at(3..9),
     ]);
@@ -213,7 +213,7 @@ pub fn ctor_refs_lowered(self: DeclaredItem[]) -> DeclaredItem[] {
 fn with_refs_lowered(self: Expr, constructors: #{str: Constructor}) -> Expr {
     let walked = self.map_subexprs(|child| child.with_refs_lowered(constructors));
     let UnresolvedName(name) = walked.kind else { return walked; };
-    let some(constructor) = constructors.get(name) else { return walked; };
+    let Some(constructor) = constructors.get(name) else { return walked; };
     if (!constructor.generic) {
         return Expr { ..walked, kind: UnresolvedName(constructor.wrapper_name()) };
     };
@@ -221,7 +221,7 @@ fn with_refs_lowered(self: Expr, constructors: #{str: Constructor}) -> Expr {
     mut params: LambdaParam[] = [];
     mut arguments: Expr[] = [];
     for (let i, ty : constructor.payload) {
-        set params.push(LambdaParam { binding: Name(`__ctor{i}`), ty: some(ty), span: self.span });
+        set params.push(LambdaParam { binding: Name(`__ctor{i}`), ty: Some(ty), span: self.span });
         set arguments.push(UnresolvedName(`__ctor{i}`).at(self.span));
     }
     Expr {
@@ -243,7 +243,7 @@ fn wrapper_item(self: Constructor) -> DeclaredItem {
             ty,
             mutable: false,
             arity: One,
-            default: none,
+            default: None,
             implicit_some: false,
         });
         set arguments.push(UnresolvedName(`__ctor{i}`).at(0..0));
@@ -255,10 +255,10 @@ fn wrapper_item(self: Constructor) -> DeclaredItem {
             type_vars: [],
             params: Params { positional: params },
             effects: [],
-            return_ty: some(Named(self.owner)),
+            return_ty: Some(Named(self.owner)),
             is_method: false,
         },
         body: PositionalCall(User(self.key, false), arguments).at(0..0),
-        doc: none,
+        doc: None,
     })
 }

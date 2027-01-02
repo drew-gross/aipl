@@ -4,7 +4,7 @@
 import { print } from builtins;
 
 fn pick(o: i64?) -> i64 {
-    let some(n) = o else {
+    let Some(n) = o else {
         print("nothing");
     };
     n

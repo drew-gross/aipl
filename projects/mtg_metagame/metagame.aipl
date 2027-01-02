@@ -51,8 +51,8 @@ pub struct Match {
     tournament: str = "",
     # What the first deck's matches came to before this round, byes included.
     first_before: Record,
-    # The same for the second deck, or `none` when its own history does not have the round.
-    second_before: Record? = none,
+    # The same for the second deck, or `None` when its own history does not have the round.
+    second_before: Record? = None,
     # The first deck's result: the second deck's is the other way round.
     result: Result,
     # The first deck's record: the second deck's is the other way round.
@@ -113,16 +113,16 @@ pub fn played(self: Record) -> i64 { self.win + self.loss + self.draw }.test({
     assert(Record {}.played() == 0);
 })
 
-# The share of its matches `self` won, as a fraction of 1 (an even record is 0.5), or `none` when
+# The share of its matches `self` won, as a fraction of 1 (an even record is 0.5), or `None` when
 # it has no match. A draw counts as half a win.
 pub fn win_rate(self: Record) -> Float? {
     let played = self.played();
     let points = self.win * 2 + self.draw;
-    if (played > 0) { some(points.to_float() / (played * 2).to_float()) } else { none }
+    if (played > 0) { Some(points.to_float() / (played * 2).to_float()) } else { None }
 }.test({
     // Floats have no `==` of their own beside this file's, so the rate is rendered.
     fn rendered(record: Record) -> str? { record.win_rate()$to_str() }
-    assert(rendered(Record {}) == none);
+    assert(rendered(Record {}) == None);
     assert(rendered(Record { draw: 4 })? == "0.5");
     assert(rendered(Record { win: 3, draw: 1 })? == "0.875");
     assert(rendered(Record { win: 1, loss: 1 })? == "0.5");
@@ -133,53 +133,53 @@ pub fn win_rate(self: Record) -> Float? {
 # `self` as a `Result`: `win`, `loss` or `draw`.
 fn decode_result(self: str) -> Result!str {
     if (self == "win") {
-        ok(Win)
+        Ok(Win)
     } else if (self == "loss") {
-        ok(Loss)
+        Ok(Loss)
     } else if (self == "draw") {
-        ok(Draw)
+        Ok(Draw)
     } else {
-        err(`unknown match result "{self}"`)
+        Err(`unknown match result "{self}"`)
     }
 }.test({
-    assert(decode_result("win") == ok(Win));
-    assert(decode_result("loss") == ok(Loss));
-    assert(decode_result("draw") == ok(Draw));
-    assert(decode_result("bye") == err(`unknown match result "bye"`));
+    assert(decode_result("win") == Ok(Win));
+    assert(decode_result("loss") == Ok(Loss));
+    assert(decode_result("draw") == Ok(Draw));
+    assert(decode_result("bye") == Err(`unknown match result "bye"`));
 })
 
 # A card line: `{"name": .., "count": .., "card_type": ..}`.
 fn decode_card(self: Json) -> Card!str {
-    ok(Card {
+    Ok(Card {
         name: self.text_field("name")?,
         count: self.unsigned_field("count")?,
         card_type: self.text_field("card_type")?,
     })
 }.test({
     let json = parse("""{"name":"Island","count":4,"card_type":"Land"}""")?;
-    assert(decode_card(json) == ok(Card { name: "Island", count: 4, card_type: "Land" }));
+    assert(decode_card(json) == Ok(Card { name: "Island", count: 4, card_type: "Land" }));
     let bad = parse("""{"name":"Island"}""")?;
-    assert(decode_card(bad) == err(`missing "count"`));
+    assert(decode_card(bad) == Err(`missing "count"`));
 })
 
 # A game record: `{"win": .., "loss": .., "draw": ..}`.
 fn decode_record(self: Json) -> Record!str {
-    ok(Record {
+    Ok(Record {
         win: self.integer_field("win")?,
         loss: self.integer_field("loss")?,
         draw: self.integer_field("draw")?,
     })
 }.test({
     let json = parse("""{"win":2,"loss":1,"draw":0}""")?;
-    assert(decode_record(json) == ok(Record { win: 2, loss: 1 }));
+    assert(decode_record(json) == Ok(Record { win: 2, loss: 1 }));
 })
 
 # The label of the round `self` records: the text it holds, or the first of a list of them when the
 # source split it, or nothing if it has none.
 fn round_label(self: Json) -> str {
-    let some(round) = self.field("round") else { return ""; };
-    if (let some(text) = round.scalar_text()) { return text; };
-    if (let some(first) = round.elements().value_or([]).first()) {
+    let Some(round) = self.field("round") else { return ""; };
+    if (let Some(text) = round.scalar_text()) { return text; };
+    if (let Some(first) = round.elements().value_or([]).first()) {
         return first.scalar_text().value_or("");
     };
     ""
@@ -205,7 +205,7 @@ pub fn as_record(self: Result) -> Record {
 })
 
 # One round of the deck's match history: how it ended, and the match against the opponent it names,
-# or `none` for a round with no opponent.
+# or `None` for a round with no opponent.
 fn decode_match(
     self: Json,
     # The deck whose match history it is.
@@ -219,7 +219,7 @@ fn decode_match(
     let result = self.text_field("result")?.decode_result()?;
     let decoded = decode_record(record)?;
     let round = self.round_label();
-    ok((
+    Ok((
         result,
         self
             .optional_text_field("opponent_deck_id")
@@ -238,9 +238,9 @@ fn decode_match(
         """{"opponent_deck_id":7,"result":"win","record":{"win":2,"loss":0,"draw":0},"round":"Round 1"}""",
     )?;
     let before = Record { win: 1, loss: 2 };
-    assert(decode_match(json, "3", "t", before) == ok((
+    assert(decode_match(json, "3", "t", before) == Ok((
         Win,
-        some(Match {
+        Some(Match {
             first_deck_id: "3",
             second_deck_id: "7",
             tournament: "t",
@@ -253,8 +253,8 @@ fn decode_match(
     let bye = parse(
         """{"opponent_deck_id":null,"result":"win","record":{"win":2,"loss":0,"draw":0}}""",
     )?;
-    let no_match: Match? = none;
-    assert(decode_match(bye, "3", "t", before) == ok((Win, no_match)));
+    let no_match: Match? = None;
+    assert(decode_match(bye, "3", "t", before) == Ok((Win, no_match)));
 })
 
 # The record of the deck `self`: one for each result in its match history, except a round whose
@@ -262,7 +262,7 @@ fn decode_match(
 fn history_record(self: Json) -> Record!str {
     mut total = Record {};
     for (let round : self.list_field("match_history")?) {
-        let played_out = if (let some(games) = round.field("record")) {
+        let played_out = if (let Some(games) = round.field("record")) {
             decode_record(games)? != Record {}
         } else {
             true
@@ -274,23 +274,23 @@ fn history_record(self: Json) -> Record!str {
             );
         };
     }
-    ok(total)
+    Ok(total)
 }.test({
     let json = parse("""
         {"match_history":[{"result":"win"},{"result":"win","opponent_deck_id":null},{"result":"loss"},
          {"result":"draw"},{"result":"win","record":{"win":0,"loss":0,"draw":0}},
          {"result":"loss","record":{"win":0,"loss":2,"draw":0}}]}
     """)?;
-    assert(history_record(json) == ok(Record { win: 2, loss: 2, draw: 1 }));
-    assert(history_record(parse("""{"match_history":[]}""")?) == ok(Record {}));
-    assert(history_record(parse("""{"match_history":[{"result":"won"}]}""")?) == err(
+    assert(history_record(json) == Ok(Record { win: 2, loss: 2, draw: 1 }));
+    assert(history_record(parse("""{"match_history":[]}""")?) == Ok(Record {}));
+    assert(history_record(parse("""{"match_history":[{"result":"won"}]}""")?) == Err(
         `unknown match result "won"`,
     ));
 })
 
 # A deck, with its cards.
 fn decode_deck(self: Json) -> Deck!str {
-    ok(Deck {
+    Ok(Deck {
         deck_id: self.text_field("deck_id")?,
         name: self.optional_text_field("name").value_or(""),
         pilot: self.optional_text_field("pilot").value_or(""),
@@ -306,7 +306,7 @@ fn decode_deck(self: Json) -> Deck!str {
          "maindeck":[{"name":"Island","count":4,"card_type":"Land"}],
          "sideboard":[],"match_history":[{"result":"win"},{"result":"loss"},{"result":"win"}]}
     """)?;
-    assert(decode_deck(json) == ok(Deck {
+    assert(decode_deck(json) == Ok(Deck {
         deck_id: "d1",
         name: "",
         pilot: "Ana",
@@ -328,10 +328,10 @@ fn decode_history(self: Json) -> Match[]!str {
     mut found: Match[] = [];
     for (let round : self.list_field("match_history")?) {
         let (result, played) = round.decode_match(owner, tournament, standing)?;
-        if (let some(each) = played) { set found.push(each); };
+        if (let Some(each) = played) { set found.push(each); };
         set standing = add_records(standing, result.as_record());
     }
-    ok(found)
+    Ok(found)
 }.test({
     let json = parse("""
         {"deck_id":"a","tournament":"t","match_history":[
@@ -339,7 +339,7 @@ fn decode_history(self: Json) -> Match[]!str {
           {"opponent_deck_id":null,"result":"win","record":{"win":2,"loss":0,"draw":0},"round":"R2"},
           {"opponent_deck_id":"c","result":"win","record":{"win":2,"loss":1,"draw":0},"round":"R3"}]}
     """)?;
-    assert(decode_history(json) == ok([
+    assert(decode_history(json) == Ok([
         Match {
             first_deck_id: "a",
             second_deck_id: "b",
@@ -419,10 +419,10 @@ pub fn unknown_deck(id: str) -> str {
 fn check_decks_exist(self: Match[], decks: Deck[]) -> !str {
     let known: #{str} = decks$deck_id.to_set();
     for (let Match { first_deck_id, second_deck_id } : self) {
-        if (!known.has(first_deck_id)) { return err(unknown_deck(first_deck_id)); };
-        if (!known.has(second_deck_id)) { return err(unknown_deck(second_deck_id)); };
+        if (!known.has(first_deck_id)) { return Err(unknown_deck(first_deck_id)); };
+        if (!known.has(second_deck_id)) { return Err(unknown_deck(second_deck_id)); };
     }
-    ok()
+    Ok()
 }.test({
     let deck = Deck {
         deck_id: "a",
@@ -441,10 +441,10 @@ fn check_decks_exist(self: Match[], decks: Deck[]) -> !str {
         first_before: Record {},
         record: Record {},
     };
-    assert([match_played].check_decks_exist([deck, other]) == ok());
-    assert([match_played].check_decks_exist([deck]) == err(unknown_deck("b")));
-    assert([match_played].check_decks_exist([other]) == err(unknown_deck("a")));
-    assert([].check_decks_exist([]) == ok());
+    assert([match_played].check_decks_exist([deck, other]) == Ok());
+    assert([match_played].check_decks_exist([deck]) == Err(unknown_deck("b")));
+    assert([match_played].check_decks_exist([other]) == Err(unknown_deck("a")));
+    assert([].check_decks_exist([]) == Ok());
 })
 
 # A whole metagame document, as `tools/pkl_to_json.py` writes it.
@@ -468,7 +468,7 @@ pub fn decode_metagame(self: Json) -> Metagame!str {
             second_before: standings.get(standing_key(each.second_deck_id, each.round)),
         });
     games.check_decks_exist(decoded)?;
-    ok(Metagame {
+    Ok(Metagame {
         name: self.text_field("name")?,
         tournament_ids: self.list_field("tournament_ids")?$scalar_text().collect_some(),
         decks: decoded,
@@ -476,7 +476,7 @@ pub fn decode_metagame(self: Json) -> Metagame!str {
     })
 }.test({
     let json = parse("""{"name":"m","tournament_ids":[1,"b"],"decks":[]}""")?;
-    assert(decode_metagame(json) == ok(Metagame {
+    assert(decode_metagame(json) == Ok(Metagame {
         name: "m",
         tournament_ids: ["1", "b"],
         decks: [],
@@ -494,20 +494,20 @@ pub fn decode_metagame(self: Json) -> Metagame!str {
     """)?;
     let Metagame { games } = decode_metagame(met)?;
     assert(games$first_before == [Record { loss: 1 }]);
-    assert(games$second_before == [some(Record { win: 1 })]);
+    assert(games$second_before == [Some(Record { win: 1 })]);
     // A match against a deck the document does not have is bad data.
     let dangling = parse("""
         {"name":"m","tournament_ids":[],"decks":[
           {"deck_id":"a","maindeck":[],"sideboard":[],"match_history":[
             {"opponent_deck_id":"zz","result":"win","record":{"win":2,"loss":0,"draw":0},"round":"R1"}]}]}
     """)?;
-    assert(decode_metagame(dangling) == err(unknown_deck("zz")));
+    assert(decode_metagame(dangling) == Err(unknown_deck("zz")));
 })
 
 # The metagame in the gzipped JSON file at `path`. The file is unpacked by
 # `gzip`, since nothing here reads binary files or decompresses yet.
 pub fn load_metagame(path: str) !execute_program -> Metagame!str {
     let ExecResult { stdout, stderr, exit_code } = "gzip".execute_program(args=["-dc", path])?;
-    if (exit_code != 0) { return err(`gzip {path}: {stderr}`); };
+    if (exit_code != 0) { return Err(`gzip {path}: {stderr}`); };
     parse(stdout)?.decode_metagame()
 }

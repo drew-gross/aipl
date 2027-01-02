@@ -33,17 +33,17 @@ let QUARTERFINALS: u64 = 2;
 # The slot of the last round of the main event, which the rounds before it follow.
 let LAST_ROUND: u64 = 3;
 
-# The number in a round labelled `Round 7`, or `none` for any other label.
+# The number in a round labelled `Round 7`, or `None` for any other label.
 pub fn round_number(self: str) -> u64? {
-    let [word, number] = self.split(" ") else { return none; };
-    if (word == "Round") { number.int_parse() } else { none }
+    let [word, number] = self.split(" ") else { return None; };
+    if (word == "Round") { number.int_parse() } else { None }
 }.test({
     assert(round_number("Round 7")? == 7);
     assert(round_number("Round 12")? == 12);
-    assert(round_number("Finals") == none);
-    assert(round_number("Round x") == none);
-    assert(round_number("Round 1 2") == none);
-    assert(round_number("") == none);
+    assert(round_number("Finals") == None);
+    assert(round_number("Round x") == None);
+    assert(round_number("Round 1 2") == None);
+    assert(round_number("") == None);
 })
 
 # The number of the last round of the main event of the tournament `tournament`: the highest
@@ -52,7 +52,7 @@ fn last_round(self: Match[], tournament: str) -> u64 {
     mut last: u64 = 0;
     for (let Match { tournament as each_tournament, round } : self) {
         if (each_tournament == tournament) {
-            if (let some(number) = round.round_number()) { set last = max(last, number); };
+            if (let Some(number) = round.round_number()) { set last = max(last, number); };
         };
     }
     last
@@ -93,7 +93,7 @@ pub fn last_rounds(self: Match[]) -> #{str: u64} {
     let last = last_rounds([match_played, other, Match { ..match_played, round: "Round 1" }]);
     assert(last.get("x")? == 4);
     assert(last.get("y")? == 2);
-    assert(last.get("z") == none);
+    assert(last.get("z") == None);
 })
 
 # How many slots a metagame whose tournaments' last rounds are `last_rounds` has: the three playoff
@@ -109,16 +109,16 @@ pub fn slot_count(last_rounds: #{str: u64}) -> u64 {
     assert(slot_count(#{"x": 0}) == 3);
 })
 
-# The slot of `self`, given the last round of each tournament, or `none` for a round that is neither
+# The slot of `self`, given the last round of each tournament, or `None` for a round that is neither
 # a playoff round nor a numbered one of a tournament that has them.
 pub fn slot_of(self: Match, last_rounds: #{str: u64}) -> u64? {
-    if (self.round == "Finals") { return some(FINALS); };
-    if (self.round == "Semifinals") { return some(SEMIFINALS); };
-    if (self.round == "Quarterfinals") { return some(QUARTERFINALS); };
-    let some(number) = self.round.round_number() else { return none; };
-    let some(last) = last_rounds.get(self.tournament) else { return none; };
-    if (last < number) { return none; };
-    some(LAST_ROUND + last - number)
+    if (self.round == "Finals") { return Some(FINALS); };
+    if (self.round == "Semifinals") { return Some(SEMIFINALS); };
+    if (self.round == "Quarterfinals") { return Some(QUARTERFINALS); };
+    let Some(number) = self.round.round_number() else { return None; };
+    let Some(last) = last_rounds.get(self.tournament) else { return None; };
+    if (last < number) { return None; };
+    Some(LAST_ROUND + last - number)
 }.test({
     let match_played = Match {
         first_deck_id: "a",
@@ -139,9 +139,9 @@ pub fn slot_of(self: Match, last_rounds: #{str: u64}) -> u64? {
     assert(Match { ..match_played, round: "Round 1" }.slot_of(last)? == 11);
     // A tournament of fifteen rounds has its round 9 further from the end.
     assert(Match { ..match_played, tournament: "y", round: "Round 9" }.slot_of(#{"y": 15})? == 9);
-    assert(Match { ..match_played, round: "Round 10" }.slot_of(last) == none);
-    assert(Match { ..match_played, round: "Top 8" }.slot_of(last) == none);
-    assert(Match { ..match_played, tournament: "z", round: "Round 1" }.slot_of(last) == none);
+    assert(Match { ..match_played, round: "Round 10" }.slot_of(last) == None);
+    assert(Match { ..match_played, round: "Top 8" }.slot_of(last) == None);
+    assert(Match { ..match_played, tournament: "z", round: "Round 1" }.slot_of(last) == None);
 })
 
 # `n` with its ordinal suffix: `2nd`, `11th`, `23rd`.
@@ -207,11 +207,11 @@ pub fn is_above(self: Bracket, other: Bracket) -> bool {
     assert(!Bracket { win: 3, loss: 1 }.is_above(Bracket { win: 3, loss: 1 }));
 })
 
-# The bracket of a player who had `before` going into `self`, or `none` when `self` is not a
+# The bracket of a player who had `before` going into `self`, or `None` when `self` is not a
 # numbered round of the main event: a playoff round has no bracket.
 fn bracket_in(self: Match, Record { win, loss }) -> Bracket? {
-    if (self.round.round_number() == none) { return none; };
-    some(Bracket { win, loss })
+    if (self.round.round_number() == None) { return None; };
+    Some(Bracket { win, loss })
 }.test({
     let match_played = Match {
         first_deck_id: "a",
@@ -224,7 +224,7 @@ fn bracket_in(self: Match, Record { win, loss }) -> Bracket? {
     };
     let before = Record { win: 2, loss: 1, draw: 1 };
     assert((match_played.bracket_in(before))? == Bracket { win: 2, loss: 1 });
-    assert(Match { ..match_played, round: "Finals" }.bracket_in(before) == none);
+    assert(Match { ..match_played, round: "Finals" }.bracket_in(before) == None);
 })
 
 # The bracket of the first deck of `self`, going into it.
@@ -234,18 +234,18 @@ pub fn first_bracket(self: Match) -> Bracket? { self.bracket_in(self.first_befor
         second_deck_id: "b",
         tournament: "x",
         first_before: Record { win: 3, loss: 1 },
-        second_before: some(Record { win: 1, loss: 3, draw: 2 }),
+        second_before: Some(Record { win: 1, loss: 3, draw: 2 }),
         result: Win,
         round: "Round 5",
         record: Record {},
     };
     assert((match_played.first_bracket())? == Bracket { win: 3, loss: 1 });
     assert((match_played.second_bracket())? == Bracket { win: 1, loss: 3 });
-    assert(Match { ..match_played, second_before: none }.second_bracket() == none);
+    assert(Match { ..match_played, second_before: None }.second_bracket() == None);
 })
 
 # The bracket of the second deck of `self`, going into it, if its own history has the round.
 pub fn second_bracket(self: Match) -> Bracket? {
-    let some(before) = self.second_before else { return none; };
+    let Some(before) = self.second_before else { return None; };
     self.bracket_in(before)
 }

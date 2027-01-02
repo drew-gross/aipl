@@ -128,9 +128,9 @@
 
             </li>
 
-            <li id="item-Many"><code>Many(Rule&#60;K&#62;, min: u64 = 0, max?: u64 = none, sep?: Rule&#60;K&#62; = none, trailing_sep: bool = true, leading_sep: bool = false, nested_in?: (Rule&#60;K&#62;, Rule&#60;K&#62;) = none, spaced: bool = false, sorted: bool = false, style?: ListStyle = none, group?: u64 = none)</code>
+            <li id="item-Many"><code>Many(Rule&#60;K&#62;, min: u64 = 0, max?: u64 = None, sep?: Rule&#60;K&#62; = None, trailing_sep: bool = true, leading_sep: bool = false, nested_in?: (Rule&#60;K&#62;, Rule&#60;K&#62;) = None, spaced: bool = false, sorted: bool = false, style?: ListStyle = None, group?: u64 = None)</code>
 
-              <div class="doc"><p>The rule repeated until it stops matching — by default a PEG <code>*</code>; <code>Many(r, min=1)</code> is a <code>+</code>, and <code>Many(r, min=1, max=1)</code> is exactly one. A rule that can match empty input would spin here forever, so the driver refuses one outright rather than hanging.</p><p>Between <code>sep</code>, <code>trailing_sep</code> and <code>leading_sep</code>, one rule covers every list a grammar writes. An LR grammar spells each combination as its own wrapper production around a left-recursive pair — <code>x_list | x_list COMMA | _</code> — and which of the four you picked is the thing that is easy to get subtly wrong; here it is arguments with names.</p><p><code>sep</code> and <code>max</code> are both written with the <code>?</code> on the <em>name</em>: a caller gives the rule itself (<code>sep=Lit(&quot;,&quot;)</code>), and leaving it out is what yields <code>none</code>. A caller that already holds an optional — <code>link_rule</code> and <code>desugar_rule</code>, rebuilding a rule they destructured — forwards it with <code>sep?=..</code>.</p></div>
+              <div class="doc"><p>The rule repeated until it stops matching — by default a PEG <code>*</code>; <code>Many(r, min=1)</code> is a <code>+</code>, and <code>Many(r, min=1, max=1)</code> is exactly one. A rule that can match empty input would spin here forever, so the driver refuses one outright rather than hanging.</p><p>Between <code>sep</code>, <code>trailing_sep</code> and <code>leading_sep</code>, one rule covers every list a grammar writes. An LR grammar spells each combination as its own wrapper production around a left-recursive pair — <code>x_list | x_list COMMA | _</code> — and which of the four you picked is the thing that is easy to get subtly wrong; here it is arguments with names.</p><p><code>sep</code> and <code>max</code> are both written with the <code>?</code> on the <em>name</em>: a caller gives the rule itself (<code>sep=Lit(&quot;,&quot;)</code>), and leaving it out is what yields <code>None</code>. A caller that already holds an optional — <code>link_rule</code> and <code>desugar_rule</code>, rebuilding a rule they destructured — forwards it with <code>sep?=..</code>.</p></div>
 
 
               <ul class="slots">
@@ -147,13 +147,13 @@
 
                 </li>
 
-                <li><code>max?: u64 = none</code>
+                <li><code>max?: u64 = None</code>
 
                   <div class="doc"><p>The most repetitions taken. A bound stops the repetition rather than failing it: the items past <code>max</code> are simply not this rule's, and the enclosing rule sees them. That is what makes <code>min=1, max=1</code> mean &quot;one item, in brackets&quot; when it carries a <code>nested_in</code> — a group that holds one thing rather than a list.</p></div>
 
                 </li>
 
-                <li><code>sep?: Rule&#60;K&#62; = none</code>
+                <li><code>sep?: Rule&#60;K&#62; = None</code>
 
                   <div class="doc"><p>Given, this is a <em>separated</em> list: the rule, then <code>sep</code> and the rule again for as long as the separator keeps appearing.</p></div>
 
@@ -171,7 +171,7 @@
 
                 </li>
 
-                <li><code>nested_in?: (Rule&#60;K&#62;, Rule&#60;K&#62;) = none</code>
+                <li><code>nested_in?: (Rule&#60;K&#62;, Rule&#60;K&#62;) = None</code>
 
                   <div class="doc"><p>The bracketed-list shorthand: given <code>(open, close)</code> it is a bracket pair around this <code>Many</code>, which is what makes it a <em>group</em> before anything else runs. Nearly every bracket pair in a real grammar holds a list, and writing the brackets as an argument of the list beats wrapping the list in a separate rule — <code>Many(param, sep=comma, nested_in=parens())</code> against a separate production wrapping the list in brackets.</p><p>A pair, so &quot;exactly two brackets&quot; is the type rather than a length <code>desugar</code> has to check and a caller has to get right. It was an array until generic tuples worked — a tuple whose elements mention a type variable has no layout until monomorphization binds it, which is now what <code>lt_ty</code> defers to <code>instantiate_generic</code>.</p></div>
 
@@ -189,13 +189,13 @@
 
                 </li>
 
-                <li><code>style?: ListStyle = none</code>
+                <li><code>style?: ListStyle = None</code>
 
                   <div class="doc"><p>The group's layout stated outright instead of derived, which is what lets a bracket pair hold something whose list lives one production down: <code>(args)</code> is a group that wraps like a comma list, but the <code>Many</code> holding it has no separator of its own to read one off — <code>args</code> does. Given, it replaces the derivation entirely, <code>spaced</code> included.</p><p>The freedom is real and so is the hazard: nothing checks a stated <code>sep</code> against the one the rule actually matches, so a style that disagrees makes the printer write a separator the parser will not accept. Derive where you can, state it where the list is not this rule's.</p><p>The shape that needs stating is a group holding a list that lives one production down, and inlining the list into the group removes it — at which point this argument, and the disagreement it admits, both go away. Which of those wrapper productions can fold is what the lowering decides.</p></div>
 
                 </li>
 
-                <li><code>group?: u64 = none</code>
+                <li><code>group?: u64 = None</code>
 
                   <div class="doc"><p>The index of this bracket pair's style in the grammar's <code>groups</code>, stamped by <code>link</code> (see <code>Grammar</code>). No grammar file writes it, and a <code>Many</code> without a <code>nested_in</code> never carries one.</p></div>
 
@@ -289,7 +289,7 @@
           </h3>
           <pre class="signature"><code>variant Build&#60;A: any&#62;</code></pre>
 
-          <div class="doc"><p>How a production's matched node becomes a value of the caller's AST type <code>A</code>.</p><p>Four shapes, by what the lowering reads — the whole node, its children, its one child, or its text. All but <code>Kid</code> come in a total form and a <code>Try</code> form that can refuse with a <code>ParseError</code> the driver passes straight through (a literal that overflows, a duplicate key); <code>Kid</code> hands its child back unchanged, so it has nothing to refuse. A lowering is declared with exactly what it uses and the failure it can have: a total one returns its <code>A</code> bare, so no <code>ok(..)</code> wraps a value that could not be anything else.</p><p>Declaring the child <em>count</em> is what <code>Kid</code> adds over <code>Kids</code>: a production that is exactly one other thing — an alternation between named productions, a pass-through, a grouping — <em>is</em> its child, rather than a one-element array a lowering would have to index. The driver refuses a node that matched any other number, so the mismatch between a rule and its lowering is named once, in one place, instead of in every lowering that reaches for a child that might not be there.</p><p>Every arm but <code>Kid</code> carries an <code>A</code> — a function returning one, or the value itself — and so pins the type parameter on its own. <code>Kid</code> carries nothing and takes <code>A</code> from where it is written: the <code>Production</code> field, the <code>Grammar</code> around that, the enclosing function's return type. That search is what lets <code>Build</code> have a payload-free arm at all; until it existed there was no way to write one, which is why there is still no <code>NoLower</code>-style arm on anything else.</p><p>Function values are non-generic (<code>check.rs</code>), so a lowering is a named top-level <code>fn lower_x(..)</code>, a constructor (<code>Kids(Object)</code>), or a lambda — whose parameter types it takes from the arm's payload, so <code>Text(|t| Bool(t == &quot;true&quot;))</code> needs no annotation. A production whose value <em>is</em> its children under one case wants that constructor and nothing around it — <code>Kids(List)</code>, never a <code>fn keep(kids) { List(kids) }</code> wrapper, which is only the constructor spelled out longhand. They also can't be compared with <code>==</code>, which is why the tests below assert on what a grammar <em>parses</em>, never on a grammar value — the same constraint <code>builtin_lexer.aipl</code> lives with.</p></div>
+          <div class="doc"><p>How a production's matched node becomes a value of the caller's AST type <code>A</code>.</p><p>Four shapes, by what the lowering reads — the whole node, its children, its one child, or its text. All but <code>Kid</code> come in a total form and a <code>Try</code> form that can refuse with a <code>ParseError</code> the driver passes straight through (a literal that overflows, a duplicate key); <code>Kid</code> hands its child back unchanged, so it has nothing to refuse. A lowering is declared with exactly what it uses and the failure it can have: a total one returns its <code>A</code> bare, so no <code>Ok(..)</code> wraps a value that could not be anything else.</p><p>Declaring the child <em>count</em> is what <code>Kid</code> adds over <code>Kids</code>: a production that is exactly one other thing — an alternation between named productions, a pass-through, a grouping — <em>is</em> its child, rather than a one-element array a lowering would have to index. The driver refuses a node that matched any other number, so the mismatch between a rule and its lowering is named once, in one place, instead of in every lowering that reaches for a child that might not be there.</p><p>Every arm but <code>Kid</code> carries an <code>A</code> — a function returning one, or the value itself — and so pins the type parameter on its own. <code>Kid</code> carries nothing and takes <code>A</code> from where it is written: the <code>Production</code> field, the <code>Grammar</code> around that, the enclosing function's return type. That search is what lets <code>Build</code> have a payload-free arm at all; until it existed there was no way to write one, which is why there is still no <code>NoLower</code>-style arm on anything else.</p><p>Function values are non-generic (<code>check.rs</code>), so a lowering is a named top-level <code>fn lower_x(..)</code>, a constructor (<code>Kids(Object)</code>), or a lambda — whose parameter types it takes from the arm's payload, so <code>Text(|t| Bool(t == &quot;true&quot;))</code> needs no annotation. A production whose value <em>is</em> its children under one case wants that constructor and nothing around it — <code>Kids(List)</code>, never a <code>fn keep(kids) { List(kids) }</code> wrapper, which is only the constructor spelled out longhand. They also can't be compared with <code>==</code>, which is why the tests below assert on what a grammar <em>parses</em>, never on a grammar value — the same constraint <code>builtin_lexer.aipl</code> lives with.</p></div>
 
 
 
@@ -821,7 +821,7 @@
     K
 &#62;?!ParseError</code></pre>
 
-          <div class="doc"><p>A <code>Many</code>'s separator, linked — <code>none</code> stays <code>none</code>. Its own function because <code>?</code> cannot reach inside an optional.</p></div>
+          <div class="doc"><p>A <code>Many</code>'s separator, linked — <code>None</code> stays <code>None</code>. Its own function because <code>?</code> cannot reach inside an optional.</p></div>
 
 
 

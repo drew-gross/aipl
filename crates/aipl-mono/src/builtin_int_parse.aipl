@@ -12,7 +12,7 @@ import {
 import { drop_first, is_empty, len, opt_fold, starts_with } from lists;
 
 # Parse `self` as a decimal integer: an optional leading `-`, then one or
-# more ASCII digits, nothing else. `none` when the input is empty, a bare
+# more ASCII digits, nothing else. `None` when the input is empty, a bare
 # `-`, contains any other character (including `+`, spaces, or `_`), or
 # doesn't fit an i64. The full range parses, including i64::MIN.
 #
@@ -24,7 +24,7 @@ import { drop_first, is_empty, len, opt_fold, starts_with } from lists;
 pub fn int_parse(self: str) -> i64? {
     let neg = self.starts_with('-');
     let body = if (neg) { self.drop_first() } else { self };
-    if (body.is_empty()) { return none; };
+    if (body.is_empty()) { return None; };
     // Trim leading zeros so the remaining count is *significant* digits.
     let digits = body.trim_while(|c| c == '0');
 
@@ -34,7 +34,7 @@ pub fn int_parse(self: str) -> i64? {
     // more than once and land back on a plausible value — e.g. the 20-digit
     // "18446744073709551616" wraps to exactly 0 — which the `v > 0` check
     // would miss).
-    if (digits.len() > 19) { return none; };
+    if (digits.len() > 19) { return None; };
 
     // Accumulate *negative* so every magnitude fits: i64::MIN has no positive
     // counterpart, so building -v digit-by-digit covers the full range and the
@@ -44,16 +44,16 @@ pub fn int_parse(self: str) -> i64? {
     // above), that final value is positive exactly when N > i64::MAX. So one
     // `v > 0` check *after* the fold detects overflow; it needn't run per digit.
     //
-    // `to_digit`'s `none` on a non-digit propagates out of the combiner with `?`,
-    // which ends the fold there; the outer `?` then returns `none` from
+    // `to_digit`'s `None` on a non-digit propagates out of the combiner with `?`,
+    // which ends the fold there; the outer `?` then returns `None` from
     // `int_parse` itself.
-    let v = digits.opt_fold(0, |acc, c| some(acc * 10 - c.to_digit()?))?;
-    if (v > 0) { return none; };
+    let v = digits.opt_fold(0, |acc, c| Some(acc * 10 - c.to_digit()?))?;
+    if (v > 0) { return None; };
 
     // The one non-wrapping overflow: `v` reached exactly i64::MIN, whose
     // negation (-i64::MIN) has no i64 representation (e.g. "9223372036854775808").
     let min = -9223372036854775808;
-    if (neg) { some(v) } else { if (v == min) { none } else { some(0 - v) } }
+    if (neg) { Some(v) } else { if (v == min) { None } else { Some(0 - v) } }
 }.test({
     assert(int_parse("123")? == 123);
     assert("123".int_parse()? == 123); // method form
@@ -61,16 +61,16 @@ pub fn int_parse(self: str) -> i64? {
     assert("007".int_parse()? == 7); // leading zeros are fine
     assert("-45".int_parse()? == -45);
     assert("-0".int_parse()? == 0);
-    assert("".int_parse() == none);
-    assert("-".int_parse() == none); // a sign needs at least one digit
-    assert("12a3".int_parse() == none); // no trailing garbage
-    assert("+5".int_parse() == none); // no plus sign
-    assert(" 5".int_parse() == none); // no whitespace
+    assert("".int_parse() == None);
+    assert("-".int_parse() == None); // a sign needs at least one digit
+    assert("12a3".int_parse() == None); // no trailing garbage
+    assert("+5".int_parse() == None); // no plus sign
+    assert(" 5".int_parse() == None); // no whitespace
     assert("9223372036854775807".int_parse()? == 9223372036854775807); // i64::MAX
-    assert("9223372036854775808".int_parse() == none); // one past MAX
+    assert("9223372036854775808".int_parse() == None); // one past MAX
     assert("-9223372036854775808".int_parse()? == -9223372036854775808); // i64::MIN
-    assert("-9223372036854775809".int_parse() == none); // one past MIN
-    assert("18446744073709551616".int_parse() == none); // far past, guard holds
+    assert("-9223372036854775809".int_parse() == None); // one past MIN
+    assert("18446744073709551616".int_parse() == None); // far past, guard holds
 
     // Leading-zero trimming and the 19-significant-digit limit.
     assert("00000000000000000000000000".int_parse()? == 0); // all zeros, 26 of them
@@ -80,17 +80,17 @@ pub fn int_parse(self: str) -> i64? {
     // is 19, so it must still parse despite the long string.
     assert("0000000000000000000000000000009223372036854775807".int_parse()? == 9223372036854775807);
     // 20 significant digits (the smallest 20-digit number) can never fit.
-    assert("10000000000000000000".int_parse() == none);
+    assert("10000000000000000000".int_parse() == None);
 
     // Exactly 19 nines is 19 digits but exceeds i64::MAX — the wrap check
     // (not the length check) must reject it.
-    assert("9999999999999999999".int_parse() == none);
+    assert("9999999999999999999".int_parse() == None);
 
     // The wrap-to-zero trap: this 20-digit value negates to exactly -2^64, so a
     // bare `v > 0` check would miss it — the length>19 guard is what rejects it.
-    assert("18446744073709551616".int_parse() == none);
+    assert("18446744073709551616".int_parse() == None);
     // Same trap with a leading-zero prefix: still 20 significant digits.
-    assert("0018446744073709551616".int_parse() == none);
+    assert("0018446744073709551616".int_parse() == None);
     // A huge run of significant digits rejects without needing to parse it all.
-    assert("123456789012345678901234567890".int_parse() == none);
+    assert("123456789012345678901234567890".int_parse() == None);
 })

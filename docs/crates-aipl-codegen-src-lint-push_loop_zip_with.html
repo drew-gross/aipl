@@ -16,7 +16,7 @@
 
       <div class="module-doc"><p>The <code>push_loop_zip_with</code> lint:</p><pre><code>mut out = [];
 for (let i, x : xs) {
-    if (let some(y) = ys[i]) {
+    if (let Some(y) = ys[i]) {
         set out.push(f(x, y));
     };
 }

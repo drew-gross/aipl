@@ -24,23 +24,23 @@ variant V = Pair(str, i64) | Nil
 
 fn parse_it(body: str) -> i64!str { body.int_parse().value_or_err("nope") }
 
-fn build_struct(a: str, body: str) -> S!str { ok(S { a, n: parse_it(body)? }) }
+fn build_struct(a: str, body: str) -> S!str { Ok(S { a, n: parse_it(body)? }) }
 
-fn build_variant(a: str, body: str) -> V!str { ok(Pair(a, parse_it(body)?)) }
+fn build_variant(a: str, body: str) -> V!str { Ok(Pair(a, parse_it(body)?)) }
 
-fn build_array(a: str, body: str) -> str[]!str { ok([a, `x{parse_it(body)?}`]) }
+fn build_array(a: str, body: str) -> str[]!str { Ok([a, `x{parse_it(body)?}`]) }
 
 // A spread base contributes *several* heap fields at once, each retained into
 // the new struct before the `?` in a later field runs — the shape this was found
 // in (`parse_spec.aipl` leaked three at a time).
 struct Wide { a: str, b: str, c: str, n: i64 }
 
-fn build_spread(w: Wide, body: str) -> Wide!str { ok(Wide { ..w, n: parse_it(body)? }) }
+fn build_spread(w: Wide, body: str) -> Wide!str { Ok(Wide { ..w, n: parse_it(body)? }) }
 
 fn msg(r: str!str) -> str {
     match (r) {
-        ok(v) => v,
-        err(e) => e,
+        Ok(v) => v,
+        Err(e) => e,
     }
 }
 
@@ -59,24 +59,24 @@ test({
         let tags = ["a_tag_long_enough_to_need_the_heap"];
         let t = tags.first().value_or("");
         match (build_struct(`A{t}`, "nope")) {
-            ok(s) => print("unreachable"),
-            err(e) => print(e),
+            Ok(s) => print("unreachable"),
+            Err(e) => print(e),
         };
         match (build_variant(`B{t}`, "nope")) {
-            ok(s) => print("unreachable"),
-            err(e) => print(e),
+            Ok(s) => print("unreachable"),
+            Err(e) => print(e),
         };
         match (build_array(`C{t}`, "nope")) {
-            ok(s) => print("unreachable"),
-            err(e) => print(e),
+            Ok(s) => print("unreachable"),
+            Err(e) => print(e),
         };
         let w = Wide { a: `D{t}`, b: `E{t}`, c: `F{t}`, n: 0 };
         match (build_spread(w, "nope")) {
-            ok(s) => print("unreachable"),
-            err(e) => print(e),
+            Ok(s) => print("unreachable"),
+            Err(e) => print(e),
         };
         // The success path still works: nothing is dropped that the value needs.
-        print(msg(ok(`G{t}`)));
+        print(msg(Ok(`G{t}`)));
     };
     assert(out == """
         nope

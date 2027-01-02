@@ -4,7 +4,7 @@
 
 import { equal as ==, value_or } from builtins;
 
-fn level<T: any>(x: T, strength?: u8 = none) -> u8 { strength.value_or(0) }
+fn level<T: any>(x: T, strength?: u8 = None) -> u8 { strength.value_or(0) }
 
 fn pack<T: any>(x: T, bytes: u8[]) -> u8[] { bytes }
 

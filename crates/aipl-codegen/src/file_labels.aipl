@@ -55,7 +55,7 @@ pub fn leaves(self: str) -> bool { self.components().first()$equal("..").is_true
 pub fn on_disk(self: str, root: str?) -> str {
     root.map(|directory| `{directory}/{self.components().join(sep="/")}`).value_or(self)
 }.test({
-    assert("./sub/f.aipl".on_disk(some("/p")) == "/p/sub/f.aipl");
-    assert("./f.aipl".on_disk(some("/p")) == "/p/f.aipl");
-    assert("./f.aipl".on_disk(none) == "./f.aipl");
+    assert("./sub/f.aipl".on_disk(Some("/p")) == "/p/sub/f.aipl");
+    assert("./f.aipl".on_disk(Some("/p")) == "/p/f.aipl");
+    assert("./f.aipl".on_disk(None) == "./f.aipl");
 })

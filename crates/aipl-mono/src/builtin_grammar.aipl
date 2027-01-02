@@ -75,14 +75,14 @@ pub struct ParseError { message: str, span: Span }
 # `str!ParseError` this takes: `parse_x(src).map_ok(render_x).failure_message()`.
 pub fn failure_message(self: str!ParseError) -> str {
     match (self) {
-        ok(s) => `unexpectedly parsed: {s}`,
-        err(e) => e.message,
+        Ok(s) => `unexpectedly parsed: {s}`,
+        Err(e) => e.message,
     }
 }.test({
-    let failed: str!ParseError = err(ParseError { message: "expected `)`", span: 3..4 });
+    let failed: str!ParseError = Err(ParseError { message: "expected `)`", span: 3..4 });
     assert(failed.failure_message() == "expected `)`");
 
-    let parsed: str!ParseError = ok("(a b)");
+    let parsed: str!ParseError = Ok("(a b)");
     assert(parsed.failure_message() == "unexpectedly parsed: (a b)");
 })
 
@@ -132,7 +132,7 @@ pub variant Rule<K: variant> =
     #
     # `sep` and `max` are both written with the `?` on the *name*: a caller
     # gives the rule itself (`sep=Lit(",")`), and leaving it out is what yields
-    # `none`. A caller that already holds an optional — `link_rule` and
+    # `None`. A caller that already holds an optional — `link_rule` and
     # `desugar_rule`, rebuilding a rule they destructured — forwards it with
     # `sep?=..`.
     | Many(
@@ -145,10 +145,10 @@ pub variant Rule<K: variant> =
         # enclosing rule sees them. That is what makes `min=1, max=1` mean "one
         # item, in brackets" when it carries a `nested_in` — a group that holds
         # one thing rather than a list.
-        max?: u64 = none,
+        max?: u64 = None,
         # Given, this is a *separated* list: the rule, then `sep` and the rule
         # again for as long as the separator keeps appearing.
-        sep?: Rule<K> = none,
+        sep?: Rule<K> = None,
         # What happens to a separator with nothing after it — consumed
         # (`[1, 2,]` is the list) or rewound and left for the enclosing rule to
         # complain about. It still applies at the `max` bound: a separator after
@@ -173,7 +173,7 @@ pub variant Rule<K: variant> =
         # until generic tuples worked — a tuple whose elements mention a type
         # variable has no layout until monomorphization binds it, which is now
         # what `lt_ty` defers to `instantiate_generic`.
-        nested_in?: (Rule<K>, Rule<K>) = none,
+        nested_in?: (Rule<K>, Rule<K>) = None,
         # Whether the brackets take inner spaces while the list stays flat —
         # `{ a, b }` against `(a, b)`. The rest of the list's *style* is read off
         # the `Many` rather than restated: `sep` from this rule's own separator
@@ -206,11 +206,11 @@ pub variant Rule<K: variant> =
         # which point this argument, and the disagreement it admits, both go
         # away. Which of those wrapper productions can fold is what the
         # lowering decides.
-        style?: ListStyle = none,
+        style?: ListStyle = None,
         # The index of this bracket pair's style in the grammar's `groups`,
         # stamped by `link` (see `Grammar`). No grammar file writes it, and a
         # `Many` without a `nested_in` never carries one.
-        group?: u64 = none
+        group?: u64 = None
     )
     # The rule, or nothing. Always matches.
     | Maybe(Rule<K>)
@@ -295,7 +295,7 @@ pub variant Refusal = Msg(str) | Fn((str) -> str)
 # literal that overflows, a duplicate key); `Kid` hands its child back
 # unchanged, so it has nothing to refuse. A lowering is declared with exactly
 # what it uses and the failure it can have: a total one returns its `A` bare, so
-# no `ok(..)` wraps a value that could not be anything else.
+# no `Ok(..)` wraps a value that could not be anything else.
 #
 # Declaring the child *count* is what `Kid` adds over `Kids`: a production that
 # is exactly one other thing — an alternation between named productions, a
@@ -466,17 +466,17 @@ pub fn show<K: variant>(self: Rule<K>) -> str {
         Many(sub, min, max, sep, trailing_sep, leading_sep, nested_in, spaced, sorted, style, group) => {
             mut args = [show(sub)];
             if (min != 0) { set args.push(`min={min}`); };
-            if (let some(m) = max) { set args.push(`max={m}`); };
-            if (let some(sr) = sep) { set args.push(`sep={show(sr)}`); };
+            if (let Some(m) = max) { set args.push(`max={m}`); };
+            if (let Some(sr) = sep) { set args.push(`sep={show(sr)}`); };
             if (!trailing_sep) { set args.push("trailing_sep=false"); };
             if (leading_sep) { set args.push("leading_sep=true"); };
-            if (let some(brackets) = nested_in) {
+            if (let Some(brackets) = nested_in) {
                 set args.push(`nested_in=({show(brackets.0)}, {show(brackets.1)})`);
             };
             if (spaced) { set args.push("spaced=true"); };
             if (sorted) { set args.push("sorted=true"); };
-            if (let some(st) = style) { set args.push(`style={show_style(st)}`); };
-            if (let some(gi) = group) { set args.push(`group={gi}`); };
+            if (let Some(st) = style) { set args.push(`style={show_style(st)}`); };
+            if (let Some(gi) = group) { set args.push(`group={gi}`); };
             `Many({args.join(sep=", ")})`
         },
         Maybe(sub) => `Maybe({show(sub)})`,
@@ -568,14 +568,14 @@ fn group_styles<K: variant>(r: Rule<K>) -> ListStyle[] {
         // before the brackets' insides and before its own body. `link_rule`
         // hands out indices by walking this same tree the same way.
         Many(sub, _, _, sep, _, _, nested_in, _, _, style, _) => match (nested_in) {
-            some(brackets) => [
+            Some(brackets) => [
                 style.value_or(ListStyle {}),
                 ..group_styles(brackets.0),
                 ..group_styles(sub),
                 ..opt_group_styles(sep),
                 ..group_styles(brackets.1),
             ],
-            none => [..group_styles(sub), ..opt_group_styles(sep)],
+            None => [..group_styles(sub), ..opt_group_styles(sep)],
         },
         Maybe(sub) | Expect(sub) => group_styles(sub),
         Climb(atom, _) => group_styles(atom),
@@ -607,11 +607,11 @@ fn group_count<K: variant>(r: Rule<K>) -> u64 { group_styles(r).len() }
 pub fn desugar_rule<K: variant>(r: Rule<K>) -> Rule<K>!ParseError {
     match (r) {
         Many(sub, min, max, sep, trailing_sep, leading_sep, nested_in, spaced, sorted, style, _) => {
-            // `none` reads as "no bound", which is never below the minimum — so
+            // `None` reads as "no bound", which is never below the minimum — so
             // the check needs no case of its own for it.
             let cap = max.value_or(min);
             if (cap < min) {
-                return err(ParseError {
+                return Err(ParseError {
                     message: `a repetition's max must be at least its min, got min={min}, max={cap}`,
                     span: 0..0,
                 });
@@ -620,7 +620,7 @@ pub fn desugar_rule<K: variant>(r: Rule<K>) -> Rule<K>!ParseError {
             // The brackets are a pair or absent — there is no third case to
             // check, which is the whole of what the tuple bought over an array.
             match (nested_in) {
-                none => ok(Many(
+                None => Ok(Many(
                     desugar_rule(sub)?,
                     min=min,
                     max?=max,
@@ -630,7 +630,7 @@ pub fn desugar_rule<K: variant>(r: Rule<K>) -> Rule<K>!ParseError {
                     spaced=spaced,
                     sorted=sorted,
                 )),
-                some(brackets) => {
+                Some(brackets) => {
                     // Stated, or read off the rule: the separator from its own
                     // `sep`, `trailing` from `trailing_sep`, `spaced` and
                     // `sorted` as given, and `wraps` from `max` — a repetition
@@ -643,7 +643,7 @@ pub fn desugar_rule<K: variant>(r: Rule<K>) -> Rule<K>!ParseError {
                         trailing: trailing_sep,
                         wraps: max.is_none_or(|bound| bound != 1),
                     };
-                    ok(Many(
+                    Ok(Many(
                         desugar_rule(sub)?,
                         min=min,
                         max?=max,
@@ -658,16 +658,16 @@ pub fn desugar_rule<K: variant>(r: Rule<K>) -> Rule<K>!ParseError {
                 },
             }
         },
-        Then(rs) => ok(Then(desugar_rules(rs)?)),
-        OneOf(rs) => ok(OneOf(desugar_rules(rs)?)),
-        Maybe(sub) => ok(Maybe(desugar_rule(sub)?)),
-        Expect(sub) => ok(Expect(desugar_rule(sub)?)),
-        Climb(atom, precs) => ok(Climb(desugar_rule(atom)?, precs)),
-        Term(k) => ok(Term(k)),
-        Literal(s) => ok(Literal(s)),
-        Named(n) => ok(Named(n)),
-        NamedIdx(i) => ok(NamedIdx(i)),
-        Refuse(what) => ok(Refuse(what)),
+        Then(rs) => Ok(Then(desugar_rules(rs)?)),
+        OneOf(rs) => Ok(OneOf(desugar_rules(rs)?)),
+        Maybe(sub) => Ok(Maybe(desugar_rule(sub)?)),
+        Expect(sub) => Ok(Expect(desugar_rule(sub)?)),
+        Climb(atom, precs) => Ok(Climb(desugar_rule(atom)?, precs)),
+        Term(k) => Ok(Term(k)),
+        Literal(s) => Ok(Literal(s)),
+        Named(n) => Ok(Named(n)),
+        NamedIdx(i) => Ok(NamedIdx(i)),
+        Refuse(what) => Ok(Refuse(what)),
     }
 }
 
@@ -679,9 +679,9 @@ pub fn desugar_rule<K: variant>(r: Rule<K>) -> Rule<K>!ParseError {
 # is a formatter that silently drops the separator when the list breaks.
 fn sep_spelling<K: variant>(sep: Rule<K>?) -> str!ParseError {
     match (sep) {
-        none => ok(""),
-        some(Literal(s)) => ok(s),
-        _ => err(ParseError {
+        None => Ok(""),
+        Some(Literal(s)) => Ok(s),
+        _ => Err(ParseError {
             message: "a bracketed list's separator must be a literal, so the printer can write it back",
             span: 0..0,
         }),
@@ -690,8 +690,8 @@ fn sep_spelling<K: variant>(sep: Rule<K>?) -> str!ParseError {
 
 fn desugar_opt<K: variant>(r: Rule<K>?) -> Rule<K>?!ParseError {
     match (r) {
-        some(sub) => ok(some(desugar_rule(sub)?)),
-        none => ok(none),
+        Some(sub) => Ok(Some(desugar_rule(sub)?)),
+        None => Ok(None),
     }
 }
 
@@ -710,20 +710,20 @@ fn link_rule<K: variant>(
     base: u64,
 ) -> LinkedRule<K>!ParseError {
     match (r) {
-        Named(n) => ok(NamedIdx(
+        Named(n) => Ok(NamedIdx(
             names
                 .find_index(|x| x == n)
                 .value_or_err(ParseError { message: `no rule named "{n}"`, span: 0..0 })?,
         )),
-        Then(rs) => ok(Then(link_rules(rs, names, base)?)),
-        OneOf(rs) => ok(OneOf(link_rules(rs, names, base)?)),
+        Then(rs) => Ok(Then(link_rules(rs, names, base)?)),
+        OneOf(rs) => Ok(OneOf(link_rules(rs, names, base)?)),
         // A bracketed repetition takes `base` for itself and its insides follow,
         // in the order `group_styles` reports them. Relinking one lands here too
         // and reassigns the same index, which is what keeps `link` idempotent —
         // and why the style rides on the rule rather than living in the table
         // alone.
         Many(sub, min, max, sep, trailing_sep, leading_sep, nested_in, spaced, sorted, style, _) => match (nested_in) {
-            none => ok(Many(
+            None => Ok(Many(
                 link_rule(sub, names, base)?,
                 min=min,
                 max?=max,
@@ -734,7 +734,7 @@ fn link_rule<K: variant>(
                 sorted=sorted,
                 style?=style,
             )),
-            some(brackets) => {
+            Some(brackets) => {
                 let inner = base + 1 + group_count(brackets.0);
                 let after_sub = inner + group_count(sub);
 
@@ -743,7 +743,7 @@ fn link_rule<K: variant>(
                 // the tuple grammar does not accept.
                 let linked_open = link_rule(brackets.0, names, base + 1)?;
                 let linked_close = link_rule(brackets.1, names, after_sub + opt_group_count(sep))?;
-                ok(Many(
+                Ok(Many(
                     link_rule(sub, names, inner)?,
                     min=min,
                     max?=max,
@@ -758,25 +758,25 @@ fn link_rule<K: variant>(
                 ))
             },
         },
-        Maybe(sub) => ok(Maybe(link_rule(sub, names, base)?)),
-        Expect(sub) => ok(Expect(link_rule(sub, names, base)?)),
-        Climb(atom, precs) => ok(Climb(link_rule(atom, names, base)?, precs)),
-        Term(k) => ok(Term(k)),
-        Literal(s) => ok(Literal(s)),
-        NamedIdx(i) => ok(NamedIdx(i)),
-        Refuse(what) => ok(Refuse(what)),
+        Maybe(sub) => Ok(Maybe(link_rule(sub, names, base)?)),
+        Expect(sub) => Ok(Expect(link_rule(sub, names, base)?)),
+        Climb(atom, precs) => Ok(Climb(link_rule(atom, names, base)?, precs)),
+        Term(k) => Ok(Term(k)),
+        Literal(s) => Ok(Literal(s)),
+        NamedIdx(i) => Ok(NamedIdx(i)),
+        Refuse(what) => Ok(Refuse(what)),
     }
 }
 
 # `group_count` reaching inside an optional, which `map` cannot.
 fn opt_group_count<K: variant>(r: Rule<K>?) -> u64 { opt_group_styles(r).len() }
 
-# A `Many`'s separator, linked — `none` stays `none`. Its own function because
+# A `Many`'s separator, linked — `None` stays `None`. Its own function because
 # `?` cannot reach inside an optional.
 fn link_opt<K: variant>(r: Rule<K>?, names: str[], base: u64) -> LinkedRule<K>?!ParseError {
     match (r) {
-        some(sub) => ok(some(link_rule(sub, names, base)?)),
-        none => ok(none),
+        Some(sub) => Ok(Some(link_rule(sub, names, base)?)),
+        None => Ok(None),
     }
 }
 
@@ -794,7 +794,7 @@ fn link_rules<K: variant>(
         set out.push(link_rule(r, names, b)?);
         set b += group_count(r);
     }
-    ok(out)
+    Ok(out)
 }
 
 # `g` with every rule reference resolved: each `Named(name)` rewritten to the
@@ -810,9 +810,9 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
     // Two productions of one name would make `Named` mean whichever came first
     // and leave the other unreachable — a typo that reads as a working grammar.
     for (let i, n : names) {
-        if (let some(j) = names.find_index(|x| x == n)) {
+        if (let Some(j) = names.find_index(|x| x == n)) {
             if (j != i) {
-                return err(ParseError { message: `duplicate rule name "{n}"`, span: 0..0 });
+                return Err(ParseError { message: `duplicate rule name "{n}"`, span: 0..0 });
             };
         };
     }
@@ -831,14 +831,14 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
         set groups.extend(group_styles(rule));
     }
     for (let MissingBefore { expected, begins } : g.missing) {
-        if (let some(unknown) = begins.find_if(|n| !names.contains(n))) {
-            return err(ParseError {
+        if (let Some(unknown) = begins.find_if(|n| !names.contains(n))) {
+            return Err(ParseError {
                 message: `the hint for a missing {expected} names "{unknown}", which is no rule`,
                 span: 0..0,
             });
         };
     }
-    ok(Grammar { prods, groups, missing: g.missing })
+    Ok(Grammar { prods, groups, missing: g.missing })
 }.test({
     // The rule of production `i` of `g`, shown, for the assertions above — neither a
     // grammar value nor a rule can be compared with `==` (both may hold function
@@ -865,7 +865,7 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
 
     assert(prod_names(g) == ["list", "item"]);
     assert(prod_names(g).find_index(|x| x == "item")? == 1);
-    assert(prod_names(g).find_index(|x| x == "nope") == none);
+    assert(prod_names(g).find_index(|x| x == "nope") == None);
 
     let linked = link(g)?;
     // `item`'s two alternatives: a terminal, and a reference now an index.
@@ -925,7 +925,7 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
     let bad: Grammar<Kind, Node> = Grammar {
         prods: [Production { name: "a", rule: Named("missing"), build: Kids(List) }],
     };
-    assert(link(bad) == err(ParseError { message: `no rule named "missing"`, span: 0..0 }));
+    assert(link(bad) == Err(ParseError { message: `no rule named "missing"`, span: 0..0 }));
 
     // So is a duplicate name — the typo that otherwise reads as a working grammar.
     let dup: Grammar<Kind, Node> = Grammar {
@@ -934,7 +934,7 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
             Production { name: "a", rule: Literal("y"), build: Kids(List) },
         ],
     };
-    assert(link(dup) == err(ParseError { message: `duplicate rule name "a"`, span: 0..0 }));
+    assert(link(dup) == Err(ParseError { message: `duplicate rule name "a"`, span: 0..0 }));
 
     // Groups are numbered across the whole grammar, a group before its insides,
     // in the order the rules mention them. `p` holds one directly and one nested
@@ -1022,7 +1022,7 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
     let back_g: Grammar<Kind, Node> = Grammar {
         prods: [Production { name: "a", rule: backwards, build: Kids(List) }],
     };
-    assert(link(back_g) == err(ParseError {
+    assert(link(back_g) == Err(ParseError {
         message: "a repetition's max must be at least its min, got min=2, max=1",
         span: 0..0,
     }));
@@ -1061,7 +1061,7 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
     let odd_g: Grammar<Kind, Node> = Grammar {
         prods: [Production { name: "a", rule: odd_sep, build: Kids(List) }],
     };
-    assert(link(odd_g) == err(ParseError {
+    assert(link(odd_g) == Err(ParseError {
         message: "a bracketed list's separator must be a literal, so the printer can write it back",
         span: 0..0,
     }));
@@ -1077,7 +1077,7 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
             },
         ],
     };
-    assert(link(bad_nest) == err(ParseError { message: `no rule named "nope"`, span: 0..0 }));
+    assert(link(bad_nest) == Err(ParseError { message: `no rule named "nope"`, span: 0..0 }));
 })
 
 // ---------- test-only fixtures ----------

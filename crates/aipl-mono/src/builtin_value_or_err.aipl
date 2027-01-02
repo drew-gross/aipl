@@ -7,50 +7,50 @@
 
 import { equal as ==, to_digit } from builtins;
 
-# Turns an optional into a result: `some(v)` becomes `ok(v)`, `none` becomes
-# `err(e)`. `e` is evaluated either way. Pairs with `?` to give a `none` a
+# Turns an optional into a result: `Some(v)` becomes `Ok(v)`, `None` becomes
+# `Err(e)`. `e` is evaluated either way. Pairs with `?` to give a `None` a
 # message and propagate it out of a result-returning function.
 pub fn value_or_err<T: any, E: any>(self: T?, e: E) -> T!E {
     match (self) {
-        some(v) => ok(v),
+        Some(v) => Ok(v),
         // `value_or_err` cannot be written in terms of itself
-        none => err(e),
+        None => Err(e),
     }
 }.test({
-    // `?` on the result `value_or_err` builds: the `none` cases leave `digit_of`
+    // `?` on the result `value_or_err` builds: the `None` cases leave `digit_of`
     // early carrying a message, so the body reads as the happy path alone.
     fn digit_of(s: str) -> i64!str {
-        ok(s[0].value_or_err("empty")?.to_digit().value_or_err("not a digit")?)
+        Ok(s[0].value_or_err("empty")?.to_digit().value_or_err("not a digit")?)
     }
     assert(unwrap(digit_of("42"), -1) == 4); // first char only
     assert(digit_of("")!? == "empty"); // the first `?` fires
     assert(digit_of("x")!? == "not a digit"); // the second one does
 
-    // Test helpers. The optionals come from functions rather than a bare `none`
+    // Test helpers. The optionals come from functions rather than a bare `None`
     // literal so each one's element type is pinned by a declared return type.
-    fn maybe_int(present: bool) -> i64? { if (present) { some(7) } else { none } }
+    fn maybe_int(present: bool) -> i64? { if (present) { Some(7) } else { None } }
 
-    fn maybe_str(present: bool) -> str? { if (present) { some("hi") } else { none } }
+    fn maybe_str(present: bool) -> str? { if (present) { Some("hi") } else { None } }
 
     // Reading one side of a result at a time, since `==` doesn't span the two.
     fn unwrap(r: i64!str, default: i64) -> i64 {
         match (r) {
-            ok(v) => v,
-            err(..) => default,
+            Ok(v) => v,
+            Err(..) => default,
         }
     }
 
     fn unwrap_str(r: str!str, default: str) -> str {
         match (r) {
-            ok(v) => v,
-            err(..) => default,
+            Ok(v) => v,
+            Err(..) => default,
         }
     }
 
     // some -> ok, none -> err(e).
     assert(unwrap(maybe_int(true).value_or_err("absent"), 0) == 7);
     assert(unwrap(maybe_int(false).value_or_err("absent"), -1) == -1);
-    assert(maybe_int(true).value_or_err("absent")! == none);
+    assert(maybe_int(true).value_or_err("absent")! == None);
     assert(maybe_int(false).value_or_err("absent")!? == "absent");
 
     // Free-call form.
@@ -62,7 +62,7 @@ pub fn value_or_err<T: any, E: any>(self: T?, e: E) -> T!E {
 
     // The error type is generic too: an i64 code reads back as an i64.
     assert(""[0].value_or_err(404)!? == 404); // none -> err(404)
-    assert("a"[0].value_or_err(404)! == none); // some('a') -> ok
+    assert("a"[0].value_or_err(404)! == None); // some('a') -> ok
 
     // In front of `?`: the err propagates out of the enclosing function.
     assert(unwrap(digit_of("7"), -1) == 7);

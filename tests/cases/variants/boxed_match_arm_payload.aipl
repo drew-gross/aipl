@@ -17,15 +17,15 @@ variant R = Nm(str) | Seq(R[])
 // An identity walk: every case rebuilt from its own payload.
 fn copy(r: R) -> R!Error {
     match (r) {
-        Nm(n) => ok(Nm(n)),
-        Seq(rs) => ok(Seq(rs.map(copy_or))),
+        Nm(n) => Ok(Nm(n)),
+        Seq(rs) => Ok(Seq(rs.map(copy_or))),
     }
 }
 
 fn copy_or(r: R) -> R {
     match (copy(r)) {
-        ok(d) => d,
-        err(..) => r,
+        Ok(d) => d,
+        Err(..) => r,
     }
 }
 

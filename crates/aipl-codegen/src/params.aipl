@@ -28,7 +28,7 @@ import { has } from sets;
 # (`fn "f"`, `variant case "Circle"`). The rules, each reported at the default it concerns:
 #
 # - a parameter with no default follows one with a default: keyword parameters come last;
-# - a `k?: T` parameter's default is not `none`: leaving the argument out yields `none`, so any
+# - a `k?: T` parameter's default is not `None`: leaving the argument out yields `None`, so any
 #   other default would be a value of `T?` no call can spell;
 # - a default reads itself or a parameter declared after it: it is filled in at the call from the
 #   arguments that call passes, so only the parameters declared before it have anything to bind to,
@@ -40,8 +40,8 @@ pub fn params_of(what: str, declared: Param[]) -> Params!ParseError {
         if (param.default.is_some()) {
             set keywords.push(param);
         } else {
-            if (let some(last) = keywords.last()) {
-                return err(ParseError {
+            if (let Some(last) = keywords.last()) {
+                return Err(ParseError {
                     message: `{what}: parameter "{param.synthesized_name()}" has no default but follows keyword parameter "{last.synthesized_name()}"; parameters with defaults must come last`,
                     span: last.default$span.value_or(last.name_span),
                 });
@@ -50,19 +50,19 @@ pub fn params_of(what: str, declared: Param[]) -> Params!ParseError {
         };
     }
     for (let param : keywords.filter(|param| param.implicit_some)) {
-        let some(default) = param.default else { continue; };
+        let Some(default) = param.default else { continue; };
         let name = param.synthesized_name();
         if (!matches (default.kind) { NoneLiteral }) {
-            return err(ParseError {
+            return Err(ParseError {
                 message: `{what}: parameter "{name}" is declared "{name}?: T", so its default must be "none" — that is what leaving the argument out yields; write "{name}: T = <default>" for a parameter whose default a caller can also pass`,
                 span: default.span,
             });
         };
     }
     for (let i, param : declared) {
-        let some(default) = param.default else { continue; };
+        let Some(default) = param.default else { continue; };
         let free = default.free_names();
-        let some(later) = declared
+        let Some(later) = declared
             .drop_n(i)
             .find_if(|other| free.has(other.synthesized_name())) else {
             continue;
@@ -72,22 +72,22 @@ pub fn params_of(what: str, declared: Param[]) -> Params!ParseError {
         } else {
             `parameter "{later.synthesized_name()}", which is declared after it`
         };
-        return err(ParseError {
+        return Err(ParseError {
             message: `{what}: the default for parameter "{param.synthesized_name()}" reads {relation} — a default may only read parameters declared before it`,
             span: default.span,
         });
     }
-    ok(Params { positional, keywords })
+    Ok(Params { positional, keywords })
 }.test({
     let plain = Param {
         binding: Name("a"),
         ty: Named("P"),
         mutable: false,
         arity: One,
-        default: none,
+        default: None,
         implicit_some: false,
     };
-    let keyword = Param { ..plain, binding: Name("k"), default: some(num(3)) };
+    let keyword = Param { ..plain, binding: Name("k"), default: Some(num(3)) };
     let Params { positional, keywords } = params_of(`fn "f"`, [plain, keyword])?;
     assert(positional == [plain]);
     assert(keywords == [keyword]);
@@ -96,18 +96,18 @@ pub fn params_of(what: str, declared: Param[]) -> Params!ParseError {
     assert(params_of(`fn "f"`, [keyword, plain]).is_err_and(
         |e| e.message == `fn "f": parameter "a" has no default but follows keyword parameter "k"; parameters with defaults must come last`,
     ));
-    // `k?: T` defaults to `none` and nothing else.
+    // `k?: T` defaults to `None` and nothing else.
     let optional = Param { ..keyword, implicit_some: true };
     assert(params_of(`fn "f"`, [optional]).is_err_and(|e| e.message.contains(`must be "none"`)));
     // A default may read a parameter declared before it, and not itself or a later one.
-    let reads_k = Param { ..keyword, binding: Name("j"), default: some(ident("k")) };
+    let reads_k = Param { ..keyword, binding: Name("j"), default: Some(ident("k")) };
     assert(params_of(`fn "f"`, [keyword, reads_k])?.keywords == [keyword, reads_k]);
     assert(params_of(`fn "f"`, [reads_k, keyword]).is_err_and(|e| e.message.contains(
         "declared after it",
     )));
     assert(params_of(
         `fn "f"`,
-        [Param { ..reads_k, default: some(ident("j")) }],
+        [Param { ..reads_k, default: Some(ident("j")) }],
     ).is_err_and(|e| e.message.contains("reads itself")));
 })
 
@@ -124,32 +124,32 @@ pub fn method_declared(
 ) -> Params!ParseError {
     let ordered = parameters.ordered();
     if (ordered.drop_n(1)$mutable.any()) {
-        return err(ParseError {
+        return Err(ParseError {
             message: `{what}: only the first parameter may be "mut"`,
             span: at,
         });
     };
-    let some(receiver) = ordered.first() else { return ok(parameters); };
+    let Some(receiver) = ordered.first() else { return Ok(parameters); };
     if (receiver.mutable) {
         if (receiver.synthesized_name() != "self") {
-            return err(ParseError {
+            return Err(ParseError {
                 message: `{what}: a "mut" receiver must be named "self"`,
                 span: at,
             });
         };
         if (returns_a_value) {
-            return err(ParseError {
+            return Err(ParseError {
                 message: `{what}: a mutating method cannot return a value`,
                 span: at,
             });
         };
     };
-    ok(parameters)
+    Ok(parameters)
 }.test({
     fn refused(parameters: Param[], returns: bool) -> str {
         match (method_declared(`fn "f"`, 0..1, Params { positional: parameters }, returns)) {
-            ok(..) => "",
-            err(e) => e.message,
+            Ok(..) => "",
+            Err(e) => e.message,
         }
     }
     let plain = Param {
@@ -157,7 +157,7 @@ pub fn method_declared(
         ty: Named("P"),
         mutable: false,
         arity: One,
-        default: none,
+        default: None,
         implicit_some: false,
     };
     let receiver = Param { ..plain, binding: Name("self"), mutable: true };
@@ -208,13 +208,13 @@ pub fn as_params(self: CaseParam[]) -> Param[] {
     params
 }.test({
     let slot = CaseParam {
-        name: some("r"),
+        name: Some("r"),
         ty: Named("P"),
-        default: none,
+        default: None,
         implicit_some: false,
-        doc: none,
+        doc: None,
     };
-    assert([slot, CaseParam { ..slot, name: none }].as_params()$synthesized_name() == [
+    assert([slot, CaseParam { ..slot, name: None }].as_params()$synthesized_name() == [
         "r",
         "__slot$1",
     ]);

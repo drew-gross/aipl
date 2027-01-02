@@ -83,8 +83,8 @@ fn new_game(
 # Whether `cell` holds a mine, whatever the player has done to it.
 fn is_mine(self: Mark[,], cell: (u64, u64)) -> bool {
     match (self[cell]) {
-        some(Hidden(mine)) | some(Flagged(mine)) | some(Revealed(mine)) => mine,
-        none => false,
+        Some(Hidden(mine)) | Some(Flagged(mine)) | Some(Revealed(mine)) => mine,
+        None => false,
     }
 }.test({
     let game = new_game(2, 2).add_mines([(1, 1)]).toggle_flag((1, 1)).reveal((0, 0));
@@ -97,16 +97,16 @@ fn is_mine(self: Mark[,], cell: (u64, u64)) -> bool {
 # nothing happens.
 fn add_mine(mut self: Mark[,], cell: (u64, u64)) {
     match (self[cell]) {
-        some(Hidden(..)) => {
+        Some(Hidden(..)) => {
             set self[cell] = Hidden(true) else {};
         },
-        some(Flagged(..)) => {
+        Some(Flagged(..)) => {
             set self[cell] = Flagged(true) else {};
         },
-        some(Revealed(..)) => {
+        Some(Revealed(..)) => {
             set self[cell] = Revealed(true) else {};
         },
-        none => {},
+        None => {},
     };
 }.test({
     let game = new_game(2, 2).toggle_flag((0, 0)).reveal((1, 1));
@@ -246,7 +246,7 @@ fn flood(mut self: Mark[,], frontier: (u64, u64)[]) {
     while (pending.is_nonempty()) {
         let cell = pending[0].value_or((0, 0));
         set pending = pending.drop_first();
-        if (self[cell] == some(Hidden(false))) {
+        if (self[cell] == Some(Hidden(false))) {
             set self[cell] = Revealed(false) else {};
             if (self.adjacent_mines(cell) == 0) { set pending.extend(self.neighbors(cell)); };
         };
@@ -257,14 +257,14 @@ fn flood(mut self: Mark[,], frontier: (u64, u64)[]) {
 # left alone.
 fn reveal(mut self: Mark[,], cell: (u64, u64)) {
     match (self[cell]) {
-        some(Hidden(mine)) => {
+        Some(Hidden(mine)) => {
             if (mine) {
                 set self[cell] = Revealed(true) else {};
             } else {
                 set self.flood([cell]);
             };
         },
-        some(Flagged(..)) | some(Revealed(..)) | none => {},
+        Some(Flagged(..)) | Some(Revealed(..)) | None => {},
     };
 }.test({
     // A number stops at itself.
@@ -281,13 +281,13 @@ fn reveal(mut self: Mark[,], cell: (u64, u64)) {
 # cannot be flagged.
 fn toggle_flag(mut self: Mark[,], cell: (u64, u64)) {
     match (self[cell]) {
-        some(Hidden(mine)) => {
+        Some(Hidden(mine)) => {
             set self[cell] = Flagged(mine) else {};
         },
-        some(Flagged(mine)) => {
+        Some(Flagged(mine)) => {
             set self[cell] = Hidden(mine) else {};
         },
-        some(Revealed(..)) | none => {},
+        Some(Revealed(..)) | None => {},
     };
 }.test({
     let game = new_game(2, 2).add_mines([(1, 1)]);
@@ -330,16 +330,16 @@ fn symbol(
     show_mines: bool,
 ) -> str {
     match (self[cell]) {
-        some(Revealed(mine)) => if (mine) {
+        Some(Revealed(mine)) => if (mine) {
             "*"
         } else if (self.adjacent_mines(cell) == 0) {
             "."
         } else {
             `{self.adjacent_mines(cell)}`
         },
-        some(Flagged(..)) => "F",
-        some(Hidden(mine)) => if (show_mines && mine) { "*" } else { "#" },
-        none => "#",
+        Some(Flagged(..)) => "F",
+        Some(Hidden(mine)) => if (show_mines && mine) { "*" } else { "#" },
+        None => "#",
     }
 }
 
@@ -349,8 +349,8 @@ fn mines_remaining(self: Mark[,]) -> u64 {
     let flags = (0..self.height())
         .cartesian_product(0..self.width())
         .count_if(|cell| match (self[cell]) {
-            some(Flagged(..)) => true,
-            some(Hidden(..)) | some(Revealed(..)) | none => false,
+            Some(Flagged(..)) => true,
+            Some(Hidden(..)) | Some(Revealed(..)) | None => false,
         });
     if (flags < MINE_COUNT) { MINE_COUNT - flags } else { 0 }
 }.test({
@@ -361,13 +361,13 @@ fn mines_remaining(self: Mark[,]) -> u64 {
 
 # The game as text: a line of game info, then the board in a box, with a space before
 # every cell. The cell at `cursor` is bracketed, `[#]`, by taking the spaces either
-# side of it; `none` marks no cell.
+# side of it; `None` marks no cell.
 fn render(self: Mark[,], show_mines: bool, cursor: (u64, u64)?) -> str {
     let rows = (0..self.height()).map(|row| {
         let cells = (0..self.width()).map(|column| {
-            let before = if (cursor == some((row, column))) {
+            let before = if (cursor == Some((row, column))) {
                 "["
-            } else if (column != 0 && cursor == some((row, column - 1))) {
+            } else if (column != 0 && cursor == Some((row, column - 1))) {
                 "]"
             } else {
                 " "
@@ -377,7 +377,7 @@ fn render(self: Mark[,], show_mines: bool, cursor: (u64, u64)?) -> str {
 
         // The closing bracket of a cursor on the last cell goes after it, and a space
         // goes there otherwise, so that every row is as wide as the box.
-        let last = if (cursor == some((row, self.width() - 1))) { "]" } else { " " };
+        let last = if (cursor == Some((row, self.width() - 1))) { "]" } else { " " };
         `|{cells.join(sep="")}{last}|`
     });
     let border = `+{(0..self.width() + self.width() + 1).map(|_| "-").join(sep="")}+`;
@@ -388,7 +388,7 @@ fn render(self: Mark[,], show_mines: bool, cursor: (u64, u64)?) -> str {
     [info, border, ..rows, border].join(sep="\n")
 }.test({
     let game = new_game(3, 2).add_mines([(1, 2)]).reveal((0, 0));
-    assert(game.render(false, none) == """
+    assert(game.render(false, None) == """
         Mines: 10
         +-------+
         | . 1 # |
@@ -396,16 +396,16 @@ fn render(self: Mark[,], show_mines: bool, cursor: (u64, u64)?) -> str {
         +-------+
     """);
     // A shorter count still fills the box's width.
-    assert(game.toggle_flag((1, 2)).render(false, none).lines()[0]? == "Mines: 9 ");
+    assert(game.toggle_flag((1, 2)).render(false, None).lines()[0]? == "Mines: 9 ");
 
     // The cursor takes the spaces either side of its cell, and every row keeps its
     // width, so a row drawn over a longer one leaves nothing of it.
     let middle: (u64, u64) = (1, 1);
-    assert(game.render(false, some(middle)).lines()[3]? == "| .[1]# |");
+    assert(game.render(false, Some(middle)).lines()[3]? == "| .[1]# |");
     let first: (u64, u64) = (0, 0);
     let last: (u64, u64) = (0, 2);
-    assert(game.render(false, some(first)).lines()[2]? == "|[.]1 # |");
-    assert(game.render(false, some(last)).lines()[2]? == "| . 1[#]|");
+    assert(game.render(false, Some(first)).lines()[2]? == "|[.]1 # |");
+    assert(game.render(false, Some(last)).lines()[2]? == "| . 1[#]|");
 })
 
 # One step toward the start of a board's side, stopping at the first cell.
@@ -456,7 +456,7 @@ fn press(self: Session { game, cursor, mined }, key: Key) -> Turn {
         Other(byte) => if (byte == REVEAL_KEY) {
             if (!mined) {
                 // A flagged cell is not revealed, so it is not a first reveal either.
-                if (game[cursor] == some(Hidden(false))) {
+                if (game[cursor] == Some(Hidden(false))) {
                     FirstReveal(self)
                 } else {
                     Continue(self)
@@ -542,14 +542,14 @@ fn start_mining(self: Session) !random -> Session {
             assert(mined);
             assert(game.mine_count() == MINE_COUNT);
             let opened = [cursor, ..game.neighbors(cursor)];
-            assert(opened.map(|cell| game[cell] == some(Revealed(false))).all());
+            assert(opened.map(|cell| game[cell] == Some(Revealed(false))).all());
         }
     }
 })
 
 # Draw the board from the top left of the terminal, in place, and the keys below it.
 fn draw(self: Session) !prints !terminal {
-    put(self.game.render(false, some(self.cursor)));
+    put(self.game.render(false, Some(self.cursor)));
     move_to(self.game.height() + 5, 0);
     put("arrows move, r reveals, f flags, q quits");
     move_to(0, 0);
@@ -560,11 +560,11 @@ fn draw(self: Session) !prints !terminal {
 fn report(self: Mark[,]) !prints {
     match (self.status()) {
         Won => {
-            print(self.render(true, none));
+            print(self.render(true, None));
             print("You win!");
         },
         Lost => {
-            print(self.render(true, none));
+            print(self.render(true, None));
             print("Boom! You hit a mine.");
         },
         Playing => {},
@@ -578,7 +578,7 @@ fn play(self: Session) !prints !random !read_stdin_raw !terminal -> Mark[,] {
         Won | Lost => self.game,
         Playing => {
             self.draw();
-            if (let some(key) = read_key()) {
+            if (let Some(key) = read_key()) {
                 match (self.press(key)) {
                     Quit => self.game,
                     Continue(next) => play(next),
@@ -600,7 +600,7 @@ fn play(self: Session) !prints !random !read_stdin_raw !terminal -> Mark[,] {
     assert(nothing.game == mined.game);
     assert(nothing.moves == board_moves);
     assert(nothing.written == [
-        mined.game.render(false, some(origin)),
+        mined.game.render(false, Some(origin)),
         "arrows move, r reveals, f flags, q quits",
     ]);
 
@@ -613,7 +613,7 @@ fn play(self: Session) !prints !random !read_stdin_raw !terminal -> Mark[,] {
     let moved = mined.play_typed([27, 91, 66]);
     assert(moved.game == mined.game);
     assert(moved.moves == [..board_moves, ..board_moves]);
-    assert(moved.written[2]? == mined.game.render(false, some(down)));
+    assert(moved.written[2]? == mined.game.render(false, Some(down)));
 
     // `r` on a mine ends the game, and on the one safe cell of a board wins it; a
     // finished game is not drawn again.
@@ -624,7 +624,7 @@ fn play(self: Session) !prints !random !read_stdin_raw !terminal -> Mark[,] {
     // `f` flags the cell, and the next frame shows the flag under the cursor.
     let flagged = mined.play_typed([FLAG_KEY]);
     assert(flagged.game == mined.game.toggle_flag(origin));
-    assert(flagged.written[2]? == flagged.game.render(false, some(origin)));
+    assert(flagged.written[2]? == flagged.game.render(false, Some(origin)));
 
     // The first `r` of a game places the mines, away from the cursor, and opens the
     // cells around it; it is never a loss, and a flag put down before it stays.
@@ -635,7 +635,7 @@ fn play(self: Session) !prints !random !read_stdin_raw !terminal -> Mark[,] {
     assert(first.game[middle]? == Revealed(false));
     assert(
         [middle, ..first.game.neighbors(middle)]
-            .map(|cell| first.game[cell] == some(Revealed(false)))
+            .map(|cell| first.game[cell] == Some(Revealed(false)))
             .all(),
     );
     let flag_first = Session { ..fresh, game: fresh.game.toggle_flag((0, 0)) };
@@ -709,7 +709,7 @@ fn main(args: str[]) !prints !read_stdin_raw !terminal !clock -> !Error {
         match (args) {
             [] => seeded_with_clock(),
             [text] => seeded_with_int(text.int_parse().value_or_err(`not a seed: {text}`)?),
-            _ => err("usage: minesweeper [SEED]")?,
+            _ => Err("usage: minesweeper [SEED]")?,
         }
     } {
         enter_alternate_screen();
@@ -717,5 +717,5 @@ fn main(args: str[]) !prints !read_stdin_raw !terminal !clock -> !Error {
         leave_alternate_screen();
         game.report();
     };
-    ok()
+    Ok()
 }

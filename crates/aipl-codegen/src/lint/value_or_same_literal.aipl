@@ -1,11 +1,11 @@
 # The `value_or_same_literal` lint: `x.value_or(0) == 0` — an optional compared against the *same*
 # literal it is filled with, which asks "is it none, or that literal". `x.is_none_or(|n| n == 0)`
-# asks that directly, without making up a value for the `none` that the comparison was always going
+# asks that directly, without making up a value for the `None` that the comparison was always going
 # to accept. `x.value_or(0) != 0` is the negation, which is only true for a `some` that is not the
 # literal: `x.is_some_and(|n| n != 0)`.
 #
 # It is the sibling of `value_or_compare`, which takes the case where the two literals differ (the
-# fill is then chosen to be rejected, and `x == some(lit)` says so). Both operand orders are
+# fill is then chosen to be rejected, and `x == Some(lit)` says so). Both operand orders are
 # matched,
 # and a literal here is a number, a bool, a string or a character; a name on either side could
 # coincide with the fill at run time the same way, but nothing says it does, so it is left alone.
@@ -39,23 +39,23 @@ pub fn value_or_same_literal(self: Call(callee, args, ..)) -> LintHit? {
     } else if (callee == Builtin(NotEqual)) {
         (IsSomeAnd, "!=")
     } else {
-        return none;
+        return None;
     };
-    let [left, right] = args else { return none; };
+    let [left, right] = args else { return None; };
     let ((optional, default, spelled), literal) = if (right.is_literal()) {
         (left.fill()?, right)
     } else if (left.is_literal()) {
         (right.fill()?, left)
     } else {
-        return none;
+        return None;
     };
-    if (!default.is_literal() || default.kind != literal.kind) { return none; };
+    if (!default.is_literal() || default.kind != literal.kind) { return None; };
     let what = if (callee == Builtin(Equal)) {
         "none or that literal"
     } else {
         "present and not that literal"
     };
-    some(unfilled(
+    Some(unfilled(
         builtin,
         `\`{spelled}\` of a literal compared with that literal asks for {what} — write "{optional.operand_text()}.`,
         `(|value| value {operator} {literal.expr_text()})"`,
@@ -148,7 +148,7 @@ pub fn value_or_same_literal(self: Call(callee, args, ..)) -> LintHit? {
         x.value_or(zero) != zero
     }
     fn present_nonzero_short(x: i64?) -> bool { x$not_equal(0).is_true() }
-    for (let x : [none, some(0), some(5)]) {
+    for (let x : [None, Some(0), Some(5)]) {
         assert(zero_or_none(x) == zero_or_none_short(x));
         assert(present_nonzero(x) == present_nonzero_short(x));
     }

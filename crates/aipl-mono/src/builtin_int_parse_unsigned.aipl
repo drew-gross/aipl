@@ -17,10 +17,10 @@ import {
 import { is_empty, opt_fold } from lists;
 
 # Parse `self` as an unsigned decimal integer: one or more ASCII digits and
-# nothing else — no sign, not even `-0`. `none` when the input is empty, holds
+# nothing else — no sign, not even `-0`. `None` when the input is empty, holds
 # any other character, or exceeds `u64::MAX` (18446744073709551615).
 pub fn int_parse_unsigned(self: str) -> u64? {
-    if (self.is_empty()) { return none; };
+    if (self.is_empty()) { return None; };
 
     // `u64::MAX / 10`: an accumulator past it overflows on the next digit, and
     // one equal to it overflows on any digit past `u64::MAX`'s last, 5.
@@ -30,7 +30,7 @@ pub fn int_parse_unsigned(self: str) -> u64? {
         zero,
         |acc, c| {
             let d: u64 = c.to_digit()?.narrow()?;
-            if (acc > limit || (acc == limit && d > 5)) { none } else { some(acc * 10 + d) }
+            if (acc > limit || (acc == limit && d > 5)) { None } else { Some(acc * 10 + d) }
         },
     )
 }.test({
@@ -40,13 +40,13 @@ pub fn int_parse_unsigned(self: str) -> u64? {
     let zero: u64 = 0;
     let max = zero - 1;
     assert("18446744073709551615".int_parse_unsigned()? == max);
-    assert("18446744073709551616".int_parse_unsigned() == none); // one past MAX
-    assert("18446744073709551620".int_parse_unsigned() == none); // past it in the last digit
-    assert("99999999999999999999".int_parse_unsigned() == none); // past it from the first digits
+    assert("18446744073709551616".int_parse_unsigned() == None); // one past MAX
+    assert("18446744073709551620".int_parse_unsigned() == None); // past it in the last digit
+    assert("99999999999999999999".int_parse_unsigned() == None); // past it from the first digits
     assert("000000000000000000000018446744073709551615".int_parse_unsigned()? == max);
-    assert("".int_parse_unsigned() == none);
-    assert("-1".int_parse_unsigned() == none);
-    assert("-0".int_parse_unsigned() == none);
-    assert("+1".int_parse_unsigned() == none);
-    assert("1a".int_parse_unsigned() == none);
+    assert("".int_parse_unsigned() == None);
+    assert("-1".int_parse_unsigned() == None);
+    assert("-0".int_parse_unsigned() == None);
+    assert("+1".int_parse_unsigned() == None);
+    assert("1a".int_parse_unsigned() == None);
 })

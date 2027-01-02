@@ -2,7 +2,7 @@
 # FFI (see `install_parser_hooks`) from `reject_trailing_whitespace` on every
 # parse, and `aipl check` exercises it via the `.test` block below. It returns a
 # `Span?` — an optional builtin `Span` returned over the FFI — locating the
-# first offending run, or `none` when there is none; `aipl_str_iter_next` walks
+# first offending run, or `None` when there is none; `aipl_str_iter_next` walks
 # `src` byte-by-byte, so the offsets are byte offsets, matching the parser's
 # error rendering.
 
@@ -19,7 +19,7 @@ import {
 import { len } from lists;
 
 # The span of a line's trailing space/tab run, given the bytes around its ending, or
-# `none` if the line has none. A single `\r` right before the boundary is part of a CRLF
+# `None` if the line has none. A single `\r` right before the boundary is part of a CRLF
 # (or lone-CR) ending, so the last content byte is the one before it.
 fn line_end_span(
     # The byte before the line ending.
@@ -37,13 +37,13 @@ fn line_end_span(
     let end = if (cr) { boundary - 1 } else { boundary };
     let last = if (cr) { prev2 } else { prev };
     if (end > line_start && (last == ' ' || last == '\t')) {
-        some(Span { start: ws_start, end })
+        Some(Span { start: ws_start, end })
     } else {
-        none
+        None
     }
 }
 
-# The byte `Span` of the first line's trailing space/tab run in `src` as `some(span)`, or `none` if
+# The byte `Span` of the first line's trailing space/tab run in `src` as `Some(span)`, or `None` if
 # no line has trailing whitespace. A single CR before a LF is part of a CRLF line ending, not
 # content. The locator for the parser's trailing-whitespace check.
 pub fn find_trailing_whitespace(src: str) -> Span? {
@@ -72,11 +72,11 @@ pub fn find_trailing_whitespace(src: str) -> Span? {
     // The final line may have no trailing '\n'; its boundary is the input length.
     line_end_span(prev, prev2, src.len(), ws_start, line_start)
 }.test({
-    // A clean line yields `none`.
-    assert(find_trailing_whitespace("") == none);
-    assert(find_trailing_whitespace("clean") == none);
-    assert(find_trailing_whitespace("a\nb\nc") == none);
-    assert(find_trailing_whitespace("a\n") == none); // a newline alone isn't trailing ws
+    // A clean line yields `None`.
+    assert(find_trailing_whitespace("") == None);
+    assert(find_trailing_whitespace("clean") == None);
+    assert(find_trailing_whitespace("a\nb\nc") == None);
+    assert(find_trailing_whitespace("a\n") == None); // a newline alone isn't trailing ws
 
     // A trailing space/tab at end of input spans the run.
     assert(find_trailing_whitespace("oops ")? == Span { start: 4, end: 5 });
@@ -89,7 +89,7 @@ pub fn find_trailing_whitespace(src: str) -> Span? {
     // A space before a CRLF is flagged (the CR is part of the ending); a clean
     // CRLF is not.
     assert(find_trailing_whitespace("crlf \r\nx")? == Span { start: 4, end: 5 });
-    assert(find_trailing_whitespace("crlf\r\nx") == none);
+    assert(find_trailing_whitespace("crlf\r\nx") == None);
 
     // A trailing space before a lone CR at EOF, and on a final otherwise-empty line.
     assert(find_trailing_whitespace("end \r")? == Span { start: 3, end: 4 });

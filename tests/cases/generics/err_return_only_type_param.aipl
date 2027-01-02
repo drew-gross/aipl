@@ -2,7 +2,7 @@
 # to say which type it is. Nothing around the first call does; the second is
 # told a type that breaks the parameter's bound.
 
-fn nothing<T: int>(s: str) -> T? { none }
+fn nothing<T: int>(s: str) -> T? { None }
 
 fn empty<T: any>() -> T[] { [] }
 

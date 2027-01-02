@@ -11,11 +11,11 @@ variant Shape = Circle(r: i64) | Rect(w: i64, h: i64 = 1) | Dot
 
 pub fn area(self: Shape) -> i64? {
     let Rect(w, h) = self.as_case::<Rect>()?;
-    some(w * h)
+    Some(w * h)
 }.test({
     assert(Rect(3, h=2).area()? == 6);
     assert(Rect(3).area()? == 3);
-    assert(Circle(1).area() == none);
+    assert(Circle(1).area() == None);
     assert(matches (Rect(1)) { Rect(..) });
     assert(!matches (Dot) { Rect(..) });
     assert([Circle(1), Rect(1), Dot, Rect(2, h=3)].collect_arms::<Rect>().len() == 2);

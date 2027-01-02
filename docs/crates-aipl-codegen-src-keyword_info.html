@@ -74,7 +74,7 @@
           </h3>
           <pre class="signature"><code>struct KeywordParam</code></pre>
 
-          <div class="doc"><p>A keyword parameter: what it is called, what it defaults to, and whether it was declared <code>k?: T</code>, whose call site passes a bare <code>T</code>. A supplied argument for such a parameter is wrapped in <code>some(..)</code> and an explicit <code>none</code> refused, so that by the time a call leaves the expansion the two spellings are the same call.</p></div>
+          <div class="doc"><p>A keyword parameter: what it is called, what it defaults to, and whether it was declared <code>k?: T</code>, whose call site passes a bare <code>T</code>. A supplied argument for such a parameter is wrapped in <code>Some(..)</code> and an explicit <code>None</code> refused, so that by the time a call leaves the expansion the two spellings are the same call.</p></div>
 
 
 
@@ -89,7 +89,7 @@
           </h3>
           <pre class="signature"><code>struct AnnotatedParam</code></pre>
 
-          <div class="doc"><p>A parameter's name and the annotation of the call-site binding that stands in for it when a later default reads it: the declared type, so that a bare literal argument flexes to a narrow width as it would in argument position (<code>fn f(a: u8, b: u8 = a)</code>, called <code>f(5)</code>). <code>none</code> where the type mentions a type variable, since which type that is is not known until monomorphization and the binding is left to infer.</p></div>
+          <div class="doc"><p>A parameter's name and the annotation of the call-site binding that stands in for it when a later default reads it: the declared type, so that a bare literal argument flexes to a narrow width as it would in argument position (<code>fn f(a: u8, b: u8 = a)</code>, called <code>f(5)</code>). <code>None</code> where the type mentions a type variable, since which type that is is not known until monomorphization and the binding is left to infer.</p></div>
 
 
 

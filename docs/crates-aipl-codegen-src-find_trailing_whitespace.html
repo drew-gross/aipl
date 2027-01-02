@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/find_trailing_whitespace.aipl</code></h1>
 
-      <div class="module-doc"><p>The parser's trailing-whitespace locator: the compiler calls this through the FFI (see <code>install_parser_hooks</code>) from <code>reject_trailing_whitespace</code> on every parse, and <code>aipl check</code> exercises it via the <code>.test</code> block below. It returns a <code>Span?</code> — an optional builtin <code>Span</code> returned over the FFI — locating the first offending run, or <code>none</code> when there is none; <code>aipl_str_iter_next</code> walks <code>src</code> byte-by-byte, so the offsets are byte offsets, matching the parser's error rendering.</p></div>
+      <div class="module-doc"><p>The parser's trailing-whitespace locator: the compiler calls this through the FFI (see <code>install_parser_hooks</code>) from <code>reject_trailing_whitespace</code> on every parse, and <code>aipl check</code> exercises it via the <code>.test</code> block below. It returns a <code>Span?</code> — an optional builtin <code>Span</code> returned over the FFI — locating the first offending run, or <code>None</code> when there is none; <code>aipl_str_iter_next</code> walks <code>src</code> byte-by-byte, so the offsets are byte offsets, matching the parser's error rendering.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn find_trailing_whitespace(src: str) -&#62; Span?</code></pre>
 
-          <div class="doc"><p>The byte <code>Span</code> of the first line's trailing space/tab run in <code>src</code> as <code>some(span)</code>, or <code>none</code> if no line has trailing whitespace. A single CR before a LF is part of a CRLF line ending, not content. The locator for the parser's trailing-whitespace check.</p></div>
+          <div class="doc"><p>The byte <code>Span</code> of the first line's trailing space/tab run in <code>src</code> as <code>Some(span)</code>, or <code>None</code> if no line has trailing whitespace. A single CR before a LF is part of a CRLF line ending, not content. The locator for the parser's trailing-whitespace check.</p></div>
 
 
 
@@ -57,7 +57,7 @@
     line_start: u64,
 ) -&#62; Span?</code></pre>
 
-          <div class="doc"><p>The span of a line's trailing space/tab run, given the bytes around its ending, or <code>none</code> if the line has none. A single <code>\r</code> right before the boundary is part of a CRLF (or lone-CR) ending, so the last content byte is the one before it.</p></div>
+          <div class="doc"><p>The span of a line's trailing space/tab run, given the bytes around its ending, or <code>None</code> if the line has none. A single <code>\r</code> right before the boundary is part of a CRLF (or lone-CR) ending, so the last content byte is the one before it.</p></div>
 
 
           <ul class="slots">

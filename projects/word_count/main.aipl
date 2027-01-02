@@ -144,11 +144,11 @@ fn parse_args(args: str[]) -> Invocation!str {
                 } else if (c == 'c') {
                     set bytes = true;
                 } else if (c == 'm') {
-                    return err(
+                    return Err(
                         "-m is not supported: nothing counts characters yet, use -c for bytes",
                     );
                 } else {
-                    return err(`unknown option -{c}`);
+                    return Err(`unknown option -{c}`);
                 };
             }
         } else {
@@ -156,7 +156,7 @@ fn parse_args(args: str[]) -> Invocation!str {
         };
     }
     let none_chosen = !lines && !words && !bytes;
-    ok(Invocation {
+    Ok(Invocation {
         columns: Columns {
             lines: lines || none_chosen,
             words: words || none_chosen,
@@ -178,9 +178,9 @@ fn parse_args(args: str[]) -> Invocation!str {
     assert(parse_args(["a", "-l", "-c"])? == Invocation { columns: lines_and_bytes, paths: ["a"] });
     // A lone `-` is not an option.
     assert(parse_args(["-"])? == Invocation { columns: all, paths: ["-"] });
-    assert(parse_args(["-x"]) == err("unknown option -x"));
-    assert(parse_args(["-lx"]) == err("unknown option -x"));
-    assert(parse_args(["-m"]) == err(
+    assert(parse_args(["-x"]) == Err("unknown option -x"));
+    assert(parse_args(["-lx"]) == Err("unknown option -x"));
+    assert(parse_args(["-m"]) == Err(
         "-m is not supported: nothing counts characters yet, use -c for bytes",
     ));
 })
@@ -193,12 +193,12 @@ fn count_files(paths: str[], columns: Columns) !prints !read_files -> i64 {
     mut status = 0;
     for (let path : paths) {
         match (read_file_to_string(path)) {
-            ok(contents) => {
+            Ok(contents) => {
                 let c = counts(contents);
                 print(row(c, columns, path));
                 set total = add(total, c);
             },
-            err(e) => {
+            Err(e) => {
                 print(`word_count: {path}: {e}`);
                 set status = 1;
             },
@@ -213,11 +213,11 @@ fn count_files(paths: str[], columns: Columns) !prints !read_files -> i64 {
 # option, for no file at all, or if a file could not be read.
 fn main(args: str[]) !prints !read_files -> i64 {
     match (parse_args(args)) {
-        err(e) => {
+        Err(e) => {
             print(`word_count: {e}`);
             1
         },
-        ok(invocation) => if (invocation.paths.is_empty()) {
+        Ok(invocation) => if (invocation.paths.is_empty()) {
             print("usage: word_count [-lwc] <file>...");
             1
         } else {

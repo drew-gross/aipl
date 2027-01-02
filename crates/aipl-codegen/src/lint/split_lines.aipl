@@ -12,13 +12,13 @@ import { is_empty } from lists;
 
 # The advice for the call `self`, when it splits a string on `"\n"`.
 pub fn split_lines(self: Call(callee, args, ..)) -> LintHit? {
-    let [receiver, separator] = args else { return none; };
+    let [receiver, separator] = args else { return None; };
     let Str(text) = separator.kind.as_case::<Str>()?;
-    if (callee != Builtin(Split) || text != "\n") { return none; };
-    some(LintHit {
+    if (callee != Builtin(Split) || text != "\n") { return None; };
+    Some(LintHit {
         named: [],
         tail: "a string split on its newlines",
-        replacement: some(Call(Builtin(Lines), [receiver], method_style=true).at(0..0)),
+        replacement: Some(Call(Builtin(Lines), [receiver], method_style=true).at(0..0)),
     })
 }.test({
     assert(lint_with_unfilled(

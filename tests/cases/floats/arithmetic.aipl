@@ -90,7 +90,7 @@ fn negate(x: F64) -> F64 { x.float_negate() }
 
 fn halve(x: F64) -> F64 { x / 2.0 }
 
-fn half_if_positive(x: F64) -> F64? { if (x > 0.0) { some(x / 2.0) } else { none } }
+fn half_if_positive(x: F64) -> F64? { if (x > 0.0) { Some(x / 2.0) } else { None } }
 
 fn is_above_half(x: F64) -> bool { halve(x) > 0.5 }
 
@@ -99,7 +99,7 @@ test({
     assert(negate(negate(2.5)).to_str().equal("2.5"));
     assert(halve(3.0).to_str().equal("1.5"));
     assert(half_if_positive(3.0)$to_str()?.equal("1.5"));
-    assert(half_if_positive(-3.0)$to_str().equal(none));
+    assert(half_if_positive(-3.0)$to_str().equal(None));
     assert(is_above_half(2.0));
     assert(!is_above_half(1.0));
 })

@@ -99,9 +99,9 @@ test({
 
     // A boxed *struct* accumulator folds the same way.
     fn nodes(xs: i64[]) -> Node {
-        mut n = Node { v: 0, next: none };
+        mut n = Node { v: 0, next: None };
         for (let x : xs) {
-            set n = Node { v: x, next: some(n) };
+            set n = Node { v: x, next: Some(n) };
         }
         n
     }

@@ -1,13 +1,13 @@
-# Indexing already yields an optional — `some(elem)` in bounds, `none` out of
-# bounds — so the empty case needs no special handling: `[][0]` is `none`.
+# Indexing already yields an optional — `Some(elem)` in bounds, `None` out of
+# bounds — so the empty case needs no special handling: `[][0]` is `None`.
 
 import { equal as == } from builtins;
 
-# The first element, or `none` if the array is empty.
+# The first element, or `None` if the array is empty.
 pub fn first<T: any>(self: T[]) -> T? { self[0] }.test({
     assert([1, 2, 3].first()? == 1);
     assert([7].first()? == 7);
     assert(first(["a", "b"])? == "a"); // free-call form
     // Empty: nothing to hand back.
-    assert([1, 2][..0].first() == none);
+    assert([1, 2][..0].first() == None);
 })

@@ -9,10 +9,10 @@ import { to_array, union } from sets;
 
 struct Holder { name: str, tags: #{str}? }
 
-fn pick(b: bool) -> #{i64}? { if (b) { some(#{1, 2, 3}) } else { none } }
+fn pick(b: bool) -> #{i64}? { if (b) { Some(#{1, 2, 3}) } else { None } }
 
 fn grow(s: #{i64}?) -> #{i64}? {
-    if (let some(inner) = s) { some(inner.union(#{9})) } else { none }
+    if (let Some(inner) = s) { Some(inner.union(#{9})) } else { None }
 }
 
 test({
@@ -29,16 +29,16 @@ test({
         let b = grow(a);
         print(`{a} {b} {pick(false)}`);
         print(`{b.value_or(#{}).len()} {a == b} {a == pick(true)}`);
-        let h = Holder { name: "h", tags: some(#{"x", "y"}) };
-        let g = Holder { ..h, tags: none };
+        let h = Holder { name: "h", tags: Some(#{"x", "y"}) };
+        let g = Holder { ..h, tags: None };
         print(`{h.tags.value_or(#{}).len()} {g.tags.value_or(#{}).len()}`);
         let many: #{i64}?[] = [pick(true), pick(false), grow(pick(true))];
         print(`{many.len()}`);
-        let o: #>{i64}? = some(#>{5, 9, 7});
+        let o: #>{i64}? = Some(#>{5, 9, 7});
         print(`{o.value_or(#>{}).to_array()}`);
     };
     assert(out == """
-        some({1, 2, 3}) some({1, 2, 3, 9}) none
+        Some({1, 2, 3}) Some({1, 2, 3, 9}) None
         4 false true
         2 0
         3

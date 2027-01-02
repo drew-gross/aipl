@@ -9,11 +9,11 @@ import { equal as ==, logical_and as &&, print } from builtins;
 struct Point { x: i64, y: i64, label: str }
 
 fn parse(valid: bool) -> Point!str {
-    if (valid) { ok(Point { x: 1, y: 2, label: "hi" }) } else { err("bad point") }
+    if (valid) { Ok(Point { x: 1, y: 2, label: "hi" }) } else { Err("bad point") }
 }.test({
     match (parse(true)) {
-        ok(p) => assert(p.x == 1 && p.y == 2 && p.label == "hi"),
-        err(..) => assert(false),
+        Ok(p) => assert(p.x == 1 && p.y == 2 && p.label == "hi"),
+        Err(..) => assert(false),
     };
     assert(parse(false)!? == "bad point");
 })
@@ -29,12 +29,12 @@ test({
         },
     } {
         match (parse(true)) {
-            ok(p) => print(`{p.x},{p.y},{p.label}`),
-            err(e) => print(`err: {e}`),
+            Ok(p) => print(`{p.x},{p.y},{p.label}`),
+            Err(e) => print(`err: {e}`),
         };
         match (parse(false)) {
-            ok(..) => print("ok"),
-            err(e) => print(`err: {e}`),
+            Ok(..) => print("ok"),
+            Err(e) => print(`err: {e}`),
         };
     };
     assert(out == """

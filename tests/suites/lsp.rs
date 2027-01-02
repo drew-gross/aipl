@@ -1021,11 +1021,11 @@ fn a_type_name_goes_to_its_declaration() {
                   \n\
                   variant Shape = Circle(i64) | Square(i64)\n\
                   \n\
-                  fn make(pair: Pair, shapes: Shape[]) -> Pair? { none }\n\
+                  fn make(pair: Pair, shapes: Shape[]) -> Pair? { None }\n\
                   \n\
                   fn local() -> Shape? {\n\
-                  \u{20}   let held: Pair? = none; #[allow]\n\
-                  \u{20}   none\n\
+                  \u{20}   let held: Pair? = None; #[allow]\n\
+                  \u{20}   None\n\
                   }\n";
     let workspace = Workspace::new("type-names", &[("main.aipl", source)]);
     let mut server = opened(&workspace, "main.aipl");
@@ -1190,7 +1190,7 @@ fn hover_documents_every_kind_of_builtin() {
         hover["contents"]["value"],
         json!(
             "```aipl\npub fn first<T: any>(self: T[]) -> T?\n```\n\nbuiltin\n\n\
-             The first element, or `none` if the array is empty."
+             The first element, or `None` if the array is empty."
         ),
         "an AIPL-implemented builtin shows its own file's signature and docs"
     );

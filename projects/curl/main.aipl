@@ -20,11 +20,11 @@ fn seconds(self: str) -> u64!str {
     let wait: u64? = self.int_parse();
     wait.value_or_err(`not a number of seconds: {self}`)
 }.test({
-    assert(seconds("5") == ok(5));
-    assert(seconds("0") == ok(0));
-    assert(seconds("five") == err("not a number of seconds: five"));
-    assert(seconds("-1") == err("not a number of seconds: -1"));
-    assert(seconds("") == err("not a number of seconds: "));
+    assert(seconds("5") == Ok(5));
+    assert(seconds("0") == Ok(0));
+    assert(seconds("five") == Err("not a number of seconds: five"));
+    assert(seconds("-1") == Err("not a number of seconds: -1"));
+    assert(seconds("") == Err("not a number of seconds: "));
 })
 
 # The invocation `args` spell: one URL, with `-i` to include the response's status and
@@ -43,15 +43,15 @@ fn parse_args(args: str[]) -> Invocation!str {
         } else if (arg == "-t") {
             set waiting_for_seconds = true;
         } else if (arg.starts_with('-') && arg.len() > 1) {
-            return err(`unknown option {arg}`);
+            return Err(`unknown option {arg}`);
         } else {
             set url.push(arg);
         };
     }
-    if (waiting_for_seconds) { return err("-t needs a number of seconds"); };
-    if (url.len() > 1) { return err("more than one URL given"); };
-    let some(address) = url.first() else { return err("no URL given"); };
-    ok(Invocation { url: address, include_headers, timeout_seconds })
+    if (waiting_for_seconds) { return Err("-t needs a number of seconds"); };
+    if (url.len() > 1) { return Err("more than one URL given"); };
+    let Some(address) = url.first() else { return Err("no URL given"); };
+    Ok(Invocation { url: address, include_headers, timeout_seconds })
 }.test({
     let plain = Invocation { url: "http://a.test/", include_headers: false, timeout_seconds: 30 };
     assert(parse_args(["http://a.test/"])? == plain);
@@ -60,11 +60,11 @@ fn parse_args(args: str[]) -> Invocation!str {
         ..plain,
         timeout_seconds: 5,
     });
-    assert(parse_args([]) == err("no URL given"));
-    assert(parse_args(["a", "b"]) == err("more than one URL given"));
-    assert(parse_args(["-x", "a"]) == err("unknown option -x"));
-    assert(parse_args(["a", "-t"]) == err("-t needs a number of seconds"));
-    assert(parse_args(["a", "-t", "soon"]) == err("not a number of seconds: soon"));
+    assert(parse_args([]) == Err("no URL given"));
+    assert(parse_args(["a", "b"]) == Err("more than one URL given"));
+    assert(parse_args(["-x", "a"]) == Err("unknown option -x"));
+    assert(parse_args(["a", "-t"]) == Err("-t needs a number of seconds"));
+    assert(parse_args(["a", "-t", "soon"]) == Err("not a number of seconds: soon"));
 })
 
 # What is printed for `response`: with `include_headers`, the status and then a line per
@@ -91,19 +91,19 @@ fn show_header(self: HttpHeader) -> str { `{self.name}: {self.value}` }
 # line or when no response came.
 fn main(args: str[]) !prints !http_get -> i64 {
     match (parse_args(args)) {
-        err(e) => {
+        Err(e) => {
             print(`curl: {e}`);
             print("usage: curl [-i] [-t <seconds>] <url>");
             1
         },
-        ok(invocation) => match (invocation.url.http_get(
+        Ok(invocation) => match (invocation.url.http_get(
             timeout_seconds=invocation.timeout_seconds,
         )) {
-            err(e) => {
+            Err(e) => {
                 print(`curl: {e}`);
                 1
             },
-            ok(response) => {
+            Ok(response) => {
                 put(response.render(invocation.include_headers));
                 0
             },

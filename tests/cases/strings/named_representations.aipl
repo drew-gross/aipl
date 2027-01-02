@@ -64,7 +64,7 @@ fn round_trips(s: str) -> bool { heap_str(s) == s }.benchmark({
     // no inline form at all, and the optional says so rather than quietly handing
     // back the representation the content already had. That silent substitution is
     // the failure the whole family exists to rule out.
-    assert(inline_str("twenty-three bytes long") == none);
+    assert(inline_str("twenty-three bytes long") == None);
 
     // `rope_str` builds its node even where a template would hand the other operand
     // straight back, which is what lets it promise the representation at all.

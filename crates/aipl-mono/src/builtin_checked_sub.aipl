@@ -1,6 +1,6 @@
 import { equal as ==, saturating_sub, wrapping_sub } from builtins;
 
-# `some(a - b)` when the difference fits in the type, and `none` when it does not: below zero for an
+# `Some(a - b)` when the difference fits in the type, and `None` when it does not: below zero for an
 # unsigned type, or past either end of a signed one. It is the third answer to overflow beside
 # `wrapping_sub` (wraps) and `saturating_sub` (stops at the end of the range).
 #
@@ -9,7 +9,7 @@ import { equal as ==, saturating_sub, wrapping_sub } from builtins;
 # inside the range and saturates to the end of it, and those are never the same value.
 pub fn checked_sub<T: int>(self: T, b: T) -> T? {
     let wrapped = wrapping_sub(self, b);
-    if (wrapped == saturating_sub(self, b)) { some(wrapped) } else { none }
+    if (wrapped == saturating_sub(self, b)) { Some(wrapped) } else { None }
 }.test({
     assert(checked_sub(5, 3)? == 2);
     assert(checked_sub(3, 5)? == -2);
@@ -17,18 +17,18 @@ pub fn checked_sub<T: int>(self: T, b: T) -> T? {
 
     // The ends of `i64`.
     assert(checked_sub(-9223372036854775807, 1)? == -9223372036854775808);
-    assert(checked_sub(-9223372036854775808, 1) == none);
-    assert(checked_sub(9223372036854775807, -1) == none);
-    assert(checked_sub(0, -9223372036854775808) == none);
+    assert(checked_sub(-9223372036854775808, 1) == None);
+    assert(checked_sub(9223372036854775807, -1) == None);
+    assert(checked_sub(0, -9223372036854775808) == None);
 
     // An unsigned type has no negative answer.
     let three: u8 = 3;
     let five: u8 = 5;
     assert(checked_sub(five, three)? == 2);
-    assert(checked_sub(three, five) == none);
+    assert(checked_sub(three, five) == None);
     assert(checked_sub(three, three)? == 0);
     let low: i8 = -100;
     let high: i8 = 100;
-    assert(checked_sub(low, high) == none);
-    assert(checked_sub(high, low) == none);
+    assert(checked_sub(low, high) == None);
+    assert(checked_sub(high, low) == None);
 })

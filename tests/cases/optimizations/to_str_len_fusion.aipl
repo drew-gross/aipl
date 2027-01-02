@@ -46,7 +46,7 @@ test({
 
     // A `char[]` keeps its array-bracket rendering rather than a `str`'s, so
     // this measure is a walk over the elements, not one length field.
-    assert(`{['a', 'b'].to_str().len()} {some(5).to_str().len()}` == "10 7");
+    assert(`{['a', 'b'].to_str().len()} {Some(5).to_str().len()}` == "10 7");
     // The built rendering and its own length agree with the measured one.
     assert(`{built_then_measured(12345)} {digits(12345)}` == "12345 5 5");
     // The fused builtin is importable too, and answers the same as the chain.

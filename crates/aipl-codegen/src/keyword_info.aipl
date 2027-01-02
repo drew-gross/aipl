@@ -100,13 +100,13 @@ pub fn mentions_type_variable(self: SuperType, variables: #{str}) -> bool {
 
 # A keyword parameter: what it is called, what it defaults to, and whether it was declared `k?: T`,
 # whose call site passes a bare `T`. A supplied argument for such a parameter is wrapped in
-# `some(..)` and an explicit `none` refused, so that by the time a call leaves the expansion the two
+# `Some(..)` and an explicit `None` refused, so that by the time a call leaves the expansion the two
 # spellings are the same call.
 pub struct KeywordParam { name: str, default: Expr, implicit_some: bool }
 
 # A parameter's name and the annotation of the call-site binding that stands in for it when a later
 # default reads it: the declared type, so that a bare literal argument flexes to a narrow width as
-# it would in argument position (`fn f(a: u8, b: u8 = a)`, called `f(5)`). `none` where the type
+# it would in argument position (`fn f(a: u8, b: u8 = a)`, called `f(5)`). `None` where the type
 # mentions a type variable, since which type that is is not known until monomorphization and the
 # binding is left to infer.
 pub struct AnnotatedParam { name: str, annotation: SuperType? }
@@ -125,8 +125,8 @@ pub fn keyword_info(self: Param[], type_vars: TypeParam[]) -> KeywordInfo {
         positional: self.filter(|param| !param.default.is_some())$synthesized_name(),
         keywords: self
             .map(|param| {
-                let some(default) = param.default else { return none; };
-                some(KeywordParam {
+                let Some(default) = param.default else { return None; };
+                Some(KeywordParam {
                     name: param.synthesized_name(),
                     default,
                     implicit_some: param.implicit_some,
@@ -136,9 +136,9 @@ pub fn keyword_info(self: Param[], type_vars: TypeParam[]) -> KeywordInfo {
         params: self.map(|param| AnnotatedParam {
             name: param.synthesized_name(),
             annotation: if (param.ty.mentions_type_variable(variables)) {
-                none
+                None
             } else {
-                some(param.ty)
+                Some(param.ty)
             },
         }),
     }
@@ -151,21 +151,21 @@ pub fn keyword_info(self: Param[], type_vars: TypeParam[]) -> KeywordInfo {
         default,
         implicit_some: false,
     }
-    let plain = param("a", Primitive(I64), none);
-    let keyword = param("k", Primitive(I64), some(num(3)));
-    let generic = param("v", TypeVar("T"), none);
+    let plain = param("a", Primitive(I64), None);
+    let keyword = param("k", Primitive(I64), Some(num(3)));
+    let generic = param("v", TypeVar("T"), None);
 
     assert([plain, keyword].keyword_info([]) == KeywordInfo {
         positional: ["a"],
         keywords: [KeywordParam { name: "k", default: num(3), implicit_some: false }],
         params: [
-            AnnotatedParam { name: "a", annotation: some(Primitive(I64)) },
-            AnnotatedParam { name: "k", annotation: some(Primitive(I64)) },
+            AnnotatedParam { name: "a", annotation: Some(Primitive(I64)) },
+            AnnotatedParam { name: "k", annotation: Some(Primitive(I64)) },
         ],
     });
     // A type that mentions a type variable has no annotation to give the binding.
-    assert([generic].keyword_info([]).params == [AnnotatedParam { name: "v", annotation: none }]);
-    // `k?: T` is told apart from `k: T? = none` by its flag.
+    assert([generic].keyword_info([]).params == [AnnotatedParam { name: "v", annotation: None }]);
+    // `k?: T` is told apart from `k: T? = None` by its flag.
     assert([Param { ..keyword, implicit_some: true }].keyword_info([]).keywords$implicit_some == [
         true,
     ]);
@@ -178,7 +178,7 @@ pub fn keyword_info(self: Param[], type_vars: TypeParam[]) -> KeywordInfo {
 # their files are files of the program, and are registered with the rest. Only a builtin that
 # declares a default has anything to look up, so an all-positional one is left out.
 pub fn builtin_keyword_infos(signatures: str) -> #{str: KeywordInfo}!ParseFailure {
-    ok(
+    Ok(
         aipl_parse_file(signatures)?.program.items
             .collect_arms::<LoweredFn>()
             .filter(|LoweredFn(function)| function.sig.params.keywords.is_nonempty())

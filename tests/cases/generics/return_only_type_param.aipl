@@ -6,7 +6,7 @@
 
 import { equal as ==, print, value_or } from builtins;
 
-fn nothing<T: int>(s: str) -> T? { none }
+fn nothing<T: int>(s: str) -> T? { None }
 
 fn empty<T: any>() -> T[] { [] }
 
@@ -32,7 +32,7 @@ test({
         print(`{takes_u8(nothing("y").value_or(4))}`);
     };
     assert(out == """
-        none
+        None
         []
         7
         4

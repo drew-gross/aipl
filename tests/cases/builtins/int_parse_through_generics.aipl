@@ -15,7 +15,7 @@ fn takes_u8(n: u8) -> u8 { n }
 fn or_default<T: any>(self: T?, fallback: T) -> T { self.value_or(fallback) }
 
 fn seed(text: str) -> u64!str {
-    ok(takes_u64(text.int_parse().value_or_err(`not a seed: {text}`)?))
+    Ok(takes_u64(text.int_parse().value_or_err(`not a seed: {text}`)?))
 }
 
 test({
@@ -38,7 +38,7 @@ test({
         );
     };
     assert(out == """
-        ok(18446744073709551615) err("not a seed: x")
+        Ok(18446744073709551615) Err("not a seed: x")
         18446744073709551615
         255 7
         255 9

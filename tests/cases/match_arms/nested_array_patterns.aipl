@@ -37,9 +37,9 @@ fn kind(slots: Slot[]) -> str {
 // filled or it wasn't" wants.
 fn pick(xs: i64?[]) -> i64 {
     match (xs) {
-        [some(a), none] => a,
-        [none, some(b)] => b,
-        [some(a), some(b)] => a + b,
+        [Some(a), None] => a,
+        [None, Some(b)] => b,
+        [Some(a), Some(b)] => a + b,
         _ => 0,
     }
 }
@@ -84,10 +84,10 @@ test({
         print(kind([Sub(3), Sub(4)]));
         print(kind([Tok("x")]));
 
-        print(pick([some(7), none]).to_str());
-        print(pick([none, some(9)]).to_str());
-        print(pick([some(1), some(2)]).to_str());
-        print(pick([none, none]).to_str());
+        print(pick([Some(7), None]).to_str());
+        print(pick([None, Some(9)]).to_str());
+        print(pick([Some(1), Some(2)]).to_str());
+        print(pick([None, None]).to_str());
 
         print(named([Tok("w"), Tok(":"), Sub(5), Tok(";")]));
         print(named([Sub(0)]));

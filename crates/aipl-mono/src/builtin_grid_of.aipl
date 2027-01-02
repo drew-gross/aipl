@@ -18,8 +18,8 @@ pub fn grid_of<T: any>(
     assert(grid == grid_from(3, ["x", "x", "x", "x", "x", "x"]));
     assert(grid.grid_get(1, 2)? == "x");
     // Off the grid, as in any grid.
-    assert(grid.grid_get(2, 0) == none);
-    assert(grid.grid_get(0, 3) == none);
+    assert(grid.grid_get(2, 0) == None);
+    assert(grid.grid_get(0, 3) == None);
     // Without cells, whatever the other side is.
     assert(grid_of(0, 5, 1) == grid_from(0, []));
     assert(grid_of(4, 0, 1) == grid_from(4, []));

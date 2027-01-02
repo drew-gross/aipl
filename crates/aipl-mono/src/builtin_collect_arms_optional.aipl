@@ -3,18 +3,18 @@ import { as_case, equal as == } from builtins;
 # What the tests collect from.
 variant Shape = Circle(i64) | Square(i64) | Dot
 
-# `self` if what it carries is the case `arm`, and otherwise `none`.
+# `self` if what it carries is the case `arm`, and otherwise `None`.
 #
 # The form of `collect_arms` for an optional receiver. The checker types a call of `collect_arms`
 # and
 # emits this builtin for it, so no file names it but this one's own tests.
 pub fn collect_arms_optional<V: variant, A: arm of V>(self: V?) -> A? {
     match (self) {
-        some(x) => x.as_case::<A>(),
-        none => none,
+        Some(x) => x.as_case::<A>(),
+        None => None,
     }
 }.test({
-    assert(some(Circle(1)).collect_arms_optional::<Circle>()? == Circle(1));
-    assert(some(Dot).collect_arms_optional::<Circle>() == none);
-    assert(none.collect_arms_optional::<Dot>() == none);
+    assert(Some(Circle(1)).collect_arms_optional::<Circle>()? == Circle(1));
+    assert(Some(Dot).collect_arms_optional::<Circle>() == None);
+    assert(None.collect_arms_optional::<Dot>() == None);
 })

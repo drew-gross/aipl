@@ -47,12 +47,12 @@ test({
         print(`{["pear", "apple", "fig"].sort().first()} {"hello".sort().last()}`);
     };
     assert(out == """
-        none none 0
-        some(4) some(4) 1
-        some(2) some(2) 2
-        some(1) some(9) 7
-        some(-3) some(6) 4
-        some("apple") some('o')
+        None None 0
+        Some(4) Some(4) 1
+        Some(2) Some(2) 2
+        Some(1) Some(9) 7
+        Some(-3) Some(6) 4
+        Some("apple") Some('o')
 
     """);
 })

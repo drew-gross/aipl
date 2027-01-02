@@ -1,5 +1,5 @@
 # `to_digit` maps an ASCII decimal digit '0'..'9' to its 0..9 value (`c - '0'`)
-# and yields `none` for any other char — including the chars just outside the
+# and yields `None` for any other char — including the chars just outside the
 # digit range, '/' (47) and ':' (58). It's a codegen intrinsic returning an
 # `i64?`.
 
@@ -9,10 +9,10 @@ test({
     assert('0'.to_digit()? == 0);
     assert('8'.to_digit()? == 8);
     assert('9'.to_digit()? == 9);
-    assert('/'.to_digit() == none); // one below '0'
-    assert(':'.to_digit() == none); // one above '9'
-    assert('a'.to_digit() == none);
-    assert(' '.to_digit() == none);
+    assert('/'.to_digit() == None); // one below '0'
+    assert(':'.to_digit() == None); // one above '9'
+    assert('a'.to_digit() == None);
+    assert(' '.to_digit() == None);
     // The value extracts through the optional like any other `i64?`.
     assert('7'.to_digit()? == 7);
 })

@@ -156,7 +156,7 @@
 
             </li>
 
-            <li><code>written: WrittenNames? = none</code>
+            <li><code>written: WrittenNames? = None</code>
 
               <div class="doc"><p>The names a destructuring spells and where, for the language server.</p></div>
 
@@ -168,7 +168,7 @@
 
             </li>
 
-            <li><code>doc: str? = none</code>
+            <li><code>doc: str? = None</code>
 
               <div class="doc"><p>The <code># ..</code> lines written above the parameter.</p></div>
 
@@ -452,7 +452,7 @@
           </h3>
           <pre class="signature"><code>pub fn tested(self: Visibility) -&#62; str?</code></pre>
 
-          <div class="doc"><p>The function whose test, helper or benchmark this is, or <code>none</code> for any other function.</p></div>
+          <div class="doc"><p>The function whose test, helper or benchmark this is, or <code>None</code> for any other function.</p></div>
 
 
 
@@ -498,9 +498,9 @@
 
             </li>
 
-            <li><code>attribute: Span? = none</code>
+            <li><code>attribute: Span? = None</code>
 
-              <div class="doc"><p>For the function a <code>.test</code> or <code>.benchmark</code> block is: where the attribute is written, from its <code>.</code> (the <code>test</code> or <code>benchmark</code> of a top-level block) through the <code>)</code> that closes it. <code>none</code> for every other function.</p></div>
+              <div class="doc"><p>For the function a <code>.test</code> or <code>.benchmark</code> block is: where the attribute is written, from its <code>.</code> (the <code>test</code> or <code>benchmark</code> of a top-level block) through the <code>)</code> that closes it. <code>None</code> for every other function.</p></div>
 
             </li>
 
@@ -535,13 +535,13 @@
 
             </li>
 
-            <li><code>test_extent: Span? = none</code>
+            <li><code>test_extent: Span? = None</code>
 
               <div class="doc"><p>Where the <code>.test</code> attribute is written, from its <code>.</code> through its closing <code>)</code>.</p></div>
 
             </li>
 
-            <li><code>benchmark: BenchmarkBlock? = none</code>
+            <li><code>benchmark: BenchmarkBlock? = None</code>
 
               <div class="doc"><p>The <code>.benchmark({ .. })</code> attribute.</p></div>
 
@@ -757,7 +757,7 @@
 
             </li>
 
-            <li><code>embedded: Embedding? = none</code>
+            <li><code>embedded: Embedding? = None</code>
 
               <div class="doc"><p>The file an <code>embed</code> names. Last so a declaration built before it decodes as the plain constant it was.</p></div>
 
@@ -932,7 +932,7 @@
 
             <li><code>doc: str?</code>
 
-              <div class="doc"><p>The file's own documentation — the <code># ..</code> block at the top that a blank line detaches from whatever follows, so it documents no declaration. <code>none</code> for a file that opens with anything else, and for every program a pass builds or the loader flattens, neither of which is one file.</p></div>
+              <div class="doc"><p>The file's own documentation — the <code># ..</code> block at the top that a blank line detaches from whatever follows, so it documents no declaration. <code>None</code> for a file that opens with anything else, and for every program a pass builds or the loader flattens, neither of which is one file.</p></div>
 
             </li>
 

@@ -4,8 +4,8 @@ import { parse } from builtins;
 
 fn main() -> i64 {
     match (parse("1")) {
-        ok(..) => 0,
-        err(..) => 1,
+        Ok(..) => 0,
+        Err(..) => 1,
     }
 }
 --- check --compile ---

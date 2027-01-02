@@ -7,11 +7,11 @@ import { equal as ==, wrapping_add as + } from builtins;
 
 struct Parts { n: i64 }
 
-fn split<A: any>(xs: A[]) -> (Parts, A[])!str { ok((Parts { n: 1 }, xs)) }
+fn split<A: any>(xs: A[]) -> (Parts, A[])!str { Ok((Parts { n: 1 }, xs)) }
 
 fn rest_of<A: any>(xs: A[]) -> (i64, A[])!str {
     let (Parts { n }, rest) = split(xs)?;
-    ok((n + 1, rest))
+    Ok((n + 1, rest))
 }
 
 test({

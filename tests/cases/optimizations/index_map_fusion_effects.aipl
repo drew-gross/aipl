@@ -68,9 +68,9 @@ test({
     };
     assert(out == """
         source
-        some(6)
+        Some(6)
         index
-        some(4)
+        Some(4)
         30
         3
 

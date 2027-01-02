@@ -108,12 +108,12 @@ test({
     assert(owned(150).len().to_str() == "51");
     assert(spelled_out(150).len().to_str() == "51");
     // The fused chain and the hand-written call agree element for element.
-    assert(borrowed(xs, 199)[0].to_str() == "some(398)");
-    assert(owned(199)[0].to_str() == "some(398)");
-    assert(spelled_out(199)[0].to_str() == "some(398)");
+    assert(borrowed(xs, 199)[0].to_str() == "Some(398)");
+    assert(owned(199)[0].to_str() == "Some(398)");
+    assert(spelled_out(199)[0].to_str() == "Some(398)");
     // The composite-element chain, where the intermediate array is the cost.
     assert(points(1).len().to_str() == "100");
-    assert(points(1)[0].to_str() == "some(2)");
+    assert(points(1)[0].to_str() == "Some(2)");
 })
 --- report ---
 allocations       15

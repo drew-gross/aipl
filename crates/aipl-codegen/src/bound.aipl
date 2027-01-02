@@ -14,17 +14,17 @@ import { equal as == } from builtins;
 # the same list.
 pub variant Bound = Any | Ord | Int | Variant | Cases | Effects | Arm(of: str) | Collection(of: str)
 
-# The bound a keyword names, or `none` when it names none of them. The
+# The bound a keyword names, or `None` when it names none of them. The
 # `variant` bound has a keyword of its own in the grammar and so never reaches
 # here.
 pub fn bound_from_name(name: str) -> Bound? {
     match (name) {
-        "any" => some(Any),
-        "ord" => some(Ord),
-        "int" => some(Int),
-        "cases" => some(Cases),
-        "effects" => some(Effects),
-        _ => none,
+        "any" => Some(Any),
+        "ord" => Some(Ord),
+        "int" => Some(Int),
+        "cases" => Some(Cases),
+        "effects" => Some(Effects),
+        _ => None,
     }
 }.test({
     assert(bound_from_name("any")? == Any);
@@ -32,11 +32,11 @@ pub fn bound_from_name(name: str) -> Bound? {
     assert(bound_from_name("int")? == Int);
     assert(bound_from_name("cases")? == Cases);
     assert(bound_from_name("effects")? == Effects);
-    assert(bound_from_name("eq") == none);
+    assert(bound_from_name("eq") == None);
 
     // `variant` is its own keyword in type-parameter position, so it is not a
     // bound *name* — the grammar tells the two apart before this is asked.
-    assert(bound_from_name("variant") == none);
+    assert(bound_from_name("variant") == None);
 })
 
 pub fn show_bound(self: Bound) -> str {

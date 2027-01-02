@@ -1,5 +1,5 @@
-# `map` over an optional: the one value there may be is mapped, and `none`
-# stays `none` — `some(v)` becomes `some(f(v))`, with the result an optional of
+# `map` over an optional: the one value there may be is mapped, and `None`
+# stays `None` — `Some(v)` becomes `Some(f(v))`, with the result an optional of
 # the lambda's type. The same `map` as an array's, dispatched on the receiver.
 
 import { equal as ==, print, to_str, value_or, wrapping_add as + } from builtins;
@@ -19,8 +19,8 @@ test({
             set out = `{out}{text}`;
         },
     } {
-        let three: i64? = some(3);
-        let absent: i64? = none;
+        let three: i64? = Some(3);
+        let absent: i64? = None;
 
         // A lambda, and a named function.
         print(describe(three.map(|n| n + 1)));
@@ -37,7 +37,7 @@ test({
 
         // Chains: the result is an optional, so it maps again and unwraps as one.
         print(three.map(double).map(double).value_or(0).to_str());
-        print((absent.map(double) == none).to_str());
+        print((absent.map(double) == None).to_str());
     };
     assert(out == """
         some(4)

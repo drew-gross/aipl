@@ -94,7 +94,7 @@ fn diagnosed_in(self: RefinementFault, files: LoadedFile[]) -> Diagnostic {
         .contains(self.name));
     Diagnostic {
         message: self.message,
-        span: some(self.span),
+        span: Some(self.span),
         file: declaring.map(|LoadedFile { path, source }| file_source(path, source)),
     }
 }
@@ -107,9 +107,9 @@ fn keyword_diagnosed_in(self: Refusal, files: LoadedFile[]) -> Diagnostic {
     let declaring = files.find_if(|file| file.id == self.owner.mangled_file_id().value_or(root_id));
     Diagnostic {
         message: self.message,
-        span: if (self.span == 0..0) { none } else { some(self.span) },
+        span: if (self.span == 0..0) { None } else { Some(self.span) },
         file: if (self.span == 0..0) {
-            none
+            None
         } else {
             declaring.map(|LoadedFile { path, source }| file_source(path, source))
         },
@@ -123,7 +123,7 @@ fn generic_diagnosed_in(self: GenericFault, files: LoadedFile[]) -> Diagnostic {
     let declaring = files.find_if(|file| file.id == self.owner.mangled_file_id().value_or(root_id));
     Diagnostic {
         message: self.message,
-        span: some(self.span),
+        span: Some(self.span),
         file: declaring.map(|LoadedFile { path, source }| file_source(path, source)),
     }
 }
@@ -151,9 +151,9 @@ pub fn load_program(
     project_root: str?,
     builtin_dir: str,
 ) !read_files -> LoadedProgram!Diagnostic[] {
-    loaded(roots, root, project_root, builtin_dir, none)
+    loaded(roots, root, project_root, builtin_dir, None)
 }.test({
-    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+    shim read_files { read_file_to_string = |path| Err(`unexpected read of {path}`) } {
         // A literal constant is spliced into each use, a computed one becomes a function that
         // each use calls, and the declarations are gone.
         let LoadedProgram { items, constant_uses } = load_program(
@@ -164,7 +164,7 @@ pub fn load_program(
                 ),
             ],
             "./main.aipl",
-            none,
+            None,
             "/builtins",
         )?;
         // The builtin types come first in every program, ahead of the program's own items.
@@ -181,7 +181,7 @@ pub fn load_program(
     };
 
     // A character class, `"..".to_set()`, is a literal too: spliced, not computed.
-    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+    shim read_files { read_file_to_string = |path| Err(`unexpected read of {path}`) } {
         let LoadedProgram { items, constant_uses } = load_program(
             [
                 Text(
@@ -190,7 +190,7 @@ pub fn load_program(
                 ),
             ],
             "./main.aipl",
-            none,
+            None,
             "/builtins",
         )?;
         assert(items.drop_n(8).len() == 1);
@@ -199,35 +199,35 @@ pub fn load_program(
 
     // A named refinement is its target wherever it is written, and its declaration is gone; one
     // that breaks the rules is a problem in the file that declares it.
-    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+    shim read_files { read_file_to_string = |path| Err(`unexpected read of {path}`) } {
         let LoadedProgram { items } = load_program(
             [Text("./main.aipl", "variant V = A | B variant W = V without B fn f(x: W) { }")],
             "./main.aipl",
-            none,
+            None,
             "/builtins",
         )?;
         assert(items.drop_n(8)$show_item() == ["variant V(A | B)", "fn f(x: V without B) = ()"]);
         let refused = load_program(
             [Text("./main.aipl", "variant V = A | B variant W = V without Z")],
             "./main.aipl",
-            none,
+            None,
             "/builtins",
         );
         assert(
-            refused.map_ok(|loaded| loaded.items.len()).map_err(|found| found$message) == err([
+            refused.map_ok(|loaded| loaded.items.len()).map_err(|found| found$message) == Err([
                 `"W" leaves out "Z", but V has no such case`,
             ]),
         );
         assert(
             refused
                 .map_ok(|loaded| loaded.items.len())
-                .map_err(|found| found$file.collect_some()$label) == err(["./main.aipl"]),
+                .map_err(|found| found$file.collect_some()$label) == Err(["./main.aipl"]),
         );
     };
 
     // A spread that is not first, or several, or into an undeclared struct, is a problem in the
     // file that wrote the literal.
-    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+    shim read_files { read_file_to_string = |path| Err(`unexpected read of {path}`) } {
         let refused = load_program(
             [
                 Text(
@@ -236,18 +236,18 @@ pub fn load_program(
                 ),
             ],
             "./main.aipl",
-            none,
+            None,
             "/builtins",
         );
         assert(
-            refused.map_ok(|loaded| loaded.items.len()).map_err(|found| found$message) == err([
+            refused.map_ok(|loaded| loaded.items.len()).map_err(|found| found$message) == Err([
                 `a ".." spread must come first in a struct literal, before the fields that override it`,
             ]),
         );
     };
 
     // The source map names where each name a file wrote was, and what it meant.
-    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+    shim read_files { read_file_to_string = |path| Err(`unexpected read of {path}`) } {
         let LoadedProgram { sources, root_index } = load_program(
             [
                 Text(
@@ -257,7 +257,7 @@ pub fn load_program(
                 Text("./b.aipl", "pub fn b() { } pub struct K { x: i64 }"),
             ],
             "./main.aipl",
-            some("/p"),
+            Some("/p"),
             "/builtins",
         )?;
         let main = sources[root_index]?;
@@ -284,7 +284,7 @@ pub fn load_program(
     };
 
     // Files are put together in the order of their paths, and each keeps its tests.
-    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+    shim read_files { read_file_to_string = |path| Err(`unexpected read of {path}`) } {
         let LoadedProgram { items } = load_program(
             [
                 Text(
@@ -295,7 +295,7 @@ pub fn load_program(
                 Text("./a/inner.aipl", "pub fn a() { }"),
             ],
             "./main.aipl",
-            some("/p"),
+            Some("/p"),
             "/builtins",
         )?;
         // What a file defines is named after its id, so each name is the same whatever else loaded.
@@ -312,7 +312,7 @@ pub fn load_program(
 
     // A generic written as an annotation is the named type of its instance, declared ahead of the
     // program's items, and the generic itself stays as it was.
-    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+    shim read_files { read_file_to_string = |path| Err(`unexpected read of {path}`) } {
         let loaded = load_program(
             [
                 Text(
@@ -321,7 +321,7 @@ pub fn load_program(
                 ),
             ],
             "./main.aipl",
-            none,
+            None,
             "/builtins",
         )?;
         let shown = loaded.items$show_item();
@@ -343,7 +343,7 @@ pub fn load_program(
     };
 
     // A generic that cannot be instantiated is a problem in the file of the declaration that wrote it.
-    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+    shim read_files { read_file_to_string = |path| Err(`unexpected read of {path}`) } {
         assert(
             load_program(
                 [
@@ -353,11 +353,11 @@ pub fn load_program(
                     ),
                 ],
                 "./main.aipl",
-                none,
+                None,
                 "/builtins",
             )
                 .map_ok(|loaded| loaded.items.len())
-                .map_err(|found| found$message) == err([
+                .map_err(|found| found$message) == Err([
                 `struct "Sorted": type parameter "T" requires bound "ord", but it was given type "P"`,
             ]),
         );
@@ -365,11 +365,11 @@ pub fn load_program(
             load_program(
                 [Text("./main.aipl", "struct Box<T: any> { value: T } fn f(b: Box<i64, i64>) { }")],
                 "./main.aipl",
-                none,
+                None,
                 "/builtins",
             )
                 .map_ok(|loaded| loaded.items.len())
-                .map_err(|found| found$message) == err([
+                .map_err(|found| found$message) == Err([
                 `generic type "Box" expects 1 type argument(s), got 2`,
             ]),
         );
@@ -377,11 +377,11 @@ pub fn load_program(
             load_program(
                 [Text("./main.aipl", "fn f(b: Nope<i64>) { }")],
                 "./main.aipl",
-                none,
+                None,
                 "/builtins",
             )
                 .map_ok(|loaded| loaded.items.len())
-                .map_err(|found| found$message) == err([
+                .map_err(|found| found$message) == Err([
                 `unknown generic type "Nope" (no such generic struct or variant)`,
             ]),
         );
@@ -394,11 +394,11 @@ pub fn load_program(
                     ),
                 ],
                 "./main.aipl",
-                none,
+                None,
                 "/builtins",
             )
                 .map_ok(|loaded| loaded.items.len())
-                .map_err(|found| found$file.collect_some()$label) == err(["./main.aipl"]),
+                .map_err(|found| found$file.collect_some()$label) == Err(["./main.aipl"]),
         );
     };
 })
@@ -420,7 +420,7 @@ pub fn load_expanded_program(
     builtin_dir: str,
     signatures: str,
 ) !read_files -> LoadedProgram!Diagnostic[] {
-    loaded(roots, root, project_root, builtin_dir, some(signatures))
+    loaded(roots, root, project_root, builtin_dir, Some(signatures))
 }.test({
     // What `name` is once `source` is loaded with its keywords expanded, or the problem that stops
     // it.
@@ -428,15 +428,15 @@ pub fn load_expanded_program(
         match (load_expanded_program(
             [Text("./main.aipl", source)],
             "./main.aipl",
-            none,
+            None,
             "/builtins",
             REDUCTION_STEPS,
         )) {
-            ok(LoadedProgram { items }) => items.body_text(name).value_or("no such function"),
-            err(found) => `error: {found$message.join(sep="; ")}`,
+            Ok(LoadedProgram { items }) => items.body_text(name).value_or("no such function"),
+            Err(found) => `error: {found$message.join(sep="; ")}`,
         }
     }
-    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+    shim read_files { read_file_to_string = |path| Err(`unexpected read of {path}`) } {
         let plain = "fn f(a: i64, k: i64 = 3) -> i64 { a } ";
         assert(
             after(
@@ -520,7 +520,7 @@ pub fn load_expanded_program(
                 ),
             ],
             "./main.aipl",
-            none,
+            None,
             "/builtins",
             REDUCTION_STEPS,
         )?;
@@ -538,7 +538,7 @@ pub fn load_expanded_program(
         let LoadedProgram { items as with_builtins } = load_expanded_program(
             [Text("./main.aipl", "fn f() { }")],
             "./main.aipl",
-            none,
+            None,
             "/builtins",
             REDUCTION_STEPS,
         )?;
@@ -552,7 +552,7 @@ pub fn load_expanded_program(
         assert(load_program(
             [Text("./main.aipl", "fn f() { }")],
             "./main.aipl",
-            none,
+            None,
             "/builtins",
         )?.items
             .collect_arms::<LoweredFn>()
@@ -594,11 +594,11 @@ pub fn load_expanded_program(
         let refused = load_expanded_program(
             [Text("./main.aipl", "fn f(a: i64) -> i64 { a } fn g() -> i64 { f(1, z=2) }")],
             "./main.aipl",
-            none,
+            None,
             "/builtins",
             REDUCTION_STEPS,
         );
-        assert(refused.map_err(|found| found$file.collect_some()$label) == err(["./main.aipl"]));
+        assert(refused.map_err(|found| found$file.collect_some()$label) == Err(["./main.aipl"]));
     };
 })
 
@@ -617,13 +617,13 @@ fn program_diagnosed_in(self: ProgramFault, files: LoadedFile[]) -> Diagnostic[]
     match (self) {
         SpreadsRefused(faults) => faults.map(|SpreadFault { problem, path, source }| Diagnostic {
             message: problem.message,
-            span: some(problem.span),
-            file: some(file_source(path, source)),
+            span: Some(problem.span),
+            file: Some(file_source(path, source)),
         }),
         KeywordsRefused(refusal) => [refusal.keyword_diagnosed_in(files)],
         GenericsRefused(fault) => [fault.generic_diagnosed_in(files)],
         SignaturesUnparsed => [
-            Diagnostic { message: "the builtin signatures do not parse", span: none, file: none },
+            Diagnostic { message: "the builtin signatures do not parse", span: None, file: None },
         ],
     }
 }
@@ -653,12 +653,12 @@ fn program_desugared(
                 .map(|problem| SpreadFault { problem, path, source }),
         )
         .join();
-    if (spread_faults.is_nonempty()) { return err(SpreadsRefused(spread_faults)); };
+    if (spread_faults.is_nonempty()) { return Err(SpreadsRefused(spread_faults)); };
     let desugared = self.filled_type_defaults()$separated_alternatives().spreads_desugared();
     // The keyword arguments of every call made positional, when the builtins' signatures are given.
     mut keyword_uses: FunctionUse[] = [];
     mut program_items = desugared;
-    if (let some(text) = signatures) {
+    if (let Some(text) = signatures) {
         let declared = builtin_keyword_infos(text).map_err(|_| SignaturesUnparsed)?;
         let Expansion { items as expanded, uses } = desugared
             .keywords_expanded(declared)
@@ -671,7 +671,7 @@ fn program_desugared(
     };
     // Every generic struct or variant written as an annotation is its instance, a named type.
     let lowered = program_items.generics_lowered().map_err(GenericsRefused)?;
-    ok(ProgramDesugared { items: lowered.ctor_refs_lowered().tuples_lowered(), keyword_uses })
+    Ok(ProgramDesugared { items: lowered.ctor_refs_lowered().tuples_lowered(), keyword_uses })
 }
 
 # The program `roots` start with its files loaded, constants substituted and refinements expanded,
@@ -694,12 +694,12 @@ fn loaded(
         .program_desugared(files, signatures)
         .map_err(|fault| fault.program_diagnosed_in(files))?;
     mut builtin_items: DeclaredItem[] = [];
-    if (let some(text) = signatures) {
+    if (let Some(text) = signatures) {
         set builtin_items = builtin_declarations(text).map_err(|message| [
-            Diagnostic { message, span: none, file: none },
+            Diagnostic { message, span: None, file: None },
         ])?;
     };
-    ok(LoadedProgram {
+    Ok(LoadedProgram {
         items: [..builtin_items, ..desugared],
         constant_uses,
         sources: files.program_sources(constant_uses, keyword_uses),
@@ -724,7 +724,7 @@ fn merged_items(self: LoadedFile[]) -> DeclaredItem[] {
 fn components_precede_in(self: str, other: str) -> bool {
     let theirs = other.split("/");
     for (let i, ours : self.split("/")) {
-        let some(their) = theirs[i] else { return false; };
+        let Some(their) = theirs[i] else { return false; };
         if (ours < their) { return true; };
         if (ours != their) { return false; };
     }
@@ -768,7 +768,7 @@ fn substitute_constants(self: DeclaredItem[]) -> Substituted {
         let initializer = name.constant_initializer_name();
         set values.insert_key(
             name,
-            Expr { ..value, kind: Call(User(initializer, false), [], name=some(initializer)) },
+            Expr { ..value, kind: Call(User(initializer, false), [], name=Some(initializer)) },
         );
         set initializers.push(LoweredFn(Function {
             name: SpanStr { ..constant_name, text: initializer },
@@ -796,7 +796,7 @@ fn substitute_constants(self: DeclaredItem[]) -> Substituted {
 # so that a diagnostic about the value points at where it was written.
 fn spliced(self: Expr, values: #{str: Expr}) -> Expr {
     match (self.kind) {
-        UnresolvedName(name) => if (let some(value) = values.get(name)) {
+        UnresolvedName(name) => if (let Some(value) = values.get(name)) {
             Expr { ..self, kind: value.kind }
         } else {
             self
@@ -827,8 +827,8 @@ fn constant_uses(self: DeclaredItem, values: #{str: Expr}) -> ConstantUse[] {
 
 fn constant_use(self: Expr, holder: str, values: #{str: Expr}) -> ConstantUse? {
     let UnresolvedName(name) = self.kind.as_case::<UnresolvedName>()?;
-    if (!values.contains_key(name)) { return none; };
-    some(ConstantUse {
+    if (!values.contains_key(name)) { return None; };
+    Some(ConstantUse {
         holder,
         span: if (self.name_span == 0..0) { self.span } else { self.name_span },
         target: name,

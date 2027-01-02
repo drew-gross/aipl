@@ -6,7 +6,7 @@
 # position expects (a parameter, a return type, the other operand of a binop),
 # and a binding says the type outright with `let n: u8 = ..`. A *non*-literal
 # widens on its own to a type that holds all its values (`widening.aipl`), and
-# converts to any other with `.narrow()`, which is `none` when the value does
+# converts to any other with `.narrow()`, which is `None` when the value does
 # not fit (`narrow.aipl`).
 
 import {
@@ -48,7 +48,7 @@ fn add8(a: i8, b: i8) -> i8 { a + b }.test({
     assert(umax8 > 1);
     // 255 is not an `i8`, so converting it gives nothing rather than wrapping.
     let as_signed: i8? = umax8.narrow();
-    assert(as_signed == none);
+    assert(as_signed == None);
 
     // Rendering: signed shows the sign; unsigned shows the magnitude.
     assert(to_str(add8(127, 1)) == "-128");

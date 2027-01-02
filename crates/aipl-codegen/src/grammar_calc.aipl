@@ -114,12 +114,12 @@ fn lower_expr(src: str, node: Parts, kids: Calc[]) -> Calc!ParseError {
         .first()
         .value_or_err(ParseError { message: "an expression matched nothing", span: node.span() })?;
     match (kids.last()) {
-        some(rhs) => if (kids.len() == 2) {
-            ok(Bin(node.own_token_text(src), lhs, rhs))
+        Some(rhs) => if (kids.len() == 2) {
+            Ok(Bin(node.own_token_text(src), lhs, rhs))
         } else {
-            ok(lhs)
+            Ok(lhs)
         },
-        none => ok(lhs),
+        None => Ok(lhs),
     }
 }
 
@@ -132,8 +132,8 @@ fn lower_unary(src: str, node: Parts, kids: Calc[]) -> Calc!ParseError {
             message: "a unary expression has no operand",
             span: node.span(),
         })?;
-    if (node.own_token_text(src).is_nonempty()) { return ok(Neg(inner)); };
-    ok(inner)
+    if (node.own_token_text(src).is_nonempty()) { return Ok(Neg(inner)); };
+    Ok(inner)
 }
 
 # A parenthesized expression lowered one interior child, and a literal lowered
@@ -144,8 +144,8 @@ fn lower_unary(src: str, node: Parts, kids: Calc[]) -> Calc!ParseError {
 # lowering error, not a parse error, and `parse` hands it back unchanged.
 fn lower_atom(src: str, node: Parts, kids: Calc[]) -> Calc!ParseError {
     match (kids.first()) {
-        some(inner) => ok(inner),
-        none => {
+        Some(inner) => Ok(inner),
+        None => {
             let text = node.own_token_text(src);
             let v = text
                 .int_parse()
@@ -153,7 +153,7 @@ fn lower_atom(src: str, node: Parts, kids: Calc[]) -> Calc!ParseError {
                     message: `integer literal "{text}" overflows i64`,
                     span: node.span(),
                 })?;
-            ok(Lit(v))
+            Ok(Lit(v))
         },
     }
 }
@@ -242,12 +242,12 @@ pub fn calc_cst(src: str) -> Cst!ParseError {
     parse_cst(src, lex_calc(src)?, calc_grammar(), "expr")
 }.test({
     fn shown(src: str) -> str!ParseError {
-        ok(calc_cst(src)?.show(src, prod_names(calc_grammar())))
+        Ok(calc_cst(src)?.show(src, prod_names(calc_grammar())))
     }
 
     // How deeply a parsed expression nests — the cheap shape check for a `Climb`
     // that grouped its operands wrongly: a flat run would come back shallower.
-    fn depth_of(src: str) -> u64!ParseError { ok(depth(parse_calc(src)?)) }
+    fn depth_of(src: str) -> u64!ParseError { Ok(depth(parse_calc(src)?)) }
 
     fn depth(self: Calc) -> u64 {
         match (self) {
@@ -384,7 +384,7 @@ pub fn eval_calc(self: Calc) -> i64 {
         },
     }
 }.test({
-    fn eval(src: str) -> i64!ParseError { ok(parse_calc(src)?.eval_calc()) }
+    fn eval(src: str) -> i64!ParseError { Ok(parse_calc(src)?.eval_calc()) }
 
     // The assertion a wrong tree cannot survive: precedence as arithmetic.
     assert(eval("2 + 3 * 4")? == 14);

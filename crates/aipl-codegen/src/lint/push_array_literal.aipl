@@ -217,10 +217,10 @@ fn literal(self: Let(name, seed, body, annotation, _)) -> LintHit? {
 
     // What follows the pushes must be the binding and nothing else: any other statement
     // could read or rebind `out`, and the literal would have nowhere to put it.
-    if (elements.is_empty() || !rest.kind.is_ident(name)) { return none; };
-    if (elements$mentions_any(name).any()) { return none; };
+    if (elements.is_empty() || !rest.kind.is_ident(name)) { return None; };
+    if (elements$mentions_any(name).any()) { return None; };
     // A string seed grows by characters, and the literal that spelled it would be a `char[]`.
-    if (seed.kind.is_case::<Str>()) { return none; };
+    if (seed.kind.is_case::<Str>()) { return None; };
 
     // What the seed contributes to the front of the literal. A seed that is *already* a
     // literal is spliced open rather than spread into itself — `mut xs = [5]; set
@@ -231,7 +231,7 @@ fn literal(self: Let(name, seed, body, annotation, _)) -> LintHit? {
     } else {
         [`..{seed.expr_text()}`]
     };
-    some(lint_message(
+    Some(lint_message(
         `"{name}" is seeded and then only appended to before being returned — write "[{[..opening, ..elements$element_text()].join(sep=", ")}]" and drop the mut`,
         span=seed.span,
     ))
@@ -241,7 +241,7 @@ fn literal(self: Let(name, seed, body, annotation, _)) -> LintHit? {
 struct Pushes { elements: Expr[], rest: Expr }
 
 fn pushes(self: Expr, acc: str, adder: BuiltinTag) -> Pushes {
-    let some(Pushed { element, rest }) = self.pushed(acc, adder) else {
+    let Some(Pushed { element, rest }) = self.pushed(acc, adder) else {
         return Pushes { elements: [], rest: self };
     };
     let Pushes { elements, rest as end } = rest.pushes(acc, adder);

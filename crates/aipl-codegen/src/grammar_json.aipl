@@ -67,7 +67,7 @@ test({
     // The concrete tree, rendered against the production names — the debug view a
     // tree assertion reads better as than a nested `Tree` literal.
     fn shown(src: str) -> str!ParseError {
-        ok(json_cst(src)?.show(src, prod_names(json_grammar())))
+        Ok(json_cst(src)?.show(src, prod_names(json_grammar())))
     }
 
     // The tree the eight productions build. Every alternative of `value` is a

@@ -168,17 +168,17 @@ import {
 # `self` with every destructuring form lowered, in every expression it holds, or the first
 # `continue` that cannot be.
 pub fn desugar(self: Program) -> Program!ParseError {
-    if (let some(span) = self.items$expressions().join().find_map(stray_continue)) {
-        return err(continue_refused(span));
+    if (let Some(span) = self.items$expressions().join().find_map(stray_continue)) {
+        return Err(continue_refused(span));
     };
-    ok(SuperProgram { items: self.items$desugared_item(), doc: self.doc })
+    Ok(SuperProgram { items: self.items$desugared_item(), doc: self.doc })
 }
 
 # The same for one expression.
 pub fn desugared(self: Expr) -> CoreExpr!ParseError {
     match (self.stray_continue()) {
-        some(span) => err(continue_refused(span)),
-        none => ok(self.lowered_expr()),
+        Some(span) => Err(continue_refused(span)),
+        None => Ok(self.lowered_expr()),
     }
 }.test({
     assert(ident("x").desugared()? == ident("x"));
@@ -201,7 +201,7 @@ fn continue_refused(span: Span) -> ParseError {
 fn stray_continue(self: Expr) -> Span? {
     let kind = self.kind.with_continues_lifted();
     match (kind) {
-        Continue => some(self.span),
+        Continue => Some(self.span),
         _ => Expr { ..self, kind }.subexprs().find_map(stray_continue),
     }
 }
@@ -326,22 +326,22 @@ fn lowered_expr(self: Expr) -> CoreExpr {
 }.test({
     // A projection in an argument, in the receiver, and in a lambda that is an argument is each
     // lowered, with an element of its own.
-    let inner = Projection(ident("q"), "g", none).at(3..4);
+    let inner = Projection(ident("q"), "g", None).at(3..4);
     assert(
-        Projection(ident("p"), "f", some([inner]))
+        Projection(ident("p"), "f", Some([inner]))
             .at(1..2)
             .lowered_expr()
             .show_expr() == "p.<Map>(|__map$1_2| __map$1_2.f(q.<Map>(|__map$3_4| __map$3_4.g)))",
     );
     assert(
-        Projection(Projection(ident("p"), "f", none).at(1..2), "g", none)
+        Projection(Projection(ident("p"), "f", None).at(1..2), "g", None)
             .at(3..4)
             .lowered_expr()
             .show_expr() == "p.<Map>(|__map$1_2| __map$1_2.f).<Map>(|__map$3_4| __map$3_4.g)",
     );
-    let lambda = Lambda([LambdaParam { binding: Name("y"), ty: none, span: 0..0 }], inner).at(5..6);
+    let lambda = Lambda([LambdaParam { binding: Name("y"), ty: None, span: 0..0 }], inner).at(5..6);
     assert(
-        Projection(ident("p"), "f", some([lambda]))
+        Projection(ident("p"), "f", Some([lambda]))
             .at(1..2)
             .lowered_expr()
             .show_expr() == "p.<Map>(|__map$1_2| __map$1_2.f(|y| q.<Map>(|__map$3_4| __map$3_4.g)))",
@@ -432,7 +432,7 @@ fn binders_lifted<X: cases without (Lambda, Match, IfLet, Let)>(
 # The name `..rest` in the arm's pattern gives to what the `..` covers, if the pattern gives one.
 fn rest_binder(self: Pattern) -> str? {
     let ArrayRest(_, rest) = self.as_case::<ArrayRest>()?;
-    if (rest == "_") { none } else { some(rest) }
+    if (rest == "_") { None } else { Some(rest) }
 }
 
 fn reads_rest(self: MatchArm) -> bool { self.pattern.rest_binder().is_some() }
@@ -487,7 +487,7 @@ fn rest_read(self: MatchArm, held: str) -> MatchArm {
 
 # What a `random` provider's shim runs before its body: `random_u64` is the runtime's generator,
 # and the seeding runs first. `seeded_with_int(n)` seeds with `n`, `seeded_with_clock()` from the
-# clock, and `seeded_with_provider(p)` from a value that holds the seed to start from, `none` for
+# clock, and `seeded_with_provider(p)` from a value that holds the seed to start from, `None` for
 # the clock.
 fn random_seeding(provider: str, args: Expr[], head: Span) -> Expr {
     let clock = Call(RandomSeedFromClock, []).at(head);
@@ -500,7 +500,7 @@ fn random_seeding(provider: str, args: Expr[], head: Span) -> Expr {
                     pattern: PatternCtor("some", bindings=["seed$provider"]),
                     body: Call(RandomSeed, [UnresolvedName("seed$provider").at(head)]).at(head),
                     span: head,
-                    written: none,
+                    written: None,
                 },
                 Field(value, "seed").at(head),
                 clock,
@@ -552,7 +552,7 @@ fn placed_entries(fields: str[], names: str[], written: AliasableEntry[]) -> Ali
         let place = written[i].value_or(entry(""));
         set entries.push(AliasableEntry {
             name: SpanStr { text: field, span: place.name.span },
-            alias: some(SpanStr { text: names[i].value_or(""), span: place.bound().span }),
+            alias: Some(SpanStr { text: names[i].value_or(""), span: place.bound().span }),
         });
     }
     entries
@@ -687,7 +687,7 @@ variant CoreMatchArm = MatchArm without (
 ) throughout
 
 # What `receiver$name` and `receiver$name(args)` mean: `receiver.map(|e| e.name)` and
-# `receiver.map(|e| e.name(args))`, a field read when `args` is `none` and a method call when it is
+# `receiver.map(|e| e.name(args))`, a field read when `args` is `None` and a method call when it is
 # `some`. `e` sits where the projection's name is written so an error about it points at the name.
 # The element's name has a `$` in it, so no source can spell it and an argument can never mean it
 # by accident; it carries the projection's span, so no two projections of a function name their
@@ -703,11 +703,11 @@ fn projected<X: cases without Call>(
     self.refine::<Projection>(|projection| {
         let Projection(receiver, name, args, type_args, _, kwargs) = projection;
         let element_name = `__map${span.start}_{span.end}`;
-        let element = LambdaParam { binding: Name(element_name), ty: none, span };
+        let element = LambdaParam { binding: Name(element_name), ty: None, span };
         let used = UnresolvedName(element_name).at(name_span);
         let step = match (args) {
-            none => Field(used, name).at(span).named_at(name_span),
-            some(arguments) => UnresolvedCall(
+            None => Field(used, name).at(span).named_at(name_span),
+            Some(arguments) => UnresolvedCall(
                 name,
                 [used, ..arguments],
                 true,
@@ -722,20 +722,20 @@ fn projected<X: cases without Call>(
 }.test({
     // A field read is a `map` over a lambda whose element is named for where the projection is.
     assert(
-        expr(Projection(ident("p"), "x", none).projected(
+        expr(Projection(ident("p"), "x", None).projected(
             0..0,
             0..0,
         )).show_expr() == "p.<Map>(|__map$0_0| __map$0_0.x)",
     );
     assert(
-        expr(Projection(ident("p"), "f", some([ident("a")])).projected(
+        expr(Projection(ident("p"), "f", Some([ident("a")])).projected(
             0..0,
             0..0,
         )).show_expr() == "p.<Map>(|__map$0_0| __map$0_0.f(a))",
     );
 
     // The element sits where the step's name is written, so an error about it points at the name.
-    let Call(_, arguments, ..) = Projection(ident("p"), "x", none)
+    let Call(_, arguments, ..) = Projection(ident("p"), "x", None)
         .projected(0..0, 5..6)
         .as_case::<Call>()?;
     let Lambda(_, step, _) = arguments[1]?.kind.as_case::<Lambda>()?;
@@ -816,7 +816,7 @@ fn indexed_assigned<X: cases without (Let, IfLet)>(
     assert(
         expr(IndexedAssign(ident("xs"), [ident("i")], num(1), ident("h")).indexed_assigned(
             0..0,
-        )).show_expr() == "if (let some(..) = xs[i]) { set xs = <WithOrSelf>(xs, i, 1); } else { h }",
+        )).show_expr() == "if (let Some(..) = xs[i]) { set xs = <WithOrSelf>(xs, i, 1); } else { h }",
     );
 
     // Any other index is bound first, and a grid's two are read with `grid_get` and written with
@@ -825,7 +825,7 @@ fn indexed_assigned<X: cases without (Let, IfLet)>(
     assert(
         expr(IndexedAssign(ident("g"), [ident("r"), bumped], num(1), expr(Unit)).indexed_assigned(
             6..9,
-        )).show_expr() == "let __iset1$6 = f(c); if (let some(..) = <GridGet>(g, r, __iset1$6)) { set g = <GridTrySet>(g, r, __iset1$6, 1); }",
+        )).show_expr() == "let __iset1$6 = f(c); if (let Some(..) = <GridGet>(g, r, __iset1$6)) { set g = <GridTrySet>(g, r, __iset1$6, 1); }",
     );
 
     // Each index that needs it is bound, the first outermost.
@@ -834,7 +834,7 @@ fn indexed_assigned<X: cases without (Let, IfLet)>(
     assert(
         expr(IndexedAssign(ident("g"), [first, second], num(1), expr(Unit)).indexed_assigned(
             6..9,
-        )).show_expr() == "let __iset0$6 = f(a); let __iset1$6 = f(b); if (let some(..) = <GridGet>(g, __iset0$6, __iset1$6)) { set g = <GridTrySet>(g, __iset0$6, __iset1$6, 1); }",
+        )).show_expr() == "let __iset0$6 = f(a); let __iset1$6 = f(b); if (let Some(..) = <GridGet>(g, __iset0$6, __iset1$6)) { set g = <GridTrySet>(g, __iset0$6, __iset1$6, 1); }",
     );
     assert(Unit.indexed_assigned(0..0) == Unit);
 })
@@ -846,7 +846,7 @@ fn is_plain_index(self: Expr) -> bool {
 
 # What `receiver[row, column]` means: the call of `grid_get` on the grid and the two positions,
 # which
-# is `none` off the grid. Only the index itself is rewritten: the receiver and the positions are as
+# is `None` off the grid. Only the index itself is rewritten: the receiver and the positions are as
 # written, and `lowered_expr` lowers them with every other child.
 fn grid_indexed<X: cases without Call>(
     self: ExprKind without X,
@@ -936,7 +936,7 @@ fn let_patterned<X: cases without Let>(
                     tmp,
                     value,
                     bind_fields_mut(tmp, span, body, entries, mutable),
-                    ty=some(Generic(struct_name, [])),
+                    ty=Some(Generic(struct_name, [])),
                 )
             },
             ByPattern(pattern) => {
@@ -950,7 +950,7 @@ fn let_patterned<X: cases without Let>(
                     name,
                     value,
                     bind_fields_mut(name, span, body, entries, mutable),
-                    ty=some(Generic(struct_name, [])),
+                    ty=Some(Generic(struct_name, [])),
                 ),
                 _ => Let(name, value, bind_off(inner, name, span, body, written)),
             },
@@ -1041,7 +1041,7 @@ fn for_patterned<X: cases without For>(
             ByTuple(["a", "b"]),
             ident("xs"),
             ident("a"),
-            index=some("i"),
+            index=Some("i"),
         ).for_patterned(
             WrittenNames {},
         )).show_expr() == "for (let i, __fpat$0 : xs) { let a = __fpat$0._0; let b = __fpat$0._1; a }",
@@ -1049,7 +1049,7 @@ fn for_patterned<X: cases without For>(
 
     // A plain name is the loop variable itself.
     assert(
-        expr(ForPattern(Name("a"), ident("xs"), ident("a"), index=some("i")).for_patterned(
+        expr(ForPattern(Name("a"), ident("xs"), ident("a"), index=Some("i")).for_patterned(
             WrittenNames {},
         )).show_expr() == "for (let i, a : xs) { a }",
     );
@@ -1134,7 +1134,7 @@ fn provider_shimmed<X: cases without Shim>(
     assert(
         expr(ProviderShim("seeded_with_provider", [ident("p")], ident("body")).provider_shimmed(
             0..0,
-        )).show_expr() == "shim random { random_u64 = __random_next } { if (let some(seed$provider) = p.seed) { <RandomSeed>(seed$provider) } else { <RandomSeedFromClock>() }; body }",
+        )).show_expr() == "shim random { random_u64 = __random_next } { if (let Some(seed$provider) = p.seed) { <RandomSeed>(seed$provider) } else { <RandomSeedFromClock>() }; body }",
     );
     assert(Unit.provider_shimmed(0..0) == Unit);
 })
@@ -1158,17 +1158,17 @@ fn range_spanned<X: cases without Construct>(
 }.test({
     // A range is the `Span` construct of its bounds, and a bound it leaves out is the edge.
     assert(
-        expr(Range(some(ident("a")), some(ident("b"))).range_spanned(
+        expr(Range(Some(ident("a")), Some(ident("b"))).range_spanned(
             0..0,
         )).show_expr() == "__builtin_Span { start: a, end: b }",
     );
     assert(
-        expr(Range(some(ident("a")), none).range_spanned(
+        expr(Range(Some(ident("a")), None).range_spanned(
             0..0,
         )).show_expr() == "__builtin_Span { start: a, end: 9223372036854775807 }",
     );
     assert(
-        expr(Range(none, some(ident("b"))).range_spanned(
+        expr(Range(None, Some(ident("b"))).range_spanned(
             0..0,
         )).show_expr() == "__builtin_Span { start: 0, end: b }",
     );
@@ -1256,9 +1256,9 @@ fn templated<X: cases without (Call, Str)>(
 
 # The one-piece text `self` written at `span`, or no piece when there is no text.
 fn written_run(self: str, span: Span) -> Expr? {
-    if (self.is_empty()) { none } else { some(Str(self).at(span)) }
+    if (self.is_empty()) { None } else { Some(Str(self).at(span)) }
 }.test({
-    assert("".written_run(0..0) == none);
+    assert("".written_run(0..0) == None);
     assert("a".written_run(0..0)? == Str("a").at(0..0));
 })
 
@@ -1325,7 +1325,7 @@ fn bind_fields(
         fields,
         with=|name, field| AliasableEntry {
             name: SpanStr { text: field, span: 0..0 },
-            alias: some(SpanStr { text: name, span: written.binder_span(name) }),
+            alias: Some(SpanStr { text: name, span: written.binder_span(name) }),
         },
     );
     bind_fields_mut(tmp, span, rest, entries, false)
@@ -1385,7 +1385,7 @@ fn bind_pattern(pattern: Pattern, tmp: str, span: Span, rest: Expr, written: Wri
             pattern: pattern.keeping(name),
             body: UnresolvedName(name).at(span),
             span,
-            written: some(written),
+            written: Some(written),
         };
         let read = Match(UnresolvedName(tmp).at(span), [arm]).at(span);
         set result = Let(name, read, result)
@@ -1462,7 +1462,7 @@ fn destructure_struct(
 ) -> Expr {
     let inner = bind_fields_mut(tmp, span, acc, entries, mutable);
     let outer_span = join_spans(span, inner.span);
-    Let(tmp, value, inner, ty=some(Generic(struct_name, []))).at(outer_span)
+    Let(tmp, value, inner, ty=Some(Generic(struct_name, []))).at(outer_span)
 }
 
 # A destructured parameter's bindings in front of `body`: the case's payload, or

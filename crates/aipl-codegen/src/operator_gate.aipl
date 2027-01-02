@@ -37,7 +37,7 @@ pub fn operator_problems(body: Expr, bound: #{str: str?}) -> OperatorProblem[] {
         } else {
             miscounted(name, args.len(), bound)
         }),
-        _ => none,
+        _ => None,
     };
     [
         ..here.map(|message| OperatorProblem { message, span: body.span }),
@@ -46,7 +46,7 @@ pub fn operator_problems(body: Expr, bound: #{str: str?}) -> OperatorProblem[] {
 }.test({
     fn problems(source: str, bound: #{str: str?}) -> str[] {
         let parsed = parse_and_bake(source, "t.aipl");
-        let ok(PartialLoad { program }) = parsed else { return ["does not parse"]; };
+        let Ok(PartialLoad { program }) = parsed else { return ["does not parse"]; };
         program.items
             .collect_arms::<LoweredFn>()
             $0
@@ -63,7 +63,7 @@ pub fn operator_problems(body: Expr, bound: #{str: str?}) -> OperatorProblem[] {
         """operator "!=" must be imported: add `import { not_equal as != } from builtins;`""",
         """operator "-" must be imported: add `import { wrapping_negate as - } from builtins;`""",
     ]);
-    assert(problem("fn f() { g(1 == 2) }", #{"==": some("equal")}) == none);
+    assert(problem("fn f() { g(1 == 2) }", #{"==": Some("equal")}) == None);
     assert(
         problem(
             "fn f(x: i64) { -x }",
@@ -71,23 +71,23 @@ pub fn operator_problems(body: Expr, bound: #{str: str?}) -> OperatorProblem[] {
         )? == """operator "-" must be imported: add `import { wrapping_negate as - } from builtins;`""",
     );
     // A function of the file's own, under an operator's spelling, is imported all the same.
-    assert(problem("fn f() { 1 == 2 }", #{"==": none}) == none);
+    assert(problem("fn f() { 1 == 2 }", #{"==": None}) == None);
     // An operator builtin called by name takes as many arguments as the operator does.
-    let called = #{"equal": some("equal"), "not": some("logical_not")};
+    let called = #{"equal": Some("equal"), "not": Some("logical_not")};
     assert(problem("fn f() { equal(1) }", called)? == `"equal" takes 2 arguments, got 1`);
     assert(problem("fn f() { not(true, false) }", called)? == `"not" takes 1 argument, got 2`);
     // The two `-`s are told apart by how many operands the use has.
-    let subtracting = #{"-": some("wrapping_sub")};
-    let negating = #{"-": some("wrapping_negate")};
-    assert(problem("fn f(x: i64) { x - 1 }", subtracting) == none);
-    assert(problem("fn f(x: i64) { -x }", negating) == none);
+    let subtracting = #{"-": Some("wrapping_sub")};
+    let negating = #{"-": Some("wrapping_negate")};
+    assert(problem("fn f(x: i64) { x - 1 }", subtracting) == None);
+    assert(problem("fn f(x: i64) { -x }", negating) == None);
     assert(problem("fn f(x: i64) { x - 1 }", negating)? == `"-" takes 1 argument, got 2`);
     assert(problem("fn f(x: i64) { -x }", subtracting)? == `"-" takes 2 arguments, got 1`);
-    assert(problem("fn f() { 1.equal(2) }", called) == none);
+    assert(problem("fn f() { 1.equal(2) }", called) == None);
 })
 
 fn unimported(spelling: str, operands: u64, bound: #{str: str?}) -> str? {
-    if (bound.contains_key(spelling)) { return none; };
+    if (bound.contains_key(spelling)) { return None; };
 
     // No operator has a bare spelling, so the advice is always `name as op`. The first named form
     // taking as many operands as the use has is the one suggested.
@@ -96,7 +96,7 @@ fn unimported(spelling: str, operands: u64, bound: #{str: str?}) -> str? {
         .first()
         .map(|name| `{name} as {spelling}`)
         .value_or(spelling);
-    some(`operator "{spelling}" must be imported: add \`import \{ {hint} \} from builtins;\``)
+    Some(`operator "{spelling}" must be imported: add \`import \{ {hint} \} from builtins;\``)
 }
 
 # What is wrong with calling `name` with `count` arguments, when it stands for an operator builtin
@@ -107,9 +107,9 @@ fn miscounted(name: str, count: u64, bound: #{str: str?}) -> str? {
         |spelling| spelling.operator_named_forms().contains(builtin),
     )?;
     // The step and compound forms are not checked here.
-    if (spelling.is_step_or_compound_operator()) { return none; };
+    if (spelling.is_step_or_compound_operator()) { return None; };
     let arity = builtin.operator_operands()?;
-    if (count == arity) { return none; };
+    if (count == arity) { return None; };
     let plural = if (arity == 1) { "" } else { "s" };
-    some(`"{name}" takes {arity} argument{plural}, got {count}`)
+    Some(`"{name}" takes {arity} argument{plural}, got {count}`)
 }

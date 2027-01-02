@@ -121,11 +121,11 @@ test({
     assert(first? == 12);
     assert(big == 2);
     let (none_found, no_big) = first_big_and_count_big([1, 2]);
-    assert(none_found == none);
+    assert(none_found == None);
     assert(no_big == 0);
 
     assert(first_deep([1, 2, 1000, 3])? == 9);
-    assert(first_deep([1, 2, 3]) == none);
+    assert(first_deep([1, 2, 3]) == None);
 
     assert(wide_total([1]) == wide_total([1]));
     assert(wide_total([]) == 0);

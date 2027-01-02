@@ -8,23 +8,23 @@
 import { equal as ==, is_some } from builtins;
 import { nonempty_first } from lists;
 
-# `some(self)` as a `T[] without []` when the array has an element, `none` when
+# `Some(self)` as a `T[] without []` when the array has an element, `None` when
 # it is empty. How an array of unknown length becomes one `nonempty_first` /
 # `nonempty_last` accept: `match (xs.ensure_nonempty()) { some(ne) => .., none
 # => .. }`.
 pub fn ensure_nonempty<T: any>(self: T[]) -> (T[] without [])? {
     match (self) {
-        [] => none,
-        _ => some(self),
+        [] => None,
+        _ => Some(self),
     }
 }.test({
     assert([1, 2].ensure_nonempty().is_some());
     assert(ensure_nonempty(["a"]).is_some()); // free-call form
     let e: i64[] = [];
-    assert(e.ensure_nonempty() == none);
+    assert(e.ensure_nonempty() == None);
     // The refined array is the same array.
     match ([7, 8].ensure_nonempty()) {
-        some(ne) => assert(ne.nonempty_first() == 7),
-        none => assert(false),
+        Some(ne) => assert(ne.nonempty_first() == 7),
+        None => assert(false),
     };
 })

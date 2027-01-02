@@ -101,7 +101,7 @@ pub fn token_leaves(self: Cst) -> Span[] {
 }
 
 # The span `self`'s own *tokens* cover: its first token leaf's start through its
-# last token leaf's end, or `none` when it holds no token at all (an interior
+# last token leaf's end, or `None` when it holds no token at all (an interior
 # node for a production that matched empty input).
 #
 # `span` reaches back over the trivia in front of the first token, because
@@ -116,8 +116,8 @@ pub fn token_leaves(self: Cst) -> Span[] {
 # tree. These two descend one edge at a time and stop at the first token.
 pub fn token_span(self: Cst) -> Span? {
     match (self.first_token(), self.last_token()) {
-        (some(f), some(l)) => some(f.through(l)),
-        _ => none,
+        (Some(f), Some(l)) => Some(f.through(l)),
+        _ => None,
     }
 }
 
@@ -132,39 +132,39 @@ fn through(self: Span, Span { end }) -> Span { self.start..end }.test({
     assert((2..2).through(2..2) == 2..2);
 })
 
-# The leftmost token span under `self`, or `none` if it holds none. A group's
+# The leftmost token span under `self`, or `None` if it holds none. A group's
 # three parts are asked left to right; the first that holds a token answers.
 fn first_token(self: Cst) -> Span? {
     match (self) {
-        Leaf(sp) => some(sp),
-        Trivia(..) | Missing(..) | Absent => none,
+        Leaf(sp) => Some(sp),
+        Trivia(..) | Missing(..) | Absent => None,
         Tree(_, kids) => kids.find_map(first_token),
         Group(_, open, body, close) => {
             let in_open = open.find_map(first_token);
             let in_body = body.find_map(first_token);
             let in_close = close.find_map(first_token);
             match (in_open, in_body, in_close) {
-                (some(sp), _, _) | (_, some(sp), _) | (_, _, some(sp)) => some(sp),
-                _ => none,
+                (Some(sp), _, _) | (_, Some(sp), _) | (_, _, Some(sp)) => Some(sp),
+                _ => None,
             }
         },
     }
 }
 
-# The rightmost token span under `self`, or `none` if it holds none — the
+# The rightmost token span under `self`, or `None` if it holds none — the
 # mirror of `first_token`: a group's parts are asked right to left.
 fn last_token(self: Cst) -> Span? {
     match (self) {
-        Leaf(sp) => some(sp),
-        Trivia(..) | Missing(..) | Absent => none,
+        Leaf(sp) => Some(sp),
+        Trivia(..) | Missing(..) | Absent => None,
         Tree(_, kids) => kids.reverse_find_map(last_token),
         Group(_, open, body, close) => {
             let in_open = open.reverse_find_map(last_token);
             let in_body = body.reverse_find_map(last_token);
             let in_close = close.reverse_find_map(last_token);
             match (in_open, in_body, in_close) {
-                (_, _, some(sp)) | (_, some(sp), _) | (some(sp), _, _) => some(sp),
-                _ => none,
+                (_, _, Some(sp)) | (_, Some(sp), _) | (Some(sp), _, _) => Some(sp),
+                _ => None,
             }
         },
     }
@@ -194,25 +194,25 @@ pub fn token_text(self: Cst, src: str) -> str { self.token_leaves().map(|sp| src
 # lowering's time.
 pub fn extent(self: Cst) -> Span {
     match (self.first_leaf(), self.last_leaf()) {
-        (some(f), some(l)) => f.through(l),
+        (Some(f), Some(l)) => f.through(l),
         _ => 0..0,
     }
 }
 
-# The leftmost leaf span under `self` — a token or trivia — or `none`. Laid
+# The leftmost leaf span under `self` — a token or trivia — or `None`. Laid
 # out like `first_token`: a group's three parts are asked left to right.
 fn first_leaf(self: Cst) -> Span? {
     match (self) {
-        Leaf(sp) | Trivia(sp) => some(sp),
-        Missing(..) | Absent => none,
+        Leaf(sp) | Trivia(sp) => Some(sp),
+        Missing(..) | Absent => None,
         Tree(_, kids) => kids.find_map(first_leaf),
         Group(_, open, body, close) => {
             let in_open = open.find_map(first_leaf);
             let in_body = body.find_map(first_leaf);
             let in_close = close.find_map(first_leaf);
             match (in_open, in_body, in_close) {
-                (some(sp), _, _) | (_, some(sp), _) | (_, _, some(sp)) => some(sp),
-                _ => none,
+                (Some(sp), _, _) | (_, Some(sp), _) | (_, _, Some(sp)) => Some(sp),
+                _ => None,
             }
         },
     }
@@ -223,16 +223,16 @@ fn first_leaf(self: Cst) -> Span? {
 # view per level would be an allocation per level on the way down.
 fn last_leaf(self: Cst) -> Span? {
     match (self) {
-        Leaf(sp) | Trivia(sp) => some(sp),
-        Missing(..) | Absent => none,
+        Leaf(sp) | Trivia(sp) => Some(sp),
+        Missing(..) | Absent => None,
         Tree(_, kids) => kids.reverse_find_map(last_leaf),
         Group(_, open, body, close) => {
             let in_open = open.reverse_find_map(last_leaf);
             let in_body = body.reverse_find_map(last_leaf);
             let in_close = close.reverse_find_map(last_leaf);
             match (in_open, in_body, in_close) {
-                (_, _, some(sp)) | (_, some(sp), _) | (some(sp), _, _) => some(sp),
-                _ => none,
+                (_, _, Some(sp)) | (_, Some(sp), _) | (Some(sp), _, _) => Some(sp),
+                _ => None,
             }
         },
     }
@@ -427,23 +427,23 @@ pub fn slot_text(self: Slot, src: str) -> str {
     }
 }
 
-# The span of the token at a slot, or `none` for a child position — whose span
+# The span of the token at a slot, or `None` for a child position — whose span
 # is carried by the lowered value, not by the position.
 pub fn slot_span(self: Slot) -> Span? {
     match (self) {
-        Tok(sp) => some(sp),
-        Sub(..) | Unfilled => none,
+        Tok(sp) => Some(sp),
+        Sub(..) | Unfilled => None,
     }
 }
 
-# The index into `children` a slot names, or `none` when it holds a token. The
+# The index into `children` a slot names, or `None` when it holds a token. The
 # caller resolves it against the lowered values it was handed; the refusal for a
-# `none` is its own, since `ParseError` is declared in `builtin_grammar.aipl`, which
+# `None` is its own, since `ParseError` is declared in `builtin_grammar.aipl`, which
 # imports this file.
 pub fn slot_child(self: Slot) -> u64? {
     match (self) {
-        Sub(i) => some(i),
-        Tok(..) | Unfilled => none,
+        Sub(i) => Some(i),
+        Tok(..) | Unfilled => None,
     }
 }
 
@@ -458,8 +458,8 @@ pub fn tok_span(self: Parts) -> Span {
     // Not `value_or(self.cst.extent())`: an argument is evaluated whether or not
     // the optional needs it, and this fallback is a second descent of the tree.
     match (self.cst.token_span()) {
-        some(sp) => sp,
-        none => self.cst.extent(),
+        Some(sp) => sp,
+        None => self.cst.extent(),
     }
 }
 
@@ -487,10 +487,10 @@ pub fn all_token_text(self: Parts, src: str) -> str { self.cst.token_text(src) }
 # The token-tight span of interior child `i`, as `tok_span` is for the node itself — or its whole
 # extent when it matched no token. none when the node has no child `i`.
 pub fn child_span(self: Parts, i: u64) -> Span? {
-    let some(child) = self.children[i] else { return none; };
+    let Some(child) = self.children[i] else { return None; };
     match (child.token_span()) {
-        some(sp) => some(sp),
-        none => some(child.extent()),
+        Some(sp) => Some(sp),
+        None => Some(child.extent()),
     }
 }.test({
     // Child 0 holds a token behind some trivia, child 1 only trivia, and there is no child 2.
@@ -567,7 +567,7 @@ pub fn show(self: Cst, src: str, names: str[]) -> str {
     // A node holding no token has no token span — an interior node for a
     // production that matched empty input.
     let blank = Tree(1, [Trivia(0..1)]);
-    assert(blank.token_span() == none);
+    assert(blank.token_span() == None);
 
     // Losslessness: the leaves tile the source, so the text comes back whole.
     assert(t.text(src) == src);
@@ -597,7 +597,7 @@ pub fn show(self: Cst, src: str, names: str[]) -> str {
     assert(mended.parts().tokens == [0..1, 2..3]);
     assert(mended.parts().slots() == [Tok(0..1), Tok(2..3)]);
     assert(Missing(1, [], []).leaves().is_empty());
-    assert(Tree(1, [Missing(1, [], [])]).token_span() == none);
+    assert(Tree(1, [Missing(1, [], [])]).token_span() == None);
     assert(Tree(1, [Missing(1, [], [])]).extent() == 0..0);
     assert(mended.show(src, ["", "t"]) == "(t 1 <missing `;`> ~  +)");
     assert(Missing(0, ["`b`", "`a`"], []).show(src, []) == "<missing `a` | `b`>");
@@ -640,7 +640,7 @@ pub fn show(self: Cst, src: str, names: str[]) -> str {
     assert(left_out.parts().tokens == [0..1]);
     assert(left_out.parts().children == [Tree(1, [Leaf(2..3)])]);
     assert(left_out.leaves() == [0..1, 2..3]);
-    assert(Tree(0, [Absent]).token_span() == none);
+    assert(Tree(0, [Absent]).token_span() == None);
     assert(Tree(0, [Leaf(0..1), Absent]).show("a", ["p"]) == "(p a)");
     assert(Absent.show("", []) == "");
 
@@ -656,10 +656,10 @@ pub fn show(self: Cst, src: str, names: str[]) -> str {
     // child position the reverse.
     assert(Tok(0..1).slot_text(src) == "1");
     assert(Tok(0..1).slot_span()? == 0..1);
-    assert(Tok(0..1).slot_child() == none);
+    assert(Tok(0..1).slot_child() == None);
     let child: Slot = Sub(2);
     assert(child.slot_text(src) == "");
-    assert(child.slot_span() == none);
+    assert(child.slot_span() == None);
     assert(child.slot_child()? == 2);
 
     // The two span accessors a lowering reads off its `Parts`, against the tree's

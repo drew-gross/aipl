@@ -8,21 +8,21 @@ import {
 } from builtins;
 import { ends_with, len, starts_with } from lists;
 
-# If `line` is a `--- name ---` test-section marker, returns `some(name)` with the
-# trimmed inner name; otherwise — or when the inner name is empty — returns `none`.
+# If `line` is a `--- name ---` test-section marker, returns `Some(name)` with the
+# trimmed inner name; otherwise — or when the inner name is empty — returns `None`.
 # A line is a marker iff it starts with `---` with **no leading whitespace** (the
 # marker must begin at column 0), and, once trailing whitespace is trimmed, ends
 # with `---` and is at least 6 bytes long. The cases test harness uses these
 # markers to delimit sections; the compiler treats any such marker as a hard
 # cutoff (see `strip_test_sections`).
 pub fn parse_test_section_header(line: str) -> str? {
-    if (!line.starts_with("---")) { return none; };
+    if (!line.starts_with("---")) { return None; };
     let trimmed = line.trim();
     if (trimmed.ends_with("---") && trimmed.len() >= 6) {
         let inner = trimmed[3..trimmed.len() - 3].trim();
-        if (inner == "") { none } else { some(inner) }
+        if (inner == "") { None } else { Some(inner) }
     } else {
-        none
+        None
     }
 }.test({
     // Markers: some(trimmed inner name).
@@ -36,13 +36,13 @@ pub fn parse_test_section_header(line: str) -> str? {
         parse_test_section_header("--- check --compile --tests ---")? == "check --compile --tests",
     );
     // Not markers (or empty inner) -> none.
-    assert(parse_test_section_header("") == none);
-    assert(parse_test_section_header("fn main() {") == none);
-    assert(parse_test_section_header("-- two --") == none); // only two dashes
-    assert(parse_test_section_header("-----") == none); // five dashes (< 6 bytes)
-    assert(parse_test_section_header("------") == none); // six dashes, empty inner
-    assert(parse_test_section_header("--- ---") == none); // inner is all spaces
+    assert(parse_test_section_header("") == None);
+    assert(parse_test_section_header("fn main() {") == None);
+    assert(parse_test_section_header("-- two --") == None); // only two dashes
+    assert(parse_test_section_header("-----") == None); // five dashes (< 6 bytes)
+    assert(parse_test_section_header("------") == None); // six dashes, empty inner
+    assert(parse_test_section_header("--- ---") == None); // inner is all spaces
     // Leading whitespace disqualifies a marker, even if it would otherwise match.
-    assert(parse_test_section_header("   --- stdout ---") == none);
-    assert(parse_test_section_header("\t--- stdout ---") == none);
+    assert(parse_test_section_header("   --- stdout ---") == None);
+    assert(parse_test_section_header("\t--- stdout ---") == None);
 })

@@ -16,7 +16,7 @@ struct Aaa { lead: i64, mid: Zzz?, tail: str, last: i64 }
 // elimination, so the value really does round-trip through the field's storage.
 fn build(n: i64) -> Aaa {
     lead: 11,
-    mid: if (n > 0) { some(Zzz { p: 22, q: 33, r: heap_str("inner") }) } else { none },
+    mid: if (n > 0) { Some(Zzz { p: 22, q: 33, r: heap_str("inner") }) } else { None },
     tail: heap_str("tail"),
     last: 44,
 }.test({
@@ -32,13 +32,13 @@ fn build(n: i64) -> Aaa {
     assert(empty.lead == 11);
     assert(empty.tail == "tail");
     assert(empty.last == 44);
-    assert(empty.mid == none);
+    assert(empty.mid == None);
 
     // The inner struct's own trailing field is intact too — an undersized slot
     // truncates the payload rather than the fields after it.
     match (full.mid) {
-        some(z) => assert(z.r == "inner"),
-        none => assert(false),
+        Some(z) => assert(z.r == "inner"),
+        None => assert(false),
     };
 
     // Held in an array, so the whole struct is copied element-wise.

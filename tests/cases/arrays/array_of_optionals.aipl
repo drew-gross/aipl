@@ -1,7 +1,7 @@
-# Optionals nest: `some(some(1))` is an `i64??`, stored inline (the outer's
+# Optionals nest: `Some(Some(1))` is an `i64??`, stored inline (the outer's
 # value region holds the whole inner optional). And indexing a `T?[]` yields a
-# genuine `T??` — no flattening — so an out-of-bounds index (outer `none`) is
-# distinct from an element that is itself `none`.
+# genuine `T??` — no flattening — so an out-of-bounds index (outer `None`) is
+# distinct from an element that is itself `None`.
 
 import { equal as ==, print, to_str } from builtins;
 
@@ -16,35 +16,35 @@ test({
         },
     } {
         // Nested optional construction + Debug-style rendering.
-        print(to_str(some(some(1)))); // some(some(1))
+        print(to_str(Some(Some(1)))); // some(some(1))
 
         // Indexing `i64?[]` → `i64??`.
-        let xs = [some(1), none, some(3)];
+        let xs = [Some(1), None, Some(3)];
         print(to_str(xs[0])); // some(some(1))   (in bounds, element some(1))
         print(to_str(xs[1])); // some(none)      (in bounds, element none)
         print(to_str(xs[9])); // none            (out of bounds)
 
         // Nested match distinguishes out-of-bounds, present-but-none, and a value.
         let n0 = match (xs[0]) {
-            some(inner) => match (inner) {
-                some(v) => v, #[allow]
-                none => -1,
+            Some(inner) => match (inner) {
+                Some(v) => v, #[allow]
+                None => -1,
             },
-            none => -2, #[allow]
+            None => -2, #[allow]
         };
         let n1 = match (xs[1]) {
-            some(inner) => match (inner) {
-                some(v) => v, #[allow]
-                none => -1,
+            Some(inner) => match (inner) {
+                Some(v) => v, #[allow]
+                None => -1,
             },
-            none => -2, #[allow]
+            None => -2, #[allow]
         };
         let n9 = match (xs[9]) {
-            some(inner) => match (inner) {
-                some(v) => v, #[allow]
-                none => -1,
+            Some(inner) => match (inner) {
+                Some(v) => v, #[allow]
+                None => -1,
             },
-            none => -2, #[allow]
+            None => -2, #[allow]
         };
         print(to_str(n0)); // 1
         print(to_str(n1)); // -1   (present, inner none)
@@ -52,20 +52,20 @@ test({
 
         // `str?[]` indexed → `str??` — exercises nested-optional heap refcounting;
         // a leak or double-free would unbalance the alloc counts.
-        let ss = [some("hi"), none];
+        let ss = [Some("hi"), None];
         print(to_str(ss[0])); // some(some("hi"))
         print(to_str(ss[1])); // some(none)
     };
     assert(out == """
-        some(some(1))
-        some(some(1))
-        some(none)
-        none
+        Some(Some(1))
+        Some(Some(1))
+        Some(None)
+        None
         1
         -1
         -2
-        some(some("hi"))
-        some(none)
+        Some(Some("hi"))
+        Some(None)
 
     """);
 })

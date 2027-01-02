@@ -2,18 +2,18 @@
 #
 #     match (xs) { [x] => some(x), _ => none }
 #
-# — an array's one element, and `none` when it holds none or several. That is exactly `xs.only()`.
-# With a fallback in place of `none`,
+# — an array's one element, and `None` when it holds none or several. That is exactly `xs.only()`.
+# With a fallback in place of `None`,
 #
 #     match (xs) { [x] => x, _ => d }
 #
 # it is `xs.only().value_or(d)`.
 #
-# The `[x]` arm has to be one plain name and hand it back unchanged, bare or in `some(..)`: an arm
+# The `[x]` arm has to be one plain name and hand it back unchanged, bare or in `Some(..)`: an arm
 # that does something with the element is a `map` over what `only` finds, which is not this
 # lint's to advise. The default is held to the bar `match_value_or` holds its own to
 # (`is_constant_default`), since `value_or`'s default is evaluated whether or not the array held
-# one element; and `none` is not a default there, where the answer is an optional of its own.
+# one element; and `None` is not a default there, where the answer is an optional of its own.
 #
 # The hit points at the catch-all arm's body, one short expression on one line, so `#[allow]`
 # squelches it.
@@ -31,20 +31,20 @@ import { first, is_empty, last, len, only } from lists;
 
 # The hit for the `match` `self`, when it hands back an array's one element or gives up.
 pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
-    if (arms.len() != 2) { return none; };
+    if (arms.len() != 2) { return None; };
     let one = arms.first()?;
     let rest = arms.last()?;
     let binder = one.pattern.single_binder()?;
-    if (binder == "_") { return none; };
+    if (binder == "_") { return None; };
     let receiver = scrutinee.receiver_text();
 
-    // `[x] => some(x), _ => none`: the element or nothing.
+    // `[x] => Some(x), _ => None`: the element or nothing.
     if (let Call(SomeConstructor, wrapped, ..) = one.body.kind) {
         let Ident(name, _) = wrapped.only()?.kind.as_case::<Ident>()?;
-        if (name != binder || !rest.is_give_up()) { return none; };
-        return some(unfilled(
+        if (name != binder || !rest.is_give_up()) { return None; };
+        return Some(unfilled(
             Only,
-            `this \`match\` hands back an array's one element or \`none\` — write "{receiver}.`,
+            `this \`match\` hands back an array's one element or \`None\` — write "{receiver}.`,
             `()" instead`,
             rest.body.span,
         ));
@@ -52,9 +52,9 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
 
     // `[x] => x, _ => d`: the element or a default.
     let Ident(name, _) = one.body.kind.as_case::<Ident>()?;
-    if (name != binder || !matches (rest.pattern) { Wildcard }) { return none; };
-    if (rest.body.kind == NoneLiteral || !rest.body.is_constant_default()) { return none; };
-    some(LintHit {
+    if (name != binder || !matches (rest.pattern) { Wildcard }) { return None; };
+    if (rest.body.kind == NoneLiteral || !rest.body.is_constant_default()) { return None; };
+    Some(LintHit {
         named: [
             Named {
                 text: `this \`match\` hands back an array's one element or a default — write "{receiver}.`,
@@ -66,15 +66,15 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
         span: rest.body.span,
     })
 }.test({
-    // The element or nothing, and the hit on the catch-all's `none`.
+    // The element or nothing, and the hit on the catch-all's `None`.
     assert(lint_with_unfilled(
-        "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(x), _ => none } }",
+        "fn f(xs: i64[]) -> i64? { match (xs) { [x] => Some(x), _ => None } }",
         OfMatch(match_only),
     )?.shown() == [
-        """this `match` hands back an array's one element or `none` — write "xs.only()" instead""",
+        """this `match` hands back an array's one element or `None` — write "xs.only()" instead""",
     ]);
     assert(lint_with_unfilled(
-        "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(x), _ => none } }",
+        "fn f(xs: i64[]) -> i64? { match (xs) { [x] => Some(x), _ => None } }",
         OfMatch(match_only),
     )?$span == [60..64]);
 
@@ -99,17 +99,17 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
         """this `match` hands back an array's one element or a default — write "p.xs.only().value_or(P { x: 0, y: 1 })" instead""",
     ]);
     assert(lint_with_unfilled(
-        "fn f(a: i64[], b: i64[]) -> i64? { match (a || b) { [x] => some(x), _ => none } }",
+        "fn f(a: i64[], b: i64[]) -> i64? { match (a || b) { [x] => Some(x), _ => None } }",
         OfMatch(match_only),
     )?.shown() == [
-        """this `match` hands back an array's one element or `none` — write "<value>.only()" instead""",
+        """this `match` hands back an array's one element or `None` — write "<value>.only()" instead""",
     ]);
 
     // Shapes the lint must leave alone.
     // The element is transformed on the way out: a `map` over what `only` finds.
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(g(x)), _ => none } }",
+            "fn f(xs: i64[]) -> i64? { match (xs) { [x] => Some(g(x)), _ => None } }",
             OfMatch(match_only),
         )?.is_empty(),
     );
@@ -122,7 +122,7 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
     // Another name handed back, or a `some` of another value.
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(y), _ => none } }",
+            "fn f(xs: i64[]) -> i64? { match (xs) { [x] => Some(y), _ => None } }",
             OfMatch(match_only),
         )?.is_empty(),
     );
@@ -134,44 +134,44 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
         )?.is_empty(),
     );
 
-    // The catch-all gives `none` for an element that is itself an optional: the answers differ in
-    // type, and `value_or(none)` is not what was written.
+    // The catch-all gives `None` for an element that is itself an optional: the answers differ in
+    // type, and `value_or(None)` is not what was written.
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64?[]) -> i64? { match (xs) { [x] => x, _ => none } }",
+            "fn f(xs: i64?[]) -> i64? { match (xs) { [x] => x, _ => None } }",
             OfMatch(match_only),
         )?.is_empty(),
     );
     // Not exactly one plain name: two elements, a literal, a trailing `..`, `_`.
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64? { match (xs) { [a, b] => some(a), _ => none } }",
+            "fn f(xs: i64[]) -> i64? { match (xs) { [a, b] => Some(a), _ => None } }",
             OfMatch(match_only),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64? { match (xs) { [1] => some(1), _ => none } }",
+            "fn f(xs: i64[]) -> i64? { match (xs) { [1] => Some(1), _ => None } }",
             OfMatch(match_only),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64? { match (xs) { [a, ..] => some(a), _ => none } }",
+            "fn f(xs: i64[]) -> i64? { match (xs) { [a, ..] => Some(a), _ => None } }",
             OfMatch(match_only),
         )?.is_empty(),
     );
     // A third arm: the catch-all is not what is left.
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(x), [] => some(0), _ => none } }",
+            "fn f(xs: i64[]) -> i64? { match (xs) { [x] => Some(x), [] => Some(0), _ => None } }",
             OfMatch(match_only),
         )?.is_empty(),
     );
-    // A catch-all that is not `none` over `some(x)`: another question.
+    // A catch-all that is not `None` over `Some(x)`: another question.
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(x), _ => some(0) } }",
+            "fn f(xs: i64[]) -> i64? { match (xs) { [x] => Some(x), _ => Some(0) } }",
             OfMatch(match_only),
         )?.is_empty(),
     );

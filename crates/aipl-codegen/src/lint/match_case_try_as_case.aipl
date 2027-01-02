@@ -6,17 +6,17 @@
 #     }
 #
 # — as the last thing a function does: a variant value destructured when it is one
-# case, and given up on with `none` otherwise. That is
+# case, and given up on with `None` otherwise. That is
 # `let Field(base, field) = x.as_case::<Field>()?;` followed by `rest`, which says the early
 # exit first and leaves the rest of the function at one level instead of inside an arm.
 #
-# It has to be the function's *tail* (see `tail_matches`): the `?` returns `none` from
+# It has to be the function's *tail* (see `tail_matches`): the `?` returns `None` from
 # the function, which is only the `match`'s own answer when the `match` is what the
 # function returns. The first arm must be a variant case's constructor pattern and the
-# second the catch-all giving `none`. A first arm that returns the matched value itself,
-# `K(..) => some(x)`, is `match_case_as_case`'s, whose answer is shorter still.
+# second the catch-all giving `None`. A first arm that returns the matched value itself,
+# `K(..) => Some(x)`, is `match_case_as_case`'s, whose answer is shorter still.
 #
-# The hit points at the `_ => none` arm, a short line the formatter keeps in place, so
+# The hit points at the `_ => None` arm, a short line the formatter keeps in place, so
 # `#[allow]` squelches it.
 
 import { as_case, equal as ==, logical_not as ! } from builtins;
@@ -27,18 +27,18 @@ import { LintHit, OfTailMatches, lint_with_unfilled, shown, unfilled } from "./l
 import { receiver_text } from "./option_match.aipl";
 import { is_empty } from lists;
 
-# The hit for the `match` `self`, a tail match of the function, when it gives up with `none`
+# The hit for the `match` `self`, a tail match of the function, when it gives up with `None`
 # unless a value is one case.
 pub fn match_case_try_as_case(self: Expr) -> LintHit? {
     let Match(scrutinee, arms) = self.kind.as_case::<Match>()?;
-    let [case_arm, other_arm] = arms else { return none; };
+    let [case_arm, other_arm] = arms else { return None; };
     let pattern = case_arm.pattern.case_pattern()?;
-    if (!other_arm.is_give_up()) { return none; };
-    // `K(..) => some(x)` of the matched value is `match_case_as_case`'s.
+    if (!other_arm.is_give_up()) { return None; };
+    // `K(..) => Some(x)` of the matched value is `match_case_as_case`'s.
     if (let Call(SomeConstructor, wrapped, ..) = case_arm.body.kind) {
-        if (wrapped$show_expr() == [scrutinee.show_expr()]) { return none; };
+        if (wrapped$show_expr() == [scrutinee.show_expr()]) { return None; };
     };
-    some(unfilled(
+    Some(unfilled(
         AsCase,
         `this match gives up with none unless the value is {pattern.case}, and is the last thing the function does — write "{pattern.statement_head()}{scrutinee.receiver_text()}.`,
         `::<{pattern.case}>()?;" and continue with the arm's body`,
@@ -47,7 +47,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
 }.test({
     // The value destructured, with the payload it names bound by the `let`.
     assert(lint_with_unfilled(
-        "fn f(x: Expr) -> i64? { match (x) { Field(base, field) => some(base), _ => none } }",
+        "fn f(x: Expr) -> i64? { match (x) { Field(base, field) => Some(base), _ => None } }",
         OfTailMatches(match_case_try_as_case),
     )?.shown() == [
         `this match gives up with none unless the value is Field, and is the last thing the function does — write "let Field(base, field) = x.as_case::<Field>()?;" and continue with the arm's body`,
@@ -56,13 +56,13 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
     // A payload the arm does not name has nothing to bind, and a match that follows
     // statements is still the tail.
     assert(lint_with_unfilled(
-        "fn f(x: Expr) -> i64? { g(); match (x) { Field(..) => some(1), _ => none } }",
+        "fn f(x: Expr) -> i64? { g(); match (x) { Field(..) => Some(1), _ => None } }",
         OfTailMatches(match_case_try_as_case),
     )?.shown() == [
         `this match gives up with none unless the value is Field, and is the last thing the function does — write "x.as_case::<Field>()?;" and continue with the arm's body`,
     ]);
     assert(lint_with_unfilled(
-        "fn f(x: Expr) -> i64? { match (x) { Empty => some(1), _ => none } }",
+        "fn f(x: Expr) -> i64? { match (x) { Empty => Some(1), _ => None } }",
         OfTailMatches(match_case_try_as_case),
     )?.shown() == [
         `this match gives up with none unless the value is Empty, and is the last thing the function does — write "x.as_case::<Empty>()?;" and continue with the arm's body`,
@@ -70,7 +70,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
 
     // Through an `if`'s branch and another `match`'s arm.
     assert(lint_with_unfilled(
-        "fn f(x: Expr, c: bool) -> i64? { if (c) { match (x) { Field(b, f) => some(b), _ => none } } else { none } }",
+        "fn f(x: Expr, c: bool) -> i64? { if (c) { match (x) { Field(b, f) => Some(b), _ => None } } else { None } }",
         OfTailMatches(match_case_try_as_case),
     )?.shown() == [
         `this match gives up with none unless the value is Field, and is the last thing the function does — write "let Field(b, f) = x.as_case::<Field>()?;" and continue with the arm's body`,
@@ -80,25 +80,25 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
     // (`match_case_as_case`'s), the fallback is something else, an optional's own cases.
     assert(
         lint_with_unfilled(
-            "fn f(x: Expr) -> i64? { let y = match (x) { Field(b, f) => some(b), _ => none }; y }",
+            "fn f(x: Expr) -> i64? { let y = match (x) { Field(b, f) => Some(b), _ => None }; y }",
             OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(x: Expr) -> Expr? { match (x) { Field(..) => some(x), _ => none } }",
+            "fn f(x: Expr) -> Expr? { match (x) { Field(..) => Some(x), _ => None } }",
             OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(x: Expr) -> i64? { match (x) { Field(b, f) => some(b), _ => some(0) } }",
+            "fn f(x: Expr) -> i64? { match (x) { Field(b, f) => Some(b), _ => Some(0) } }",
             OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) -> i64? { match (o) { some(v) => some(v), _ => none } }",
+            "fn f(o: i64?) -> i64? { match (o) { Some(v) => Some(v), _ => None } }",
             OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
@@ -111,8 +111,8 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
             """
                 fn doubled(s: Shape) -> i64? {
                     let r = match (s) {
-                        Circle(r) => some(r),
-                        _ => none,
+                        Circle(r) => Some(r),
+                        _ => None,
                     };
                     r
                 }
@@ -120,14 +120,14 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
             OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
-    // The fallthrough is not `none`.
+    // The fallthrough is not `None`.
     assert(
         lint_with_unfilled(
             """
                 fn radius_or_zero(s: Shape) -> i64? {
                     match (s) {
-                        Circle(r) => some(r),
-                        _ => some(0),
+                        Circle(r) => Some(r),
+                        _ => Some(0),
                     }
                 }
             """,
@@ -140,9 +140,9 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
             """
                 fn extent(s: Shape) -> i64? {
                     match (s) {
-                        Circle(r) => some(r),
-                        Rect(w, h) => some(w + h),
-                        _ => none,
+                        Circle(r) => Some(r),
+                        Rect(w, h) => Some(w + h),
+                        _ => None,
                     }
                 }
             """,
@@ -156,8 +156,8 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
                 fn radii(shapes: Shape[]) -> i64?[] {
                     shapes.map(|s| {
                         match (s) {
-                            Circle(r) => some(r),
-                            _ => none,
+                            Circle(r) => Some(r),
+                            _ => None,
                         }
                     })
                 }
@@ -178,8 +178,8 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
         """
             fn radius(s: Shape) -> i64? {
                 match (s) {
-                    Circle(r) => some(r * 2),
-                    _ => none,
+                    Circle(r) => Some(r * 2),
+                    _ => None,
                 }
             }
         """,
@@ -193,10 +193,10 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
             fn wide(s: Shape) -> i64? {
                 match (s) {
                     Rect(w, h) => match (Circle(w)) {
-                        Circle(r) => some(r + h),
-                        _ => none,
+                        Circle(r) => Some(r + h),
+                        _ => None,
                     },
-                    _ => none,
+                    _ => None,
                 }
             }
         """,
@@ -210,8 +210,8 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
         """
             fn only_empty(s: Shape, n: i64) -> i64? {
                 match (s) {
-                    Empty => some(n),
-                    _ => none,
+                    Empty => Some(n),
+                    _ => None,
                 }
             }
         """,

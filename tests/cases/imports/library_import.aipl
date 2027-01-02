@@ -9,10 +9,10 @@ import { Column, tabulate } from tabulate;
 
 fn count_of(self: str) -> str {
     match (parse(self)) {
-        ok(Object(members)) => `{members.len()} member(s)`,
-        ok(Number(text)) => text,
-        ok(..) => "other",
-        err(..) => "bad",
+        Ok(Object(members)) => `{members.len()} member(s)`,
+        Ok(Number(text)) => text,
+        Ok(..) => "other",
+        Err(..) => "bad",
     }
 }.test({
     assert(count_of("42") == "42");

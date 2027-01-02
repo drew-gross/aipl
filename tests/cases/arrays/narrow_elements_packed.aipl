@@ -62,7 +62,7 @@ test({
         print(`{w} {w[1..]} {w == [-70000, 3, 100000]} {w[2].value_or(0)}`);
 
         print(`{halves(true)} {halves(false)}`);
-        let wrapped: u8[]? = some([200, 1]);
+        let wrapped: u8[]? = Some([200, 1]);
         print(`{wrapped.value_or([])}`);
 
         let nested: u8[][] = [[1, 255], [], [9]];

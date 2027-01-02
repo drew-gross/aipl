@@ -14,8 +14,8 @@ fn doubled(xs: i64*) -> i64[] { xs$double() }.test({
     // The other shapes keep working.
     assert(doubled([3, 1]) == [6, 2]);
     assert(doubled(5) == [10]);
-    assert(doubled(some(5)) == [10]);
-    assert(doubled(none).is_empty());
+    assert(doubled(Some(5)) == [10]);
+    assert(doubled(None).is_empty());
 })
 
 fn parity(self: i64) -> i64 { self % 2 }

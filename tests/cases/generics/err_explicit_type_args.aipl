@@ -2,7 +2,7 @@
 # satisfying its bound, on a function that has type parameters, and agreeing
 # with what the arguments are.
 
-fn nothing<T: int>(s: str) -> T? { none }
+fn nothing<T: int>(s: str) -> T? { None }
 
 fn pair<A: any, B: any>(a: A, b: B) -> A { a }
 

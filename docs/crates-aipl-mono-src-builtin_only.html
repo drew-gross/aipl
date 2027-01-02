@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_only.aipl</code></h1>
 
-      <div class="module-doc"><p>It is what <code>let [x] = xs else { return none; };</code> asks, as an expression: <code>let x = xs.only()?;</code>. <code>first</code> is the element of an array that has one, <code>last</code> the element at the end, and this is the element of an array that is <em>only</em> that — none when there is no element, and none when there is more than one, since nothing says which was meant.</p></div>
+      <div class="module-doc"><p>It is what <code>let [x] = xs else { return None; };</code> asks, as an expression: <code>let x = xs.only()?;</code>. <code>first</code> is the element of an array that has one, <code>last</code> the element at the end, and this is the element of an array that is <em>only</em> that — none when there is no element, and none when there is more than one, since nothing says which was meant.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn only&#60;T: any&#62;(self: T[]) -&#62; T?</code></pre>
 
-          <div class="doc"><p>The one element of an array of exactly one, or <code>none</code> when it holds none or several.</p></div>
+          <div class="doc"><p>The one element of an array of exactly one, or <code>None</code> when it holds none or several.</p></div>
 
 
 

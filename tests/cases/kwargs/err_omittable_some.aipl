@@ -1,16 +1,16 @@
-# The mistake a reader of the `hi: u64? = none` spelling makes. It is caught
+# The mistake a reader of the `hi: u64? = None` spelling makes. It is caught
 # here rather than left to wrap into a `u64??` and report a type nobody wrote.
 
 import { print, value_or } from builtins;
 
-fn clamp(x: u64, hi?: u64 = none) -> str { `{x} {hi.value_or(99)}` }
+fn clamp(x: u64, hi?: u64 = None) -> str { `{x} {hi.value_or(99)}` }
 
 fn subject() !prints {
-    print(clamp(5, hi=some(3)));
+    print(clamp(5, hi=Some(3)));
 }
 --- check --compile ---
 error: fn "clamp": keyword argument "hi" takes the value itself, not an optional — drop the "some(..)"
  --> ./tests/cases/kwargs/err_omittable_some.aipl:9:23
   |
-9 |     print(clamp(5, hi=some(3)));
+9 |     print(clamp(5, hi=Some(3)));
   |                       ^^^^^^^

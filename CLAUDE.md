@@ -621,7 +621,7 @@ characters they are written with.
 
 ## Literals over variables
 Write the literal where it is used. `let nothing = [];` is the worst case: the literal is shorter
-than the name, and the name says nothing the literal did not. `[].f()`, `f(none)` and `Record {}`
+than the name, and the name says nothing the literal did not. `[].f()`, `f(None)` and `Record {}`
 at the use read better than a variable standing for them, and a typed empty (`let nothing: i64[] =
 []`) is rarely needed: the context types it.
 
@@ -736,7 +736,7 @@ would both answer `Add` and the flavor would be lost.
 
 The builtin table (`builtin_table.aipl`, `crates/aipl-codegen/src/`) is where
 the compiler declares these: a builtin that provides an operator carries
-`operator: some("==")`, and `implementation` when it runs another builtin's
+`operator: Some("==")`, and `implementation` when it runs another builtin's
 (`wrapping_increment` runs `wrapping_add`'s). Extend it rather than adding a
 per-operator special case. The Rust side reads the rows (`operator_builtin`,
 `operator_named_forms` in `aipl-syntax`) and the AIPL side asks the table
@@ -780,7 +780,7 @@ ignores or duplicate another arm's body:
   binds the same names in the same order, so two cases whose payloads line up
   share one arm: `Between(o, c) | Nested(o, c) => ..`. Mixing is fine —
   `Point | Circle(..)` binds nothing either way. What is refused is alternatives
-  that disagree (`some(v) | none`), which would leave `v` unbound in one branch.
+  that disagree (`Some(v) | None`), which would leave `v` unbound in one branch.
 
 So a `match` with two identical arm bodies is a `match` with one arm missing a
 `|`. The exception is width: a 16-way alternation runs past 100 columns and the
@@ -886,7 +886,7 @@ relocates a marker written there (e.g. inside a `match (..) {` header) onto its
 own line, where it squelches nothing.
 
 Point the hit at a single-line sub-expression that identifies the shape — for
-`match_is_some_and`, the `none => false` arm rather than the whole `match`. Then
+`match_is_some_and`, the `None => false` arm rather than the whole `match`. Then
 verify by squelching it somewhere real and re-running `aipl check --fix`.
 
 This matters more than it sounds: an AIPL-implemented builtin
@@ -900,8 +900,8 @@ of those programs. One such lint took out 66 cases at once.
   `to_str(v)` is exactly what `` `{v}` `` interpolates: a `char` renders `x` and
   a `str` renders its text, with no quotes. Only a char or str *nested* in a
   rendered array, struct or optional keeps its literal form (`['a', 'b']`,
-  `some("s")`), where the quotes tell it apart from the structure around it.
-  Note `s[i]` is a `char?`, not a `char`, so it renders `some('x')`. Indexing
+  `Some("s")`), where the quotes tell it apart from the structure around it.
+  Note `s[i]` is a `char?`, not a `char`, so it renders `Some('x')`. Indexing
   a `str`'s bytes for text still wants the one-byte **slice** `s[i..i + 1]`.
 - **A `"""` block is raw *and* dedented.** No escape processing, and the common
   leading indent is stripped — so on a single-line block a leading space is

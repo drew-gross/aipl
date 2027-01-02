@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_is_none_or.aipl</code></h1>
 
-      <div class="module-doc"><p>The mirror of <code>is_some_and</code>: that one is false for <code>none</code>, this one true. It is what <code>x.value_or(0) == 0</code> means, said without choosing a stand-in for the <code>none</code> that the comparison is meant to accept (<code>x.is_none_or(|n| n == 0)</code>), and it answers the question that is asked when an absent value should pass a check as well as one that satisfies it.</p></div>
+      <div class="module-doc"><p>The mirror of <code>is_some_and</code>: that one is false for <code>None</code>, this one true. It is what <code>x.value_or(0) == 0</code> means, said without choosing a stand-in for the <code>None</code> that the comparison is meant to accept (<code>x.is_none_or(|n| n == 0)</code>), and it answers the question that is asked when an absent value should pass a check as well as one that satisfies it.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn is_none_or&#60;T: any&#62;(self: T?, pred: (T) -&#62; bool) -&#62; bool</code></pre>
 
-          <div class="doc"><p>True when <code>self</code> is <code>none</code> (the predicate is not called), or <code>some(x)</code> and <code>pred(x)</code> holds.</p></div>
+          <div class="doc"><p>True when <code>self</code> is <code>None</code> (the predicate is not called), or <code>Some(x)</code> and <code>pred(x)</code> holds.</p></div>
 
 
           <ul class="slots">
@@ -40,7 +40,7 @@
 
             <li><code>pred: (T) -&#62; bool</code>
 
-              <div class="doc"><p>What a value has to satisfy; a <code>none</code> has nothing to satisfy it with, and passes.</p></div>
+              <div class="doc"><p>What a value has to satisfy; a <code>None</code> has nothing to satisfy it with, and passes.</p></div>
 
             </li>
 

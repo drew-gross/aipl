@@ -1360,8 +1360,8 @@ pub fn take_test_run() -> TestRun {
 extern "C" fn aipl_test_fail_none() {
     with_tests(|tests| {
         let line = match &tests.cur_site {
-            Some(site) => format!("  `?` propagated a `none` at {site}"),
-            None => "  `?` propagated a `none`".to_string(),
+            Some(site) => format!("  `?` propagated a `None` at {site}"),
+            None => "  `?` propagated a `None`".to_string(),
         };
         tests.print_fail_header();
         tests.report_line(&line);
@@ -15284,12 +15284,12 @@ fn render_opt_level<M: Module>(
 
     builder.switch_to_block(none_b);
     builder.seal_block(none_b);
-    let none_len = emit_lit(module, builder, cx, sink, b"none")?;
+    let none_len = emit_lit(module, builder, cx, sink, b"None")?;
     builder.ins().jump(merge, &[BlockArg::Value(none_len)]);
 
     builder.switch_to_block(some_b);
     builder.seal_block(some_b);
-    let open = emit_lit(module, builder, cx, sink, b"some(")?;
+    let open = emit_lit(module, builder, cx, sink, b"Some(")?;
     let inner = if depth == 1 {
         // Innermost layer: the core value lives in the shared value field.
         let core_val = component(builder, slot_ptr, OPT_VALUE_OFFSET, core, cx.structs);
@@ -15337,9 +15337,9 @@ fn emit_render_result<M: Module>(
     builder.switch_to_block(ok_b);
     builder.seal_block(ok_b);
     let len = if payload_trivial(ok_ty) {
-        emit_lit(module, builder, cx, sink, b"ok()")?
+        emit_lit(module, builder, cx, sink, b"Ok()")?
     } else {
-        let open = emit_lit(module, builder, cx, sink, b"ok(")?;
+        let open = emit_lit(module, builder, cx, sink, b"Ok(")?;
         let okv = component(builder, slot_ptr, OPT_VALUE_OFFSET, ok_ty, cx.structs);
         let inner = emit_render(module, builder, cx, okv, ok_ty, sink)?;
         let close = emit_lit(module, builder, cx, sink, b")")?;
@@ -15351,9 +15351,9 @@ fn emit_render_result<M: Module>(
     builder.switch_to_block(err_b);
     builder.seal_block(err_b);
     let len = if payload_trivial(err_ty) {
-        emit_lit(module, builder, cx, sink, b"err()")?
+        emit_lit(module, builder, cx, sink, b"Err()")?
     } else {
-        let open = emit_lit(module, builder, cx, sink, b"err(")?;
+        let open = emit_lit(module, builder, cx, sink, b"Err(")?;
         let errv = component(builder, slot_ptr, OPT_VALUE_OFFSET, err_ty, cx.structs);
         let inner = emit_render(module, builder, cx, errv, err_ty, sink)?;
         let close = emit_lit(module, builder, cx, sink, b")")?;

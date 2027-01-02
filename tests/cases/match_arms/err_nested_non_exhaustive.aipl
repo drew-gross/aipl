@@ -1,18 +1,18 @@
 # A nested match is checked exhaustive over the whole arm list, and a missing
-# case is named as a value shape — here nothing matches a `none` on the right.
+# case is named as a value shape — here nothing matches a `None` on the right.
 
 import { print } from builtins;
 
 fn f(a: i64, b: i64?) -> str {
     match (a, b) {
-        (1, some(1)) => "a",
-        (x, some(y)) => "b",
-        (0, none) => "c",
+        (1, Some(1)) => "a",
+        (x, Some(y)) => "b",
+        (0, None) => "c",
     }
 }
 
 fn subject() !prints {
-    print(f(1, none));
+    print(f(1, None));
 }
 --- check --compile ---
 error: non-exhaustive match: (_, none) is not matched

@@ -51,7 +51,7 @@ pub fn is_empty_longhand(self: Call(callee, args, ..)) -> LintHit? {
     } else {
         args.length_equal_zero(callee)?
     };
-    some(advice(IsEmpty, `emptiness asked the long way — use "{receiver.operand_text()}.`, `()"`))
+    Some(advice(IsEmpty, `emptiness asked the long way — use "{receiver.operand_text()}.`, `()"`))
 }.test({
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { x.len() == 0 && x.is_empty() }",
@@ -116,20 +116,20 @@ pub fn is_empty_longhand(self: Call(callee, args, ..)) -> LintHit? {
 # The receiver of the test the one argument `self` negates, when `callee` is `!` and it is
 # `!x.is_nonempty()`.
 fn negated_nonempty(self: Expr[], callee: Callee) -> Expr? {
-    if (callee != Builtin(LogicalNot)) { return none; };
+    if (callee != Builtin(LogicalNot)) { return None; };
     let Call(inner, args, ..) = self[0]?.kind.as_case::<Call>()?;
-    if (args.len() != 1 || inner != Builtin(IsNonempty)) { return none; };
+    if (args.len() != 1 || inner != Builtin(IsNonempty)) { return None; };
     args[0]
 }
 
 # The receiver of the length that the two arguments `self` compare with zero for equality, when
 # `callee` is `==`.
 fn length_equal_zero(self: Expr[], callee: Callee) -> Expr? {
-    if (callee != Builtin(Equal)) { return none; };
-    let [left, right] = self else { return none; };
+    if (callee != Builtin(Equal)) { return None; };
+    let [left, right] = self else { return None; };
     if (right.is_zero()) { return left.length_receiver(); };
     if (left.is_zero()) { return right.length_receiver(); };
-    none
+    None
 }
 
 # The receiver of the call `self` when it is a call of `len`, however it was spelled: `x.len()` is
@@ -137,6 +137,6 @@ fn length_equal_zero(self: Expr[], callee: Callee) -> Expr? {
 # free call `len(x)`.
 fn length_receiver(self: Expr) -> Expr? {
     let Call(callee, args, ..) = self.kind.as_case::<Call>()?;
-    if (callee != Builtin(Len) || args.len() != 1) { return none; };
+    if (callee != Builtin(Len) || args.len() != 1) { return None; };
     args[0]
 }

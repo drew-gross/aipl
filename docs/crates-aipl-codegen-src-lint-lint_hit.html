@@ -100,7 +100,7 @@
 
             </li>
 
-            <li><code>replacement: Expr? = none</code>
+            <li><code>replacement: Expr? = None</code>
 
               <div class="doc"><p>What the code the hit points at could be written as instead. It is shown after the message, as the file would write it: each call the lint made up is written under the name the file imports its builtin by, and the imports it lacks are named, as for the builtins in <code>named</code>.</p></div>
 
@@ -275,7 +275,7 @@
     spell: (BuiltinTag, bool) -&#62; Spelling?,
 ) -&#62; FilledHit?</code></pre>
 
-          <div class="doc"><p><code>self</code> as the hit it is for a file that writes each thing it names as <code>spell</code> says, or <code>none</code> when some of them cannot be written: the advice is dropped.</p></div>
+          <div class="doc"><p><code>self</code> as the hit it is for a file that writes each thing it names as <code>spell</code> says, or <code>None</code> when some of them cannot be written: the advice is dropped.</p></div>
 
 
 
@@ -290,7 +290,7 @@
           </h3>
           <pre class="signature"><code>pub fn filled_assuming(self: LintHit, spelled: str?) -&#62; str</code></pre>
 
-          <div class="doc"><p><code>self</code> with each thing it names written as <code>spelled</code>, the spelling a file that imports them has (<code>none</code>: it imports none, and the advice names the import). For a lint's own test of the message it gives.</p></div>
+          <div class="doc"><p><code>self</code> with each thing it names written as <code>spelled</code>, the spelling a file that imports them has (<code>None</code>: it imports none, and the advice names the import). For a lint's own test of the message it gives.</p></div>
 
 
 
@@ -843,7 +843,7 @@
           </h3>
           <pre class="signature"><code>fn made_call(self: Call) -&#62; (BuiltinTag, bool)?</code></pre>
 
-          <div class="doc"><p>The call <code>self</code> made up, as the builtin it calls and whether it is called as a method: what decides how the file can write it, since an operator has no method spelling. <code>none</code> for a call a file wrote itself, which carries the name it was written under.</p></div>
+          <div class="doc"><p>The call <code>self</code> made up, as the builtin it calls and whether it is called as a method: what decides how the file can write it, since an operator has no method spelling. <code>None</code> for a call a file wrote itself, which carries the name it was written under.</p></div>
 
 
 
@@ -906,7 +906,7 @@
     spell: (BuiltinTag, bool) -&#62; Spelling?,
 ) -&#62; Written?</code></pre>
 
-          <div class="doc"><p>The text a hit's replacement adds to its message, with each call it made up written as <code>spell</code> says. <code>none</code> when some call cannot be written.</p></div>
+          <div class="doc"><p>The text a hit's replacement adds to its message, with each call it made up written as <code>spell</code> says. <code>None</code> when some call cannot be written.</p></div>
 
 
 

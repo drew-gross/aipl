@@ -1,4 +1,4 @@
-# An array grown in a loop and handed back inside a struct, a tuple or an `ok(..)`
+# An array grown in a loop and handed back inside a struct, a tuple or an `Ok(..)`
 # is still written in place: the cost of building it does not depend on how
 # long it grows.
 #
@@ -16,10 +16,10 @@ struct Batch { items: i64[], count: i64 }
 
 fn add(mut self: i64[], item: i64?) {
     match (item) {
-        some(v) => {
+        Some(v) => {
             set self.push(v);
         },
-        none => {},
+        None => {},
     };
 }
 
@@ -27,7 +27,7 @@ fn bare(n: i64) -> i64[] {
     mut items: i64[] = [];
     mut i: i64 = 0;
     while (i < n) {
-        set items.add(some(i));
+        set items.add(Some(i));
         set i++;
     }
     items
@@ -39,7 +39,7 @@ fn in_struct(n: i64) -> Batch {
     mut items: i64[] = [];
     mut i: i64 = 0;
     while (i < n) {
-        set items.add(some(i));
+        set items.add(Some(i));
         set i++;
     }
     Batch { items, count: n }
@@ -51,7 +51,7 @@ fn in_tuple(n: i64) -> (i64[], i64) {
     mut items: i64[] = [];
     mut i: i64 = 0;
     while (i < n) {
-        set items.add(some(i));
+        set items.add(Some(i));
         set i++;
     }
     (items, n)
@@ -63,12 +63,12 @@ fn in_ok(n: i64) -> Batch!str {
     mut items: i64[] = [];
     mut i: i64 = 0;
     while (i < n) {
-        set items.add(some(i));
+        set items.add(Some(i));
         set i++;
     }
-    ok(Batch { items, count: n })
+    Ok(Batch { items, count: n })
 }.test({
-    assert(in_ok(3) == ok(Batch { items: [0, 1, 2], count: 3 }));
+    assert(in_ok(3) == Ok(Batch { items: [0, 1, 2], count: 3 }));
 })
 
 benchmark({

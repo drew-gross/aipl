@@ -117,16 +117,16 @@ fn tuple_struct(elements: SuperType[]) -> StructDecl {
     if (elements$has_type_variable().any()) {
         StructDecl {
             name: synthetic_name(`{tuple_template()}{elements.len()}`),
-            doc: none,
+            doc: None,
             type_vars: positions.map(|position| TypeParam {
                 name: `_T{position}`,
                 bound: AnyBound,
-                default: none,
+                default: None,
             }),
             fields: positions.map(|position| FieldDecl {
                 name: synthetic_name(`_{position}`),
                 ty: TypeVar(`_T{position}`),
-                default: none,
+                default: None,
             }),
         }
     } else {
@@ -134,13 +134,13 @@ fn tuple_struct(elements: SuperType[]) -> StructDecl {
         // application of a generic is.
         StructDecl {
             name: synthetic_name(tuple_struct_name(elements)),
-            doc: none,
+            doc: None,
             type_vars: [],
             fields: elements.map_with_key(
                 |position, element| FieldDecl {
                     name: synthetic_name(`_{position}`),
                     ty: element.instance_named(),
-                    default: none,
+                    default: None,
                 },
             ),
         }
@@ -172,7 +172,7 @@ pub fn tuples_lowered(self: DeclaredItem[]) -> DeclaredItem[] {
     [..structs, ..self$map_types(tuples_named)]
 }.test({
     fn lowered(source: str) -> str[] {
-        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
+        let Ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
             return ["does not parse"];
         };
         program.items.reject_arms::<Import>().tuples_lowered()$show_item()
@@ -206,13 +206,13 @@ pub fn tuples_lowered(self: DeclaredItem[]) -> DeclaredItem[] {
     assert(lowered("""
         struct S { pair: (i64, i64)[] }
         variant V = A((str, str)) | B
-        fn f() { let x: (i64, i64)? = none; let g = |p: (str, str)| { p }; }
+        fn f() { let x: (i64, i64)? = None; let g = |p: (str, str)| { p }; }
     """) == [
         "struct __tuple$i64$i64(_0: i64, _1: i64)",
         "struct __tuple$str$str(_0: str, _1: str)",
         "struct S(pair: __tuple$i64$i64[])",
         "variant V(A(__tuple$str$str) | B)",
-        "fn f() = let x: __tuple$i64$i64? = none; let g = |p: __tuple$str$str| p;",
+        "fn f() = let x: __tuple$i64$i64? = None; let g = |p: __tuple$str$str| p;",
     ]);
 
     // A tuple over a type variable has no layout yet: it is an application of the template of

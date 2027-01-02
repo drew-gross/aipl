@@ -1,19 +1,19 @@
-# Structural equality of optionals (including nesting and comparison to `none`).
+# Structural equality of optionals (including nesting and comparison to `None`).
 
 import { equal as ==, logical_not as !, not_equal as != } from builtins;
 
 fn eq_opt(a: i64?, b: i64?) -> bool { a == b }.test({
-    let a = some(5);
-    let b = some(5);
-    let c = some(6);
+    let a = Some(5);
+    let b = Some(5);
+    let c = Some(6);
     assert(a == b);
     assert(!(a == c));
     assert(a != c);
-    assert(!(a == none));
+    assert(!(a == None));
 
-    let d = some(some(7));
-    let e = some(some(7));
-    let g = some(some(8));
+    let d = Some(Some(7));
+    let e = Some(Some(7));
+    let g = Some(Some(8));
     assert(d == e);
     assert(!(d == g));
 })

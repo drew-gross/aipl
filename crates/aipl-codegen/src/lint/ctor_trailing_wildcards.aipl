@@ -67,7 +67,7 @@ pub fn ctor_trailing_wildcards(Function { sig, body }) -> LintHit[] {
     )? == ["`A(_, _)` ends in 2 unread slots — write `A(..)`"]);
     // A pattern nested in another, a parameter, and a `let .. else`.
     assert(lint_function_messages(
-        "fn f(self: V?) -> i64 { match (self) { some(A(x, _, _)) => x, _ => 0 } }",
+        "fn f(self: V?) -> i64 { match (self) { Some(A(x, _, _)) => x, _ => 0 } }",
         ctor_trailing_wildcards,
     )? == ["`A(x, _, _)` ends in 2 unread slots — write `A(x, ..)`"]);
     assert(lint_function_messages(

@@ -9,7 +9,7 @@
 #
 # `maybe_parts` returns `i64[]?`. The wrapper would have to come apart before
 # anything could be appended, and `set v.extend(..)` has nowhere to put the
-# `none` — so only plain `T[]` producers are minted at all.
+# `None` — so only plain `T[]` producers are minted at all.
 #
 # `counted` is the shape the *length* folder takes instead: its result reaches
 # `len`, not `extend`, so `aipl_mono::counting_variants` mints `parts$len` for
@@ -31,8 +31,8 @@ fn handed_back(xs: i64[]) -> i64[] { xs }
 
 fn maybe_parts(n: i64) -> i64[]? {
     match (n) {
-        0 => none,
-        _ => some(parts(n)),
+        0 => None,
+        _ => Some(parts(n)),
     }
 }
 

@@ -18,7 +18,7 @@
 # because of where it sits, and a `200` on its own would be an `i64`. `small` below
 # is the program that would notice.
 #
-# An index past the end of a *non-empty* literal (`["beta"][1]`) is `none` of the
+# An index past the end of a *non-empty* literal (`["beta"][1]`) is `None` of the
 # literal's element type, which the literal's own recorded type supplies.
 # `second_form` asks for exactly that.
 

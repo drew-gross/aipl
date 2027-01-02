@@ -23,13 +23,13 @@ import { is_empty, sort_by } from lists;
 
 # The hit for the `match` `self`, when it only answers whether its result is an `ok`.
 pub fn match_is_ok(self: Match(scrutinee, arms)) -> LintHit? {
-    let [ok_arm, err_arm] = arms.sort_by(ok_first) else { return none; };
-    if (!ok_arm.pattern.names_case("ok") || !err_arm.pattern.names_case("err")) { return none; };
-    if (!ok_arm.pattern.ignores_payload() || !err_arm.pattern.ignores_payload()) { return none; };
-    if (ok_arm.body.bool_value() != some(true) || err_arm.body.bool_value() != some(false)) {
-        return none;
+    let [ok_arm, err_arm] = arms.sort_by(ok_first) else { return None; };
+    if (!ok_arm.pattern.names_case("ok") || !err_arm.pattern.names_case("err")) { return None; };
+    if (!ok_arm.pattern.ignores_payload() || !err_arm.pattern.ignores_payload()) { return None; };
+    if (ok_arm.body.bool_value() != Some(true) || err_arm.body.bool_value() != Some(false)) {
+        return None;
     };
-    some(unfilled(
+    Some(unfilled(
         IsOk,
         `this \`match\` only answers whether its result is an \`ok\` — write "{scrutinee.receiver_text()}.`,
         `()" instead`,
@@ -38,13 +38,13 @@ pub fn match_is_ok(self: Match(scrutinee, arms)) -> LintHit? {
 }.test({
     // Either order.
     assert(lint_with_unfilled(
-        "fn f(r: i64!str) -> bool { match (r) { ok(..) => true, err(..) => false } }",
+        "fn f(r: i64!str) -> bool { match (r) { Ok(..) => true, Err(..) => false } }",
         OfMatch(match_is_ok),
     )?.shown() == [
         """this `match` only answers whether its result is an `ok` — write "r.is_ok()" instead""",
     ]);
     assert(lint_with_unfilled(
-        "fn f(r: i64!str) -> bool { match (r) { err(..) => false, ok(..) => true } }",
+        "fn f(r: i64!str) -> bool { match (r) { Err(..) => false, Ok(..) => true } }",
         OfMatch(match_is_ok),
     )?.shown() == [
         """this `match` only answers whether its result is an `ok` — write "r.is_ok()" instead""",
@@ -52,7 +52,7 @@ pub fn match_is_ok(self: Match(scrutinee, arms)) -> LintHit? {
 
     // The hit is the `err` arm's literal.
     assert(lint_with_unfilled(
-        "fn f(r: i64!str) -> bool { match (r) { ok(..) => true, err(..) => false } }",
+        "fn f(r: i64!str) -> bool { match (r) { Ok(..) => true, Err(..) => false } }",
         OfMatch(match_is_ok),
     )?$span == [66..71]);
 
@@ -60,37 +60,37 @@ pub fn match_is_ok(self: Match(scrutinee, arms)) -> LintHit? {
     // computes its answer, a `_` arm, and an optional.
     assert(
         lint_with_unfilled(
-            "fn f(r: i64!str) -> bool { match (r) { ok(..) => false, err(..) => true } }",
+            "fn f(r: i64!str) -> bool { match (r) { Ok(..) => false, Err(..) => true } }",
             OfMatch(match_is_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(r: i64!str) -> bool { match (r) { ok(v) => true, err(..) => false } }",
+            "fn f(r: i64!str) -> bool { match (r) { Ok(v) => true, Err(..) => false } }",
             OfMatch(match_is_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(r: i64!str) -> bool { match (r) { ok(_) => true, err(_) => false } }",
+            "fn f(r: i64!str) -> bool { match (r) { Ok(_) => true, Err(_) => false } }",
             OfMatch(match_is_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(r: i64!str, b: bool) -> bool { match (r) { ok(..) => b, err(..) => false } }",
+            "fn f(r: i64!str, b: bool) -> bool { match (r) { Ok(..) => b, Err(..) => false } }",
             OfMatch(match_is_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(r: i64!str) -> bool { match (r) { ok(..) => true, _ => false } }",
+            "fn f(r: i64!str) -> bool { match (r) { Ok(..) => true, _ => false } }",
             OfMatch(match_is_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) -> bool { match (o) { some(..) => true, none => false } }",
+            "fn f(o: i64?) -> bool { match (o) { Some(..) => true, None => false } }",
             OfMatch(match_is_ok),
         )?.is_empty(),
     );

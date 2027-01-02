@@ -734,8 +734,8 @@ fn match_arms(p: &Program) -> &Vec<MatchArm> {
 fn match_trailing_comma_optional() {
     // The same arms parse identically with or without a trailing comma
     // after the last arm.
-    let without = "fn f(x: i64?) -> i64 { match (x) { some(v) => v, none => 0 } }";
-    let with = "fn f(x: i64?) -> i64 { match (x) { some(v) => v, none => 0, } }";
+    let without = "fn f(x: i64?) -> i64 { match (x) { Some(v) => v, None => 0 } }";
+    let with = "fn f(x: i64?) -> i64 { match (x) { Some(v) => v, None => 0, } }";
     let p_without = parse(without).unwrap();
     let p_with = parse(with).unwrap();
     assert_eq!(match_arms(&p_without).len(), 2);
@@ -913,7 +913,7 @@ fn type_params_in_body_annotations_are_promoted() {
 
 #[test]
 fn ord_bound_parses() {
-    let p = parse("fn smallest<T: ord>(self: T[]) -> T? { none }").unwrap();
+    let p = parse("fn smallest<T: ord>(self: T[]) -> T? { None }").unwrap();
     assert_eq!(
         fn_item(&p, 0).sig.type_vars,
         vec![TypeParam {
@@ -1182,8 +1182,8 @@ fn or_token_serves_both_roles() {
 #[test]
 fn a_reductions_signature_is_synthesized_from_its_steps() {
     let by_hand = parse(
-        "fn __builtin_minimum<T: ord>(self: T[]) -> T? { none }\n\
-         fn __builtin_maximum<T: ord>(self: T[]) -> T? { none }\n",
+        "fn __builtin_minimum<T: ord>(self: T[]) -> T? { None }\n\
+         fn __builtin_maximum<T: ord>(self: T[]) -> T? { None }\n",
     )
     .expect("the former declarations parse");
     let declared = parse(aipl_syntax::BUILTIN_SIGNATURES).expect("builtin signatures parse");

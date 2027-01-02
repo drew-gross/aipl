@@ -102,7 +102,7 @@ pub fn grid_literals_lowered(self: DeclaredItem[]) -> DeclaredItem[]!Refusal {
             set lowered.push(item);
         };
     }
-    ok(lowered)
+    Ok(lowered)
 }
 
 # `self` with the grids written in its body written as grids; one that cannot be is a problem in
@@ -116,7 +116,7 @@ fn with_grids(self: Function, declarations: Declarations) -> Function!Refusal {
     let written = body
         .gridded(sig.return_ty, sig.return_ty, env, declarations)
         .map_err(|refusal| Refusal { ..refusal, owner: name.text })?;
-    ok(Function { ..self, body: written })
+    Ok(Function { ..self, body: written })
 }
 
 # `self` with every nested literal that stands where a grid is expected written as a grid.
@@ -131,20 +131,20 @@ fn gridded(
     env: #{str: SuperType},
     declarations: Declarations,
 ) -> Expr!Refusal {
-    if (let some(element) = expected.grid_element()) {
+    if (let Some(element) = expected.grid_element()) {
         if (let ArrayLit(rows) = self.kind) {
-            if (let some(tables) = rows.nested_rows()) {
+            if (let Some(tables) = rows.nested_rows()) {
                 return self.as_grid(rows, tables, element, ret, env, declarations);
             };
         };
     };
     if (let Let(name, value, body, ty, mutable) = self.kind) {
-        let scoped = if (let some(written) = ty) {
+        let scoped = if (let Some(written) = ty) {
             env.insert_key(name, written)
         } else {
             env.remove_key(name)
         };
-        return ok(Expr {
+        return Ok(Expr {
             ..self,
             kind: Let(
                 name,
@@ -156,8 +156,8 @@ fn gridded(
         });
     };
     if (let Assign(target, value, body) = self.kind) {
-        let declared = if (let UnresolvedName(name) = target.kind) { env.get(name) } else { none };
-        return ok(Expr {
+        let declared = if (let UnresolvedName(name) = target.kind) { env.get(name) } else { None };
+        return Ok(Expr {
             ..self,
             kind: Assign(
                 target,
@@ -167,19 +167,19 @@ fn gridded(
         });
     };
     if (let Seq(first, rest) = self.kind) {
-        return ok(Expr {
+        return Ok(Expr {
             ..self,
             kind: Seq(
-                first.gridded(none, ret, env, declarations)?,
+                first.gridded(None, ret, env, declarations)?,
                 rest.gridded(expected, ret, env, declarations)?,
             ),
         });
     };
     if (let If(condition, then, otherwise) = self.kind) {
-        return ok(Expr {
+        return Ok(Expr {
             ..self,
             kind: If(
-                condition.gridded(none, ret, env, declarations)?,
+                condition.gridded(None, ret, env, declarations)?,
                 then.gridded(expected, ret, env, declarations)?,
                 otherwise.gridded(expected, ret, env, declarations)?,
             ),
@@ -193,23 +193,23 @@ fn gridded(
                 body: arm.body.gridded(expected, ret, env, declarations)?,
             });
         }
-        return ok(Expr {
+        return Ok(Expr {
             ..self,
-            kind: Match(scrutinee.gridded(none, ret, env, declarations)?, lowered),
+            kind: Match(scrutinee.gridded(None, ret, env, declarations)?, lowered),
         });
     };
     if (let IfLet(arm, scrutinee, otherwise) = self.kind) {
-        return ok(Expr {
+        return Ok(Expr {
             ..self,
             kind: IfLet(
                 MatchArm { ..arm, body: arm.body.gridded(expected, ret, env, declarations)? },
-                scrutinee.gridded(none, ret, env, declarations)?,
+                scrutinee.gridded(None, ret, env, declarations)?,
                 otherwise.gridded(expected, ret, env, declarations)?,
             ),
         });
     };
     if (let Return(value) = self.kind) {
-        return ok(Expr { ..self, kind: Return(value.gridded(ret, ret, env, declarations)?) });
+        return Ok(Expr { ..self, kind: Return(value.gridded(ret, ret, env, declarations)?) });
     };
     if (let PositionalCall(User(name, _), arguments, ..) = self.kind) {
         let parameters = declarations.fns.get(name).value_or([]);
@@ -217,7 +217,7 @@ fn gridded(
         for (let i, argument : arguments) {
             set lowered.push(argument.gridded(parameters[i], ret, env, declarations)?);
         }
-        return ok(self.with_subexprs(lowered));
+        return Ok(self.with_subexprs(lowered));
     };
     if (let Construct(name, inits) = self.kind) {
         let fields = declarations.structs.get(name).value_or([]);
@@ -233,46 +233,46 @@ fn gridded(
                 )?,
             });
         }
-        return ok(Expr { ..self, kind: Construct(name, lowered) });
+        return Ok(Expr { ..self, kind: Construct(name, lowered) });
     };
-    ok(self.with_subexprs(
-        self.subexprs().try_map(|child| child.gridded(none, ret, env, declarations))?,
+    Ok(self.with_subexprs(
+        self.subexprs().try_map(|child| child.gridded(None, ret, env, declarations))?,
     ))
 }
 
 # The element type of `self`, when it is a grid.
 fn grid_element(self: SuperType?) -> SuperType? {
-    let some(Generic("__builtin_Grid", [element])) = self else { return none; };
-    some(element)
+    let Some(Generic("__builtin_Grid", [element])) = self else { return None; };
+    Some(element)
 }.test({
-    assert(some(Generic("__builtin_Grid", [Primitive(I64)])).grid_element()? == Primitive(I64));
+    assert(Some(Generic("__builtin_Grid", [Primitive(I64)])).grid_element()? == Primitive(I64));
     // Only a grid, and only a one-argument one.
-    assert(some(Primitive(I64)).grid_element() == none);
-    assert(some(Generic("Box", [Primitive(I64)])).grid_element() == none);
+    assert(Some(Primitive(I64)).grid_element() == None);
+    assert(Some(Generic("Box", [Primitive(I64)])).grid_element() == None);
     assert(
-        some(Generic("__builtin_Grid", [Primitive(I64), Primitive(I64)])).grid_element() == none,
+        Some(Generic("__builtin_Grid", [Primitive(I64), Primitive(I64)])).grid_element() == None,
     );
-    assert(none.grid_element() == none);
+    assert(None.grid_element() == None);
 })
 
 # The cells of each row of `self`, when every row is a non-empty array literal, which is what a
 # grid literal is written as.
 fn nested_rows(self: Expr[]) -> Expr[][]? {
     let tables = self$row_cells().collect_some();
-    if (self.is_empty() || tables.len() != self.len()) { none } else { some(tables) }
+    if (self.is_empty() || tables.len() != self.len()) { None } else { Some(tables) }
 }.test({
     let row = ArrayLit([Num(1).at(0..0), Num(2).at(0..0)]).at(0..0);
     assert([row, row].nested_rows()?$len() == [2, 2]);
     // One that is not a literal, one that is empty, and no rows at all.
-    assert([row, Num(3).at(0..0)].nested_rows() == none);
-    assert([row, ArrayLit([]).at(0..0)].nested_rows() == none);
-    assert([].nested_rows() == none);
+    assert([row, Num(3).at(0..0)].nested_rows() == None);
+    assert([row, ArrayLit([]).at(0..0)].nested_rows() == None);
+    assert([].nested_rows() == None);
 })
 
 # The cells of `self`, when it is an array literal with any.
 fn row_cells(self: Expr) -> Expr[]? {
     let ArrayLit(cells) = self.kind.as_case::<ArrayLit>()?;
-    if (cells.is_empty()) { none } else { some(cells) }
+    if (cells.is_empty()) { None } else { Some(cells) }
 }
 
 # `self`, a literal of `rows` whose cells are `tables`, as `grid_from(width, [every cell, row by
@@ -289,7 +289,7 @@ fn as_grid(
     let width = tables.first()$len().value_or(0);
     for (let i, cells : tables) {
         if (cells.len() != width) {
-            return err(Refusal {
+            return Err(Refusal {
                 message: `every row of a grid must have the same length: this row has {cells.len()}, the first has {width}`,
                 span: rows[i]$span.value_or(self.span),
             });
@@ -297,8 +297,8 @@ fn as_grid(
     }
     let written = tables
         .join()
-        .try_map(|cell| cell.gridded(some(element), ret, env, declarations))?;
-    ok(Expr {
+        .try_map(|cell| cell.gridded(Some(element), ret, env, declarations))?;
+    Ok(Expr {
         ..self,
         kind: PositionalCall(
             Builtin(GridFrom),

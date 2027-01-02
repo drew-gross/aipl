@@ -58,16 +58,16 @@ import { has, to_set } from sets;
 
 # The hit for the call `self`, when it is a `map` over a function that ignores its argument.
 pub fn map_constant_repeat(self: Call(callee, arguments, ..)) -> LintHit? {
-    if (callee != Builtin(Map)) { return none; };
+    if (callee != Builtin(Map)) { return None; };
 
-    let [receiver, lambda] = arguments else { return none; };
-    let Lambda([parameter], constant, []) = lambda.kind else { return none; };
+    let [receiver, lambda] = arguments else { return None; };
+    let Lambda([parameter], constant, []) = lambda.kind else { return None; };
     if (receiver.kind.is_case::<Range>() || !constant.is_constant(
         parameter.binding.binders().to_set(),
     )) {
-        return none;
+        return None;
     };
-    some(LintHit {
+    Some(LintHit {
         named: [
             Named { text: `"`, builtin: Map },
             Named {

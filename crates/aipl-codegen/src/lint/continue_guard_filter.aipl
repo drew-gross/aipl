@@ -96,7 +96,7 @@ pub fn continue_guard_filter(Function { body }) -> LintHit[] {
     // A `?` would return from the lambda instead of the function.
     assert(
         lint_function_unfilled(
-            "fn f(xs: i64[]) -> i64? { for (let x : xs) { if (ok(x)?) { continue; }; g(x); } none }",
+            "fn f(xs: i64[]) -> i64? { for (let x : xs) { if (Ok(x)?) { continue; }; g(x); } None }",
             continue_guard_filter,
         )?.is_empty(),
     );
@@ -104,16 +104,16 @@ pub fn continue_guard_filter(Function { body }) -> LintHit[] {
 
 # The hit for the loop `self`, when its first statement is a guard that only `continue`s.
 fn guard_hit(self: For(variable, iterable, body, index)) -> LintHit? {
-    if (index.is_some()) { return none; };
+    if (index.is_some()) { return None; };
     let Seq(first, _) = body.kind.as_case::<Seq>()?;
     let If(condition, then, otherwise) = first.kind.as_case::<If>()?;
     let statement = then.lone_statement()?;
     if (otherwise.kind != Unit || statement.kind != Continue || !condition.is_lambda_safe()) {
-        return none;
+        return None;
     };
     let reads = condition.identifiers();
-    if (body.assigns_to_any(reads)) { return none; };
-    some(unfilled(
+    if (body.assigns_to_any(reads)) { return None; };
+    Some(unfilled(
         Filter,
         `this loop opens by skipping elements — write "for (let {variable} : {iterable.iterable_text()}.`,
         `(|{variable}| ..)) \{ .. \}" and drop the guard`,

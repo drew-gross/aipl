@@ -11,7 +11,7 @@ variant Shape = Circle(i64) | Rect(i64, i64) | Empty
 
 // An optional.
 fn doubled(o: i64?) -> i64 {
-    let some(n) = o else { return -1; };
+    let Some(n) = o else { return -1; };
     n + n
 }
 
@@ -23,7 +23,7 @@ fn area(s: Shape) -> i64 {
 
 // A nested pattern, and a heap value flowing through.
 fn label(pair: (str?, i64)) -> str {
-    let (some(text), n) = pair else { return "nothing"; };
+    let (Some(text), n) = pair else { return "nothing"; };
     `{text}{n}`
 }
 
@@ -41,14 +41,14 @@ fn only_zero(n: i64) -> str {
 
 // Several in a row, each leaving at its own point.
 fn both(a: i64?, b: i64?) -> i64 {
-    let some(x) = a else { return 1; };
-    let some(y) = b else { return 2; };
+    let Some(x) = a else { return 1; };
+    let Some(y) = b else { return 2; };
     x + y
 }
 
 // The block may branch, as long as every path returns.
 fn picky(o: i64?, flag: bool) -> i64 {
-    let some(n) = o else {
+    let Some(n) = o else {
         if (flag) {
             return 10;
         } else {
@@ -68,14 +68,14 @@ test({
             set out = `{out}{text}`;
         },
     } {
-        print(`{doubled(some(4))} {doubled(none)}`);
+        print(`{doubled(Some(4))} {doubled(None)}`);
         print(`{area(Rect(2, 3))} {area(Empty)}`);
-        let missing: str? = none;
-        print(`{label((some("n"), 5))} {label((missing, 1))}`);
+        let missing: str? = None;
+        print(`{label((Some("n"), 5))} {label((missing, 1))}`);
         print(`{second([1, 2, 3])} {second([1])}`);
         print(`{only_zero(0)} {only_zero(7)}`);
-        print(`{both(some(1), some(2))} {both(none, some(2))} {both(some(1), none)}`);
-        print(`{picky(some(5), true)} {picky(none, true)} {picky(none, false)}`);
+        print(`{both(Some(1), Some(2))} {both(None, Some(2))} {both(Some(1), None)}`);
+        print(`{picky(Some(5), true)} {picky(None, true)} {picky(None, false)}`);
     };
     assert(out == """
         8 -1

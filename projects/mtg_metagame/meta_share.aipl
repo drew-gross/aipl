@@ -28,7 +28,7 @@ pub fn shares(decks: Deck[], identifiers: Identifier[]) -> Counted[]!str {
         })
         .ranked();
     let others = found.count_if(|each| matches (each) { Other(..) });
-    ok(if (0 < others) { [..named, Counted { name: "Other", count: others }] } else { named })
+    Ok(if (0 < others) { [..named, Counted { name: "Other", count: others }] } else { named })
 }.test({
     let landfall = Identifier { name: "Landfall", cards: ["Forest"], not_cards: ["Island"] };
     let mono = Identifier { name: "Mono-G", cards: ["Forest", "Island"] };
@@ -41,7 +41,7 @@ pub fn shares(decks: Deck[], identifiers: Identifier[]) -> Counted[]!str {
 
     // Each archetype once per deck, most decks first, and the decks that are none of them as
     // one `Other` row last.
-    assert(shares(decks, [landfall, mono]) == ok([
+    assert(shares(decks, [landfall, mono]) == Ok([
         Counted { name: "Landfall", count: 2 },
         Counted { name: "Mono-G", count: 1 },
         Counted { name: "Other", count: 1 },
@@ -54,19 +54,19 @@ pub fn shares(decks: Deck[], identifiers: Identifier[]) -> Counted[]!str {
         Deck { deck_id: "d", name: "Burn", maindeck: [Card { name: "Mountain" }] },
         Deck { deck_id: "d", name: "Control", maindeck: [Card { name: "Island" }] },
     ];
-    assert(shares(many, [landfall]) == ok([
+    assert(shares(many, [landfall]) == Ok([
         Counted { name: "Landfall", count: 1 },
         Counted { name: "Other", count: 3 },
     ]));
 
     // No decks, or no deck that is none of them: no `Other` row.
-    assert(shares([], [landfall]) == ok([]));
-    assert(shares([Deck { deck_id: "d", maindeck: [Card { name: "Forest" }] }], [landfall]) == ok([
+    assert(shares([], [landfall]) == Ok([]));
+    assert(shares([Deck { deck_id: "d", maindeck: [Card { name: "Forest" }] }], [landfall]) == Ok([
         Counted { name: "Landfall", count: 1 },
     ]));
 
     // A deck that is two archetypes is an error, not a count in each.
-    assert(shares(decks, [landfall, Identifier { name: "Forest", cards: ["Forest"] }]) == err(
+    assert(shares(decks, [landfall, Identifier { name: "Forest", cards: ["Forest"] }]) == Err(
         "deck d () is more than one archetype: Forest, Landfall",
     ));
 
@@ -78,7 +78,7 @@ pub fn shares(decks: Deck[], identifiers: Identifier[]) -> Counted[]!str {
         Deck { deck_id: "d", maindeck: [Card { name: "Swamp" }] },
         Deck { deck_id: "d", maindeck: [Card { name: "Swamp" }] },
     ];
-    assert(shares(both, [named_other]) == ok([
+    assert(shares(both, [named_other]) == Ok([
         Counted { name: "Other", count: 1 },
         Counted { name: "Other", count: 2 },
     ]));

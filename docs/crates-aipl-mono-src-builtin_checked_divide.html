@@ -27,7 +27,7 @@
           </h3>
           <pre class="signature"><code>pub fn checked_divide&#60;T: int&#62;(self: T, b: T) -&#62; T?</code></pre>
 
-          <div class="doc"><p><code>some(a / b)</code> when there is a quotient in the type, and <code>none</code> when there is not: a zero divisor, or the smallest value of a signed type divided by <code>-1</code>, whose quotient is one past the largest. <code>saturating_divide</code> answers <code>MAX</code> for both, so a caller that must tell them from a true <code>MAX</code> asks this.</p><p><code>saturating_divide</code> and <code>saturating_remainder</code> keep <code>quotient * b + remainder == a</code> wherever the quotient exists, and it fails for <code>MIN / -1</code> (<code>MAX * -1 + 0</code> is <code>MIN + 1</code>), which is how the one case that has no quotient is told apart.</p></div>
+          <div class="doc"><p><code>Some(a / b)</code> when there is a quotient in the type, and <code>None</code> when there is not: a zero divisor, or the smallest value of a signed type divided by <code>-1</code>, whose quotient is one past the largest. <code>saturating_divide</code> answers <code>MAX</code> for both, so a caller that must tell them from a true <code>MAX</code> asks this.</p><p><code>saturating_divide</code> and <code>saturating_remainder</code> keep <code>quotient * b + remainder == a</code> wherever the quotient exists, and it fails for <code>MIN / -1</code> (<code>MAX * -1 + 0</code> is <code>MIN + 1</code>), which is how the one case that has no quotient is told apart.</p></div>
 
 
 

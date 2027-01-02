@@ -5,17 +5,17 @@
 #         _ => none,
 #     }
 #
-# — a variant value handed back when it is one case and `none` otherwise. That is
+# — a variant value handed back when it is one case and `None` otherwise. That is
 # `shape.as_case::<Circle>()`, which says so without the second arm, and whose result is
 # typed as the one case it holds.
 #
 # The shape is exact: two arms, the first a variant case's constructor pattern whose
-# body is `some(x)` of the very value matched, and the second the catch-all giving
-# `none`. What the first arm binds is no matter, since the body does not read it. An
+# body is `Some(x)` of the very value matched, and the second the catch-all giving
+# `None`. What the first arm binds is no matter, since the body does not read it. An
 # arm that returns anything but the scrutinee — a payload, a rebuilt value — is a
 # different program, and `as_case` is not its spelling.
 #
-# The hit points at the `_ => none` arm, a short line the formatter keeps in place, so
+# The hit points at the `_ => None` arm, a short line the formatter keeps in place, so
 # `#[allow]` squelches it.
 
 import { equal as ==, logical_not as !, logical_or as ||, not_equal as != } from builtins;
@@ -28,11 +28,11 @@ import { is_empty } from lists;
 
 # A hit for each `match` in the function that only asks whether a value is one case.
 pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
-    let [case_arm, other_arm] = arms else { return none; };
+    let [case_arm, other_arm] = arms else { return None; };
     let CasePattern { case } = case_arm.pattern.case_pattern()?;
-    let Call(SomeConstructor, wrapped, ..) = case_arm.body.kind else { return none; };
-    if (!other_arm.is_give_up() || wrapped$show_expr() != [scrutinee.show_expr()]) { return none; };
-    some(unfilled(
+    let Call(SomeConstructor, wrapped, ..) = case_arm.body.kind else { return None; };
+    if (!other_arm.is_give_up() || wrapped$show_expr() != [scrutinee.show_expr()]) { return None; };
+    Some(unfilled(
         AsCase,
         `this match only asks whether the value is {case} — write "{scrutinee.receiver_text()}.`,
         `::<{case}>()" and drop the match`,
@@ -41,7 +41,7 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
 }.test({
     // The case, handed back as the value matched, and the hit on the catch-all.
     assert(lint_with_unfilled(
-        "fn f(s: Shape) -> Shape? { match (s) { Circle(..) => some(s), _ => none } }",
+        "fn f(s: Shape) -> Shape? { match (s) { Circle(..) => Some(s), _ => None } }",
         OfMatch(match_case_as_case),
     )?.shown() == [
         `this match only asks whether the value is Circle — write "s.as_case::<Circle>()" and drop the match`,
@@ -50,7 +50,7 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
     // A payload the arm binds but does not read is no matter, and a call quotes as
     // written.
     assert(lint_with_unfilled(
-        "fn f(s: Shape) -> Shape? { match (g(s)) { Circle(r) => some(g(s)), _ => none } }",
+        "fn f(s: Shape) -> Shape? { match (g(s)) { Circle(r) => Some(g(s)), _ => None } }",
         OfMatch(match_case_as_case),
     )?.shown() == [
         `this match only asks whether the value is Circle — write "g(s).as_case::<Circle>()" and drop the match`,
@@ -60,31 +60,31 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
     // optional's own cases, a third arm.
     assert(
         lint_with_unfilled(
-            "fn f(s: Shape) -> Shape? { match (s) { Circle(..) => some(t), _ => none } }",
+            "fn f(s: Shape) -> Shape? { match (s) { Circle(..) => Some(t), _ => None } }",
             OfMatch(match_case_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(s: Shape) -> i64? { match (s) { Circle(r) => some(r), _ => none } }",
+            "fn f(s: Shape) -> i64? { match (s) { Circle(r) => Some(r), _ => None } }",
             OfMatch(match_case_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(s: Shape) -> Shape? { match (s) { Circle(..) => some(s), _ => some(s) } }",
+            "fn f(s: Shape) -> Shape? { match (s) { Circle(..) => Some(s), _ => Some(s) } }",
             OfMatch(match_case_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(o: i64??) -> i64?? { match (o) { some(..) => some(o), _ => none } }",
+            "fn f(o: i64??) -> i64?? { match (o) { Some(..) => Some(o), _ => None } }",
             OfMatch(match_case_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(s: Shape) -> Shape? { match (s) { Circle(..) => some(s), Dot => some(s), _ => none } }",
+            "fn f(s: Shape) -> Shape? { match (s) { Circle(..) => Some(s), Dot => Some(s), _ => None } }",
             OfMatch(match_case_as_case),
         )?.is_empty(),
     );
@@ -96,8 +96,8 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
             """
                 fn radius(s: Shape) -> i64? {
                     match (s) {
-                        Circle(r) => some(r),
-                        _ => none, #[allow]
+                        Circle(r) => Some(r),
+                        _ => None, #[allow]
                     }
                 }
             """,
@@ -110,23 +110,23 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
             """
                 fn sized(s: Shape) -> Shape? {
                     match (s) {
-                        Circle(..) => some(s),
-                        Rect(..) => some(s),
-                        _ => none,
+                        Circle(..) => Some(s),
+                        Rect(..) => Some(s),
+                        _ => None,
                     }
                 }
             """,
             OfMatch(match_case_as_case),
         )?.is_empty(),
     );
-    // The fallthrough is not `none`.
+    // The fallthrough is not `None`.
     assert(
         lint_with_unfilled(
             """
                 fn circle_or_empty(s: Shape) -> Shape? {
                     match (s) {
-                        Circle(..) => some(s),
-                        _ => some(Empty),
+                        Circle(..) => Some(s),
+                        _ => Some(Empty),
                     }
                 }
             """,
@@ -139,8 +139,8 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
             """
                 fn unit_circle(s: Shape) -> Shape? {
                     match (s) {
-                        Circle(..) => some(Circle(1)),
-                        _ => none, #[allow]
+                        Circle(..) => Some(Circle(1)),
+                        _ => None, #[allow]
                     }
                 }
             """,
@@ -154,8 +154,8 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
         """
             fn circle(s: Shape) -> Shape? {
                 match (s) {
-                    Circle(..) => some(s),
-                    _ => none,
+                    Circle(..) => Some(s),
+                    _ => None,
                 }
             }
         """,
@@ -168,8 +168,8 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
         """
             fn empty(s: Shape) -> Shape? {
                 match (s) {
-                    Empty => some(s),
-                    _ => none,
+                    Empty => Some(s),
+                    _ => None,
                 }
             }
         """,
@@ -182,8 +182,8 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
         """
             fn rect(s: Shape) -> Shape? {
                 match (s) {
-                    Rect(w, h) => some(s),
-                    _ => none,
+                    Rect(w, h) => Some(s),
+                    _ => None,
                 }
             }
         """,

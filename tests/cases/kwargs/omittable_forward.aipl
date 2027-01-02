@@ -1,4 +1,4 @@
-# `k?=v` — the call-site escape for a `k?: T = none` parameter.
+# `k?=v` — the call-site escape for a `k?: T = None` parameter.
 #
 # Such a parameter is normally supplied as a bare `T`, which leaves one shape
 # unsayable: a wrapper that holds its *own* `T?` and wants to pass it on.
@@ -7,19 +7,19 @@
 #
 # The two spellings are the two halves of the same parameter: `hi=9` supplies a
 # value, `hi?=o` supplies the presence-or-absence itself, and omitting it is the
-# same as forwarding a `none`.
+# same as forwarding a `None`.
 
 import { equal as ==, print, value_or } from builtins;
 
-fn clamp(x: u64, hi?: u64 = none) -> str { `{x} hi={hi.value_or(99)}` }
+fn clamp(x: u64, hi?: u64 = None) -> str { `{x} hi={hi.value_or(99)}` }
 
 // The wrapper this exists for: `outer` has the same parameter and passes it on
 // without ever inspecting it.
-fn outer(x: u64, hi?: u64 = none) -> str { clamp(x, hi?=hi) }
+fn outer(x: u64, hi?: u64 = None) -> str { clamp(x, hi?=hi) }
 
 // Forwarding through two levels, so the value is not just wrapped and unwrapped
 // at one boundary.
-fn outer2(hi?: u64 = none) -> str { outer(7, hi?=hi) }
+fn outer2(hi?: u64 = None) -> str { outer(7, hi?=hi) }
 
 test({
     mut out = "";
@@ -44,12 +44,12 @@ test({
         print(outer2(hi=1));
 
         // Any expression of the optional type forwards, not just a parameter.
-        let o: u64? = some(3);
+        let o: u64? = Some(3);
         print(clamp(5, hi?=o));
 
-        // Forwarding a `none` is how "absent" travels: the same answer omitting it
+        // Forwarding a `None` is how "absent" travels: the same answer omitting it
         // gives, which is what makes a wrapper's pass-through faithful.
-        let n: u64? = none;
+        let n: u64? = None;
         print(clamp(5, hi?=n));
     };
     assert(out == """

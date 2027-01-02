@@ -8,7 +8,7 @@ fn main() !prints !write_files {
     print(to_str(write_string_to_file("out.txt", "reported")));
 }
 --- stdout ---
-ok()
+Ok()
 --- expect file: out.txt ---
 reported
 --- report ---

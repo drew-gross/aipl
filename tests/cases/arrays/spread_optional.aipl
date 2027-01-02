@@ -5,19 +5,19 @@ import { equal as ==, wrapping_add as + } from builtins;
 import { is_empty, map } from lists;
 
 fn around(before: i64?, middle: i64[], after: i64?) -> i64[] { [..before, ..middle, ..after] }.test({
-    assert(around(some(1), [2, 3], some(4)) == [1, 2, 3, 4]);
-    assert(around(none, [2, 3], some(4)) == [2, 3, 4]);
-    assert(around(some(1), [], none) == [1]);
-    assert(around(none, [], none).is_empty());
+    assert(around(Some(1), [2, 3], Some(4)) == [1, 2, 3, 4]);
+    assert(around(None, [2, 3], Some(4)) == [2, 3, 4]);
+    assert(around(Some(1), [], None) == [1]);
+    assert(around(None, [], None).is_empty());
 })
 
 fn alone(a: str?) -> str[] { [..a] }.test({
-    assert(alone(some("x")) == ["x"]);
-    assert(alone(none).is_empty());
+    assert(alone(Some("x")) == ["x"]);
+    assert(alone(None).is_empty());
 })
 
 // Plain elements either side, and an optional that is a call rather than a name.
 fn framed(a: i64?, n: i64) -> i64[] { [0, ..a, n, ..a.map(|x| x + 1)] }.test({
-    assert(framed(some(5), 9) == [0, 5, 9, 6]);
-    assert(framed(none, 9) == [0, 9]);
+    assert(framed(Some(5), 9) == [0, 5, 9, 6]);
+    assert(framed(None, 9) == [0, 9]);
 })

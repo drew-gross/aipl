@@ -30,17 +30,17 @@ import { is_empty } from lists;
 
 # The advice for the call `self`, when it is an `is_some_and` whose predicate is a projection.
 pub fn is_some_and_projection(self: Call) -> LintHit? {
-    let Call(Builtin(IsSomeAnd), [receiver, argument], ..) = self else { return none; };
+    let Call(Builtin(IsSomeAnd), [receiver, argument], ..) = self else { return None; };
     let Projected { replacement, function } = receiver.projection_of(argument, operators=true)?;
-    some(LintHit {
+    Some(LintHit {
         named: [],
-        tail: if (let some(name) = function) {
+        tail: if (let Some(name) = function) {
             `"is_some_and" over the function "{name}"`
         } else {
             `"is_some_and" with a lambda that only uses its argument once`
         },
         span: argument.span,
-        replacement: some(Call(Builtin(IsTrue), [replacement], method_style=true).at(0..0)),
+        replacement: Some(Call(Builtin(IsTrue), [replacement], method_style=true).at(0..0)),
     })
 }.test({
     // A method with an argument, as the issue was found: the lambda says `cases` twice over.

@@ -18,9 +18,9 @@ const PROGRAM: &str = r#"import { print } from builtins;
 import { http_get, HttpHeader } from network;
 
 fn main(args: str[]) !prints !http_get -> i64 {
-    let some(url) = args[0] else { return 2; };
+    let Some(url) = args[0] else { return 2; };
     match (url.http_get(timeout_seconds=1)) {
-        ok(response) => {
+        Ok(response) => {
             print(`status {response.status}`);
             for (let HttpHeader { name, value } : response.headers) {
                 print(`{name}: {value}`);
@@ -28,7 +28,7 @@ fn main(args: str[]) !prints !http_get -> i64 {
             print(`body [{response.body}]`);
             0
         },
-        err(message) => {
+        Err(message) => {
             print(`err: {message}`);
             1
         },

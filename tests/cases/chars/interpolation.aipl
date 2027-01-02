@@ -38,7 +38,7 @@ test({
         built: xyz
         to_str: b
         nested: ['a', 'b']
-        opt: some('h')
+        opt: Some('h')
         str: hi
 
     """);

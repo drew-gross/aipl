@@ -10,7 +10,7 @@ variant Shape = Circle(i64) | Square(i64) | Dot
 pub fn collect_arms_dict<K: any, V: variant, A: arm of V>(self: #{K: V}) -> #{K: A} {
     mut out: #{K: A} = #{};
     for (let key, x : self) {
-        if (let some(matched) = x.as_case::<A>()) { set out.insert_key(key, matched); };
+        if (let Some(matched) = x.as_case::<A>()) { set out.insert_key(key, matched); };
     }
     out
 }.test({

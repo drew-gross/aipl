@@ -73,7 +73,7 @@
           </h3>
           <pre class="signature"><code>pub fn read_key() !read_stdin_raw -&#62; Key?</code></pre>
 
-          <div class="doc"><p>The next key press, without waiting for Enter: <code>some(key)</code>, or <code>none</code> once input is exhausted. An arrow key is the three bytes <code>ESC [ A</code>..<code>D</code> that <code>read_byte</code> returns, and arrives as <code>UpArrow</code>, <code>DownArrow</code>, <code>RightArrow</code> or <code>LeftArrow</code>; any other key is <code>Other</code> with its first byte, and an escape sequence that is not an arrow ends at the byte that breaks it. Carries <code>!read_stdin_raw</code>, like <code>read_byte</code>.</p></div>
+          <div class="doc"><p>The next key press, without waiting for Enter: <code>Some(key)</code>, or <code>None</code> once input is exhausted. An arrow key is the three bytes <code>ESC [ A</code>..<code>D</code> that <code>read_byte</code> returns, and arrives as <code>UpArrow</code>, <code>DownArrow</code>, <code>RightArrow</code> or <code>LeftArrow</code>; any other key is <code>Other</code> with its first byte, and an escape sequence that is not an arrow ends at the byte that breaks it. Carries <code>!read_stdin_raw</code>, like <code>read_byte</code>.</p></div>
 
 
 

@@ -1,6 +1,6 @@
 import { checked_sub, equal as ==, saturating_divide, wrapping_sub } from builtins;
 
-# `some(x - 1)` when that fits in the type, and `none` at the type's smallest value, which is zero
+# `Some(x - 1)` when that fits in the type, and `None` at the type's smallest value, which is zero
 # for an unsigned type: `checked_sub` of one, for a caller counting down that must not wrap.
 pub fn checked_decrement<T: int>(self: T) -> T? {
     // A generic body has no way to write a literal of `T`, so one is derived: a zero divisor
@@ -13,11 +13,11 @@ pub fn checked_decrement<T: int>(self: T) -> T? {
     assert(5.checked_decrement()? == 4);
     assert(checked_decrement(0)? == -1);
     assert(checked_decrement(-9223372036854775807)? == -9223372036854775808);
-    assert(checked_decrement(-9223372036854775808) == none);
+    assert(checked_decrement(-9223372036854775808) == None);
     let zero: u8 = 0;
     let one: u8 = 1;
-    assert(checked_decrement(zero) == none);
+    assert(checked_decrement(zero) == None);
     assert(checked_decrement(one)? == 0);
     let low: i8 = -128;
-    assert(checked_decrement(low) == none);
+    assert(checked_decrement(low) == None);
 })

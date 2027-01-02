@@ -6,7 +6,7 @@ import { drop_first, first } from lists;
 
 # Drops a single leading `c` if present, else returns `self` unchanged.
 pub fn trim_prefix(self: str, c: char) -> str {
-    if (self.first() == some(c)) { self.drop_first() } else { self }
+    if (self.first() == Some(c)) { self.drop_first() } else { self }
 }.test({
     assert("\nrest".trim_prefix('\n') == "rest"); // leading char dropped
     assert("rest".trim_prefix('\n') == "rest"); // absent -> unchanged

@@ -40,10 +40,10 @@ test({
         print(`{i16s().minimum()} {i16s().maximum()} {i16s().first()}`);
     };
     assert(out == """
-        some(3) some(127) some(127) 2
-        some(-128) some(127)
-        some(0) some(255)
-        some(-32768) some(32767) some(-32768)
+        Some(3) Some(127) Some(127) 2
+        Some(-128) Some(127)
+        Some(0) Some(255)
+        Some(-32768) Some(32767) Some(-32768)
 
     """);
 })

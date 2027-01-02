@@ -24,7 +24,7 @@ import { collect_some, contains, find_if, first, join, last, map, map_with_key, 
 
 # The hand a game was kept with: the `grpId`s of its cards, for the game of that number, and
 # whether the player was on the play, once the state that settles the hand says whose turn it is.
-pub struct Opening { game: u64, cards: u64[], on_play: bool? = none }
+pub struct Opening { game: u64, cards: u64[], on_play: bool? = None }
 
 # A game whose hand is not settled yet: the instance ids in the hand zone, and the `grpId` of every
 # instance id seen so far.
@@ -50,9 +50,9 @@ let GAME_START: str = `"stage": "GameStage_Start"`;
 # Only a game's start and the states before its first turn matter, so a line is read only while a
 # game is being followed or when it holds a game's start.
 pub fn followed(self: str, dealing: Dealing?) -> Followed {
-    let unchanged = Followed { dealing, opening: none };
+    let unchanged = Followed { dealing, opening: None };
     if (!dealing.is_some() && !self.contains(GAME_START)) { return unchanged; };
-    let ok(json) = parse(self) else { return unchanged; };
+    let Ok(json) = parse(self) else { return unchanged; };
     mut result = unchanged;
     for (let state : json.state_messages().value_or([])$state().collect_some()) {
         set result = state.advanced(result);
@@ -60,21 +60,21 @@ pub fn followed(self: str, dealing: Dealing?) -> Followed {
     result
 }.test({
     // A game's cards are dealt, one is put on the bottom, and turn 1 settles the hand.
-    let begun = gre([state_message(1, started(1))]).followed(none);
-    assert(begun.opening == none);
+    let begun = gre([state_message(1, started(1))]).followed(None);
+    assert(begun.opening == None);
     let drawn = gre([state_message(1, dealt(1, [101, 102, 103], [11, 12, 13]))]).followed(
         begun.dealing,
     );
-    assert(drawn.opening == none);
+    assert(drawn.opening == None);
     let settled = gre([state_message(1, turn_one(1, [101, 103]))]).followed(drawn.dealing);
     assert(settled.opening? == Opening { game: 1, cards: [11, 13] });
-    assert(settled.dealing == none);
+    assert(settled.dealing == None);
 
     // The seat whose turn it is on turn 1 is on the play; the other seat is not.
     let played = gre([state_message(1, turn_one_of(1, [101, 103], 1))]).followed(drawn.dealing);
-    assert(played.opening? == Opening { game: 1, cards: [11, 13], on_play: some(true) });
+    assert(played.opening? == Opening { game: 1, cards: [11, 13], on_play: Some(true) });
     let drawing = gre([state_message(1, turn_one_of(1, [101, 103], 2))]).followed(drawn.dealing);
-    assert(drawing.opening? == Opening { game: 1, cards: [11, 13], on_play: some(false) });
+    assert(drawing.opening? == Opening { game: 1, cards: [11, 13], on_play: Some(false) });
 
     // The states that follow the settling one in the same event do not unsettle the hand.
     let trailing = gre([
@@ -84,10 +84,10 @@ pub fn followed(self: str, dealing: Dealing?) -> Followed {
     assert(trailing.opening? == Opening { game: 1, cards: [11, 13] });
 
     // Without a game being followed, a line that starts none is not read at all.
-    assert("not json at all".followed(none) == Followed { dealing: none, opening: none });
-    assert(gre([state_message(1, turn_one(1, [101]))]).followed(none) == Followed {
-        dealing: none,
-        opening: none,
+    assert("not json at all".followed(None) == Followed { dealing: None, opening: None });
+    assert(gre([state_message(1, turn_one(1, [101]))]).followed(None) == Followed {
+        dealing: None,
+        opening: None,
     });
 
     // A game's start and its first state may arrive in one event, and the hand zone of the other
@@ -96,26 +96,26 @@ pub fn followed(self: str, dealing: Dealing?) -> Followed {
         state_message(2, started(3)),
         state_message(2, dealt(2, [201, 202], [21, 22])),
         state_message(2, turn_one(2, [201, 202])),
-    ]).followed(none);
+    ]).followed(None);
     assert(together.opening? == Opening { game: 3, cards: [21, 22] });
-    assert(together.dealing == none);
+    assert(together.dealing == None);
     let other_seat = gre([
         state_message(1, started(1)),
         state_message(1, dealt(2, [301], [31])),
-    ]).followed(none);
+    ]).followed(None);
     assert(other_seat.dealing? == Dealing { game: 1, hand: [], cards: #{301: 31} });
 })
 
 # The game state messages of the event `self`, which is the JSON of one `GreToClientEvent` payload.
 fn state_messages(self: Json) -> Json[]? {
-    some(self.field("greToClientEvent")?.field("greToClientMessages")?.elements()?)
+    Some(self.field("greToClientEvent")?.field("greToClientMessages")?.elements()?)
 }
 
 # The state a message says, if the message is a game state.
 fn state(self: Json) -> State? {
     let state = self.field("gameStateMessage")?;
     let seat = self.field("systemSeatIds")?.elements()?.first()?.unsigned()?;
-    some(State {
+    Some(State {
         seat,
         started: state.starts_game(),
         named: state.objects().value_or([])$card().collect_some(),
@@ -136,27 +136,27 @@ fn active_player(self: Json) -> u64? { self.field("turnInfo")?.field("activePlay
 
 # The number of the game the state `self` starts, if it is the full state of a game's start.
 fn starts_game(self: Json) -> u64? {
-    if (self.field("type")?.text() != some("GameStateType_Full")) { return none; };
+    if (self.field("type")?.text() != Some("GameStateType_Full")) { return None; };
     let info = self.field("gameInfo")?;
-    if (info.field("stage")?.text() != some("GameStage_Start")) { return none; };
+    if (info.field("stage")?.text() != Some("GameStage_Start")) { return None; };
     info.field("gameNumber")?.unsigned()
 }
 
 # The instance id and `grpId` of the object `self`, if it is a card.
 fn card(self: Json) -> (u64, u64)? {
-    if (self.field("type")?.text() != some("GameObjectType_Card")) { return none; };
-    some((self.field("instanceId")?.unsigned()?, self.field("grpId")?.unsigned()?))
+    if (self.field("type")?.text() != Some("GameObjectType_Card")) { return None; };
+    Some((self.field("instanceId")?.unsigned()?, self.field("grpId")?.unsigned()?))
 }
 
 # The instance ids in the hand zone of `seat`, if the state `self` lists that zone.
 fn hand_zone(self: Json, seat: u64) -> u64[]? {
-    let zone = self.field("zones")?.elements()?.find_if(|zone| zone.hand_owner() == some(seat))?;
-    some(zone.field("objectInstanceIds")?.elements().value_or([])$unsigned().collect_some())
+    let zone = self.field("zones")?.elements()?.find_if(|zone| zone.hand_owner() == Some(seat))?;
+    Some(zone.field("objectInstanceIds")?.elements().value_or([])$unsigned().collect_some())
 }
 
 # The seat whose hand zone `self` is, if it is one.
 fn hand_owner(self: Json) -> u64? {
-    if (self.field("type")?.text() != some("ZoneType_Hand")) { return none; };
+    if (self.field("type")?.text() != Some("ZoneType_Hand")) { return None; };
     self.field("ownerSeatId")?.unsigned()
 }
 
@@ -168,30 +168,30 @@ fn advanced(
     self: State { seat, started, named, hand, turn, active },
     Followed { dealing, opening as settled },
 ) -> Followed {
-    let current = if (let some(game) = started) {
-        some(Dealing { game, hand: [], cards: #{} })
+    let current = if (let Some(game) = started) {
+        Some(Dealing { game, hand: [], cards: #{} })
     } else {
         dealing
     };
-    let some(Dealing { game, hand as held, cards }) = current else {
-        return Followed { dealing: none, opening: settled };
+    let Some(Dealing { game, hand as held, cards }) = current else {
+        return Followed { dealing: None, opening: settled };
     };
     mut known = cards;
     for (let (instance, card) : named) {
         set known.insert_key(instance, card);
     }
     let kept = hand.value_or(held);
-    if (turn == some(1)) {
+    if (turn == Some(1)) {
         return Followed {
-            dealing: none,
-            opening: some(Opening {
+            dealing: None,
+            opening: Some(Opening {
                 game,
                 cards: kept.map(|instance| known.get(instance)).collect_some(),
                 on_play: active$equal(seat),
             }),
         };
     };
-    Followed { dealing: some(Dealing { game, hand: kept, cards: known }), opening: settled }
+    Followed { dealing: Some(Dealing { game, hand: kept, cards: known }), opening: settled }
 }
 
 # The payload line of an event of the game state messages in `messages`.

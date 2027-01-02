@@ -26,7 +26,7 @@ pub fn reserved_case_names(Program { items }) -> LintHit[] {
     }
     hits
 }.test({
-    fn said(src: str) -> str[]!ParseFailure { ok(lint_hits(src, reserved_case_names)?.shown()) }
+    fn said(src: str) -> str[]!ParseFailure { Ok(lint_hits(src, reserved_case_names)?.shown()) }
     assert(said("variant Shape = Circle(i64) | Dot")?.is_empty());
     assert(said("variant Shape = Someone | Nothing | Okay | Error")?.is_empty());
     assert(said("variant Box = Some(i64) | Empty")? == [
@@ -40,20 +40,20 @@ pub fn reserved_case_names(Program { items }) -> LintHit[] {
     assert(lint_hits("variant Box = Empty | Some(i64)", reserved_case_names)?$span == [22..26]);
 })
 
-# What the optional's or result's case called `self` is, and `none` for any other name.
+# What the optional's or result's case called `self` is, and `None` for any other name.
 fn meaning(self: str) -> str? {
     match (self) {
-        "Some" => some("the case of an optional that holds a value"),
-        "None" => some("the case of an optional that holds nothing"),
-        "Ok" => some("the case of a result that succeeded"),
-        "Err" => some("the case of a result that failed"),
-        _ => none,
+        "Some" => Some("the case of an optional that holds a value"),
+        "None" => Some("the case of an optional that holds nothing"),
+        "Ok" => Some("the case of a result that succeeded"),
+        "Err" => Some("the case of a result that failed"),
+        _ => None,
     }
 }
 
 # The hit for a case called `self`, when that is one of the four reserved names.
 fn declared_as_case(self: str, span: Span) -> LintHit[] {
-    if (let some(what) = self.meaning()) {
+    if (let Some(what) = self.meaning()) {
         [
             lint_message(
                 `\`{self}\` is reserved for {what}, so a variant may not declare a case called that: \`{self.written()}\` would mean two things`,

@@ -6,11 +6,11 @@ import { equal as == } from builtins;
 
 fn value_or<T: any>(self: T?, default: T) -> T {
     match (self) {
-        some(v) => v,
-        none => default,
+        Some(v) => v,
+        None => default,
     }
 }.test({
-    assert(value_or(some(7), 0) == 7); // i64 -> 7
-    assert(value_or(none, 35) == 35); // i64 (pinned by default) -> 35
-    assert(value_or(some('a'), 'z') == 'a'); // char -> 'a'
+    assert(value_or(Some(7), 0) == 7); // i64 -> 7
+    assert(value_or(None, 35) == 35); // i64 (pinned by default) -> 35
+    assert(value_or(Some('a'), 'z') == 'a'); // char -> 'a'
 })

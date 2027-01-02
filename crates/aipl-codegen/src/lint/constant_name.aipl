@@ -29,8 +29,8 @@ import { has } from sets;
 # The hit for the constant `self` when its name is not ALL_CAPS, at the name.
 pub fn constant_name(self: ConstDecl) -> LintHit? {
     let name = self.name.text;
-    if (name.is_screaming_snake_case()) { return none; };
-    some(lint_message(
+    if (name.is_screaming_snake_case()) { return None; };
+    Some(lint_message(
         `a top-level constant is named in ALL_CAPS: write "{name}" as "{name.screaming_snake_case()}"`,
         span=self.name.span,
     ))

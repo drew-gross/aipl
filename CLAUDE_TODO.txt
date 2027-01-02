@@ -268,6 +268,7 @@ optimizer / destination-passing:
   fuse_pinned.rs: `sort>first/last` is unmeasured against the loop; `split>len` and `to_str>len` stay while they beat it (split>len is a native counting pass; to_str>len counts digits without building the text); `index` stays for a text receiver (`text.map(f)` types only inside a fused chain); shrinks to `comparison`/`slice`/those rows, or goes
 
 codegen/types:
+  a lowercase `some(x)` call inside a spread (`[..some(1).filter(f)]`) dies with `internal error: the typed route declined fn "__test$__test_block_1"` instead of `call to undefined fn "some"`; the spread path loses the nice error
   SEGFAULT: `[[[1, 2]], []].map(|rows| rows$len())` (a `$len()` projection inside a map lambda over a nested array, no structs needed; `.map(|rows| rows.map(|row| row.len()))` runs fine, and use_field_projection steers the explicit form to the crashing one)
   enum dict `#@{K: V}`: `K` is not checked to be a payload-free variant until a literal or index meets it (the prelude struct's parameter is bound `any`, since a `variant` bound on a struct parameter reads as an unknown type)
   enum dict `#@{K: V}`: no `for (let key, value : d)` and no `entries()`; iterate `d.keys` / `d.values` (`TAGGED_ENTRIES` in builtin_table.aipl zips them)
@@ -294,7 +295,7 @@ loader:
   keep file paths project-relative end to end: the loader canonicalizes the roots and project root (aipl-loader/src/lib.rs), `load_files` works on absolute paths, then `location_label`/`root_label` (file_labels.aipl, and the Rust `label`) strip the root again. Identity for dedup (`files.loaded`) and disk-read-vs-supplied (`is_absolute`) would need a normalized relative form; symlinks and `..` out of the project are the hard cases
 
 types:
-  OPTION_RESULT_CASES.md: `Some`/`None`/`Ok`/`Err` as the spellings of optional and result cases (reserved names, patterns, corpus migration, rendering)
+  OPTION_RESULT_CASES.md: `is_case::<Some>()`, `as_case::<Ok>()` and `collect_arms::<Err>()` on an optional or a result (the spellings themselves are done)
   a `some(v)`/`Some(v)` pattern on a result (or `ok`/`err` on an optional) says "the compiler does not type this yet: a pattern on this scrutinee"; name the case and the type (`Some` is a case of `i64?`, not of `i64!str`)
   lint a loop that pushes only `ok` values: use collect_ok
   a refinement inside a type argument is not printed: "expected Tagged<Shape>, got Tagged<Shape>" for `Tagged<Shape without Dot>` vs `Tagged<Shape>` (pin.rs `show` resolves through `Ty`, which drops the `Without`); tests/cases/variants/err_refined_arms_join.aipl records the message as it is

@@ -27,19 +27,19 @@ import { to_set } from sets;
 # does. `what` says what is declared, for the message (`fn "f"`, `struct "Pair"`), and `at` is
 # where it is reported.
 pub fn defaults_trail(what: str, at: Span, params: TypeParam[]) -> TypeParam[]!ParseError {
-    let some(first) = params$default.find_index(is_some) else { return ok(params); };
-    if (let some(TypeParam { name }) = params
+    let Some(first) = params$default.find_index(is_some) else { return Ok(params); };
+    if (let Some(TypeParam { name }) = params
         .drop_n(first)
         .find_if(|TypeParam { default }| !default.is_some())) {
-        return err(ParseError {
+        return Err(ParseError {
             message: `{what}: type parameter "{name}" has no default but follows one that does; give it one or move it before the defaulted ones`,
             span: at,
         });
     };
-    ok(params)
+    Ok(params)
 }.test({
-    let plain = TypeParam { name: "T", bound: Any, default: none };
-    let defaulted = TypeParam { ..plain, name: "U", default: some(Primitive(Str)) };
+    let plain = TypeParam { name: "T", bound: Any, default: None };
+    let defaulted = TypeParam { ..plain, name: "U", default: Some(Primitive(Str)) };
     assert(defaults_trail(`fn "f"`, 0..1, [])?.is_empty());
     assert(defaults_trail(`fn "f"`, 0..1, [plain, defaulted])? == [plain, defaulted]);
     assert(defaults_trail(`fn "f"`, 0..1, [defaulted, defaulted])?.len() == 2);
@@ -60,18 +60,18 @@ pub fn defaults_name_no_parameter(
 ) -> TypeParam[]!ParseError {
     let own = params$name.to_set();
     for (let TypeParam { name, default } : params) {
-        let some(default) = default else { continue; };
+        let Some(default) = default else { continue; };
         if (default.names_a_type_named(own)) {
-            return err(ParseError {
+            return Err(ParseError {
                 message: `{what}: the default of type parameter "{name}" must be a type that names no type parameter`,
                 span: at,
             });
         };
     }
-    ok(params)
+    Ok(params)
 }.test({
-    let plain = TypeParam { name: "T", bound: Any, default: none };
-    let reads = TypeParam { ..plain, name: "U", default: some(Named("T")) };
+    let plain = TypeParam { name: "T", bound: Any, default: None };
+    let reads = TypeParam { ..plain, name: "U", default: Some(Named("T")) };
     assert(defaults_name_no_parameter(`fn "f"`, 0..1, [plain, reads]).is_err_and(
         |e| e.message == `fn "f": the default of type parameter "U" must be a type that names no type parameter`,
     ));
@@ -79,15 +79,15 @@ pub fn defaults_name_no_parameter(
     assert(defaults_name_no_parameter(
         `fn "f"`,
         0..1,
-        [TypeParam { ..plain, default: some(Named("T")) }],
+        [TypeParam { ..plain, default: Some(Named("T")) }],
     ).is_err_and(|e| e.span == 0..1));
     assert(defaults_name_no_parameter(
         `fn "f"`,
         0..1,
-        [plain, TypeParam { ..reads, default: some(Array(Named("T"))) }],
+        [plain, TypeParam { ..reads, default: Some(Array(Named("T"))) }],
     ).is_err_and(|e| e.message.contains(`"U"`)));
     // A default that names a declared type, or none at all, is fine.
-    let fine = TypeParam { ..plain, name: "U", default: some(Primitive(Str)) };
+    let fine = TypeParam { ..plain, name: "U", default: Some(Primitive(Str)) };
     assert(defaults_name_no_parameter(`fn "f"`, 0..1, [plain, fine])? == [plain, fine]);
     assert(defaults_name_no_parameter(`fn "f"`, 0..1, [])?.is_empty());
 })

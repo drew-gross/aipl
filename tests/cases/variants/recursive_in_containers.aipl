@@ -37,7 +37,7 @@ test({
         print(to_str(h));
         print(to_str(h.list.sumall()));
 
-        let maybe = some(Cons(7, Nil));
+        let maybe = Some(Cons(7, Nil));
         print(to_str(maybe));
     };
     assert(out == """
@@ -45,7 +45,7 @@ test({
         3
         Holder { name: "xs", list: Cons(5, Cons(6, Nil)) }
         11
-        some(Cons(7, Nil))
+        Some(Cons(7, Nil))
 
     """);
 })
@@ -62,5 +62,5 @@ test({
     assert(h == Holder { name: "xs", list: Cons(5, Cons(6, Nil)) });
 
     // Boxed core of an optional.
-    assert(some(Cons(7, Nil)) == some(Cons(7, Nil)));
+    assert(Some(Cons(7, Nil)) == Some(Cons(7, Nil)));
 })

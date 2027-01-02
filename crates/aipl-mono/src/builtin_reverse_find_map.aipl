@@ -8,26 +8,26 @@ import { equal as ==, greater_than as >, to_digit, wrapping_mul as * } from buil
 import { reverse } from lists;
 
 # The first `some` that `f` returns over the elements of `self` taken from the
-# *end* — `some(y)` for the last `x` with `f(x) == some(y)`, `none` when every
-# `f(x)` is `none` — stopping at that element. `find_map` from the other end.
+# *end* — `Some(y)` for the last `x` with `f(x) == Some(y)`, `None` when every
+# `f(x)` is `None` — stopping at that element. `find_map` from the other end.
 # A `str` receiver iterates its chars.
 pub fn reverse_find_map<T: any, U: any>(self: T[], f: (T) -> U?) -> U? {
     for (let x : self.reverse()) {
-        if (let some(y) = f(x)) { return some(y); };
+        if (let Some(y) = f(x)) { return Some(y); };
     }
-    none
+    None
 }.test({
-    fn nonzero(self: i64) -> i64? { if (self == 0) { none } else { some(self) } }
-    assert(nonzero(0) == none);
+    fn nonzero(self: i64) -> i64? { if (self == 0) { None } else { Some(self) } }
+    assert(nonzero(0) == None);
     assert(nonzero(2)? == 2);
 
     // The *last* answer, not the first.
     assert([0, 3, 5].reverse_find_map(nonzero)? == 5);
     assert([3, 0].reverse_find_map(nonzero)? == 3);
-    assert([0, 0].reverse_find_map(nonzero) == none);
+    assert([0, 0].reverse_find_map(nonzero) == None);
     // The lambda form, the free-call form, and the empty array.
-    assert([1, 2, 3].reverse_find_map(|x| if (x > 1) { some(x * 10) } else { none })? == 30);
-    assert(reverse_find_map([1, 2][..0], nonzero) == none);
+    assert([1, 2, 3].reverse_find_map(|x| if (x > 1) { Some(x * 10) } else { None })? == 30);
+    assert(reverse_find_map([1, 2][..0], nonzero) == None);
     // A `str` receiver iterates its chars.
     assert("1a2b".reverse_find_map(to_digit)? == 2);
 })

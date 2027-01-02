@@ -15,7 +15,7 @@ pub fn strip_test_sections(src: str) -> str {
     mut line_start: u64 = 0;
     for (let i, c : src) {
         if (c == '\n') {
-            if (parse_test_section_header(src[line_start..i]) != none) {
+            if (parse_test_section_header(src[line_start..i]) != None) {
                 return src[..line_start];
             };
             set line_start = i + 1;
@@ -25,7 +25,7 @@ pub fn strip_test_sections(src: str) -> str {
     // The final line has no trailing newline. (When `src` ends in `\n`,
     // `line_start == len` and the trailing empty line is never a marker, so this
     // returns all of `src`.)
-    if (parse_test_section_header(src[line_start..]) != none) { src[..line_start] } else { src }
+    if (parse_test_section_header(src[line_start..]) != None) { src[..line_start] } else { src }
 }.test({
     // No marker: keep everything.
     assert(strip_test_sections("fn main() {}\n") == "fn main() {}\n");

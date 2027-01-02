@@ -135,7 +135,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
             .descendants_of_kind::<Let>()
             $kind
             .map(|Let(name, value, inner, annotation, mutable)| {
-                if (mutable) { none } else { binding_hit(name, annotation, value, inner, reads) }
+                if (mutable) { None } else { binding_hit(name, annotation, value, inner, reads) }
             })
             .collect_some(),
         ..body
@@ -657,11 +657,11 @@ fn destructured(
 ) -> Taken? {
     let Uses { mentions, field_reads, shadowed } = self.uses_of(name);
     if (!shadowed && field_reads == 0 && mentions == 1) {
-        if (let some((span, named, fields)) = self.opening_destructure(name, struct_name)) {
-            return some(Opening(span, named, fields));
+        if (let Some((span, named, fields)) = self.opening_destructure(name, struct_name)) {
+            return Some(Opening(span, named, fields));
         };
     };
-    some(Fields(self.sole_fields(name, reads, value)?))
+    Some(Fields(self.sole_fields(name, reads, value)?))
 }
 
 # The hits for each of `self`'s parameters.
@@ -680,14 +680,14 @@ fn hits(self: Param, body: Expr, reads: Read[], is_receiver: bool) -> LintHit[] 
     // survives the formatter — and the closest line to the signature that a
     // parameter can be blamed on, `Param` carrying no span of its own.
     let Name(name) = self.binding else { return self.binding.slot_hits(body, reads, body.span); };
-    if (let some(hit) = self.case_opening_hit(name, body, is_receiver)) { return [hit]; };
+    if (let Some(hit) = self.case_opening_hit(name, body, is_receiver)) { return [hit]; };
     if (self.mutable || self.arity != One || self.default.is_some()) { return []; };
-    let some(Named(struct_name)) = self.ty.as_case::<Named>() else { return []; };
+    let Some(Named(struct_name)) = self.ty.as_case::<Named>() else { return []; };
 
     // There is no right-hand side to discount here the way a `let` has one: a
     // parameter is bound before the body runs, so every read in the function is one
     // the pattern's names would have to live alongside.
-    let some(taken) = body.destructured(name, reads, none, some(struct_name)) else { return []; };
+    let Some(taken) = body.destructured(name, reads, None, Some(struct_name)) else { return []; };
     if (is_receiver) {
         // The receiver keeps its name, so the pattern is written after it. Only the pattern the
         // author already wrote is moved up: a receiver read through `self.field` stays as it is.
@@ -708,7 +708,7 @@ fn hits(self: Param, body: Expr, reads: Read[], is_receiver: bool) -> LintHit[] 
 # `let Case(..) = name;` that opens the body: the pattern moves into the signature, as it was
 # written. A receiver keeps the name in front of it.
 fn case_opening_hit(self: Param, name: str, body: Expr, is_receiver: bool) -> LintHit? {
-    if (self.mutable || self.arity != One || self.default.is_some()) { return none; };
+    if (self.mutable || self.arity != One || self.default.is_some()) { return None; };
     let Named(case_name) = self.ty.as_case::<Named>()?;
     let LetPattern(pattern, value, _) = body.kind.as_case::<LetPattern>()?;
     // A pattern with a `_` or a nested pattern in it is a `ByPattern`; one of plain names a `ByCase`.
@@ -716,18 +716,18 @@ fn case_opening_hit(self: Param, name: str, body: Expr, is_receiver: bool) -> Li
         ByCase(named, names) => (named, `{named}({names.join(sep=", ")})`),
         ByPattern(inner) => (inner.pattern_case()?, inner.show_pat()),
         _ => {
-            return none;
+            return None;
         },
     };
-    if (named != case_name || !value.is_name(name)) { return none; };
+    if (named != case_name || !value.is_name(name)) { return None; };
     let Uses { mentions, field_reads, shadowed } = body.uses_of(name);
-    if (shadowed || field_reads != 0 || mentions != 1) { return none; };
+    if (shadowed || field_reads != 0 || mentions != 1) { return None; };
     let (new, old) = if (is_receiver) {
         (`{name}: {rewritten}`, `{name}: {case_name}`)
     } else {
         (rewritten, `{name}: {case_name}`)
     };
-    some(lint_message(
+    Some(lint_message(
         `parameter "{name}" is only destructured by a \`let\` — destructure it in the signature instead: "{new}" in place of "{old}"`,
         span=value.span,
     ))
@@ -736,8 +736,8 @@ fn case_opening_hit(self: Param, name: str, body: Expr, is_receiver: bool) -> Li
 # The case a pattern is of, when it is one.
 fn pattern_case(self: Pattern) -> str? {
     match (self) {
-        Ctor(name, ..) | Nested(name, ..) => some(name),
-        _ => none,
+        Ctor(name, ..) | Nested(name, ..) => Some(name),
+        _ => None,
     }
 }
 
@@ -752,22 +752,22 @@ fn binding_hit(
     // Destructuring a value built on the same line is not an improvement: the pattern
     // restates the type name that literal just wrote and re-lists the fields it just
     // set.
-    if (matches (value.kind) { Construct(..) }) { return none; };
+    if (matches (value.kind) { Construct(..) }) { return None; };
     // The struct is named only where the source already names it — an annotation.
     let written = match (annotation) {
-        some(Named(struct_name)) => some(struct_name),
-        _ => none,
+        Some(Named(struct_name)) => Some(struct_name),
+        _ => None,
     };
-    let taken = inner.destructured(name, reads, some(value), written)?;
-    some(lint_message(advice(Bound(written), name, taken), span=value.span))
+    let taken = inner.destructured(name, reads, Some(value), written)?;
+    Some(lint_message(advice(Bound(written), name, taken), span=value.span))
 }
 
 # The hit for a `for` loop's element `name`, used in `body`.
 fn loop_hit(name: str, body: Expr, reads: Read[]) -> LintHit? {
     // `_` binds nothing.
-    if (name == "_") { return none; };
-    let taken = body.destructured(name, reads, none, none)?;
-    some(lint_message(advice(Element, name, taken), span=body.span))
+    if (name == "_") { return None; };
+    let taken = body.destructured(name, reads, None, None)?;
+    Some(lint_message(advice(Element, name, taken), span=body.span))
 }
 
 # The hit for a lambda's parameter, used in `body`: a plain name that is only destructured. A
@@ -775,17 +775,17 @@ fn loop_hit(name: str, body: Expr, reads: Read[]) -> LintHit? {
 fn lambda_hit(self: LambdaParam, body: Expr, reads: Read[]) -> LintHit? {
     let Name(name) = self.binding.as_case::<Name>()?;
     // `_` binds nothing.
-    if (name == "_") { return none; };
+    if (name == "_") { return None; };
     let written = match (self.ty) {
-        some(Named(struct_name)) => some(struct_name),
-        _ => none,
+        Some(Named(struct_name)) => Some(struct_name),
+        _ => None,
     };
-    let taken = body.destructured(name, reads, none, written)?;
+    let taken = body.destructured(name, reads, None, written)?;
 
     // One field read off the parameter is a projection, `$field`, which says it more briefly than
     // a pattern does.
-    if (let Fields(fields) = taken) { if (fields.len() < 2) { return none; }; };
-    some(lint_message(advice(LambdaParameter(written), name, taken), span=body.span))
+    if (let Fields(fields) = taken) { if (fields.len() < 2) { return None; }; };
+    Some(lint_message(advice(LambdaParameter(written), name, taken), span=body.span))
 }
 
 # The hits for the slots of `pattern`, the names it binds over `scope`, at `at`.
@@ -798,8 +798,8 @@ fn slot_hits(
     at: Span,
 ) -> LintHit[] {
     match (self) {
-        ByCase(case_name, names) => names.slots_destructured(some(case_name), scope, reads, at),
-        ByTuple(names) => names.slots_destructured(none, scope, reads, at),
+        ByCase(case_name, names) => names.slots_destructured(Some(case_name), scope, reads, at),
+        ByTuple(names) => names.slots_destructured(None, scope, reads, at),
         Alias(_, inner) => inner.slot_hits(scope, reads, at),
         _ => [],
     }
@@ -823,9 +823,9 @@ fn array_slot_hits(self: MatchArm) -> LintHit[] {
     mut found: LintHit[] = [];
     for (let name : slots) {
         if (name != "_" && name.is_binder_name()) {
-            if (let some((span, array)) = self.body.opening_array(name)) {
+            if (let Some((span, array)) = self.body.opening_array(name)) {
                 set found.push(lint_message(
-                    slot_opening_message(name, slot_pattern(some(case_name), slots, name, array)),
+                    slot_opening_message(name, slot_pattern(Some(case_name), slots, name, array)),
                     span=span,
                 ));
             };
@@ -839,10 +839,10 @@ fn array_slot_hits(self: MatchArm) -> LintHit[] {
 fn opening_array(self: Expr, name: str) -> (Span, str)? {
     let IfLet(arm, value, _) = self.kind.as_case::<IfLet>()?;
     let Uses { mentions, field_reads, shadowed } = self.uses_of(name);
-    if (!value.is_name(name) || shadowed || field_reads != 0 || mentions != 1) { return none; };
+    if (!value.is_name(name) || shadowed || field_reads != 0 || mentions != 1) { return None; };
     match (arm.pattern) {
-        Array(..) | ArrayNested(..) => some((value.span, arm.pattern.show_pat())),
-        _ => none,
+        Array(..) | ArrayNested(..) => Some((value.span, arm.pattern.show_pat())),
+        _ => None,
     }
 }
 
@@ -858,7 +858,7 @@ fn slots_destructured(
     for (let name : self) {
         // `_` binds nothing.
         if (name != "_") {
-            if (let some(taken) = scope.destructured(name, reads, none, none)) {
+            if (let Some(taken) = scope.destructured(name, reads, None, None)) {
                 set found.push(lint_message(advice(Slot(case_name, self), name, taken), span=at));
             };
         };
@@ -922,8 +922,8 @@ fn slot_pattern(
 ) -> str {
     let spelled = names.map(|n| if (n == name) { taken } else { n }).join(sep=", ");
     match (case_name) {
-        some(case_name) => `{case_name}({spelled})`,
-        none => `({spelled})`,
+        Some(case_name) => `{case_name}({spelled})`,
+        None => `({spelled})`,
     }
 }
 
@@ -1005,7 +1005,7 @@ fn opening_destructure(self: Expr, name: str, struct_name: str?) -> (Span, str, 
     if (names_that_struct && binds_own_names && !mutable && fields.is_nonempty() && value.is_name(
         name,
     )) {
-        return some((value.span, named, fields));
+        return Some((value.span, named, fields));
     };
-    none
+    None
 }

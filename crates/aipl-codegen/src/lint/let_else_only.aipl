@@ -4,19 +4,19 @@
 #         return none;
 #     };
 #
-# — an array destructured for its one element, with `none` as the answer when it holds none or
+# — an array destructured for its one element, with `None` as the answer when it holds none or
 # several. That is `let binder = bindings.only()?;`, which says the same without the block. (A
-# hand-written `if (let [binder] = bindings) { rest } else { return none; }` lowers to the same
+# hand-written `if (let [binder] = bindings) { rest } else { return None; }` lowers to the same
 # tree and is the same program.)
 #
 # It has to be the function's *tail* (see `tail_matches`), where the `?` and the block's `return`
-# both leave the function with the same answer, and the `else` has to be exactly `return none;`:
+# both leave the function with the same answer, and the `else` has to be exactly `return None;`:
 # a block that does anything first, or returns something else, is a different program. The
 # pattern has to be one plain name, or `_`, which asks only whether there is one element and is
 # then written as the statement `bindings.only()?;`. A second element, a literal, or a trailing
 # `..` (which allows more than one) is a different question.
 #
-# The hit points at the `none` after `return`, on a line the formatter keeps in place, so
+# The hit points at the `None` after `return`, on a line the formatter keeps in place, so
 # `#[allow]` squelches it.
 
 import { as_case, equal as ==, logical_or as ||, not_equal as != } from builtins;
@@ -31,69 +31,69 @@ import { is_empty, only } from lists;
 pub fn single_binder(self: Pattern) -> str? {
     let Array(elements) = self.as_case::<Array>()?;
     let Binder(name) = elements.only()?.kind.as_case::<Binder>()?;
-    some(name)
+    Some(name)
 }
 
-# The hit for the `let [name] = .. else { return none; }` `self`, a tail match of the function.
+# The hit for the `let [name] = .. else { return None; }` `self`, a tail match of the function.
 pub fn let_else_only(self: Expr) -> LintHit? {
     let IfLet(MatchArm { pattern }, scrutinee, otherwise) = self.kind.as_case::<IfLet>()?;
     let binder = pattern.single_binder()?;
-    // `return none;` and nothing else: the statement, then the block's unit tail.
+    // `return None;` and nothing else: the statement, then the block's unit tail.
     let Seq(leave, rest) = otherwise.kind.as_case::<Seq>()?;
     let Return(value) = leave.kind.as_case::<Return>()?;
-    if (rest.kind != Unit || value.kind != NoneLiteral) { return none; };
+    if (rest.kind != Unit || value.kind != NoneLiteral) { return None; };
     let statement = if (binder == "_") { "" } else { `let {binder} = ` };
-    some(unfilled(
+    Some(unfilled(
         Only,
-        `this \`else\` only gives up with none — write "{statement}{scrutinee.receiver_text()}.`,
+        `this \`else\` only gives up with None — write "{statement}{scrutinee.receiver_text()}.`,
         `()?;" and drop the block`,
         leave.span,
     ))
 }.test({
     // The element taken out and named by the `let`, and the hit on the `return`.
     assert(lint_with_unfilled(
-        "fn f(xs: i64[]) -> i64? { let [x] = xs else { return none; }; some(x) }",
+        "fn f(xs: i64[]) -> i64? { let [x] = xs else { return None; }; Some(x) }",
         OfTailMatches(let_else_only),
     )?.shown() == [
-        """this `else` only gives up with none — write "let x = xs.only()?;" and drop the block""",
+        """this `else` only gives up with None — write "let x = xs.only()?;" and drop the block""",
     ]);
     assert(lint_with_unfilled(
-        "fn f(xs: i64[]) -> i64? { let [x] = xs else { return none; }; some(x) }",
+        "fn f(xs: i64[]) -> i64? { let [x] = xs else { return None; }; Some(x) }",
         OfTailMatches(let_else_only),
     )?$span == [53..57]);
 
     // A name that is not read asks only whether there is one element.
     assert(lint_with_unfilled(
-        "fn f(xs: i64[]) -> i64? { let [_] = xs else { return none; }; some(1) }",
+        "fn f(xs: i64[]) -> i64? { let [_] = xs else { return None; }; Some(1) }",
         OfTailMatches(let_else_only),
     )?.shown() == [
-        """this `else` only gives up with none — write "xs.only()?;" and drop the block""",
+        """this `else` only gives up with None — write "xs.only()?;" and drop the block""",
     ]);
 
     // A hand-written `if let` is the same tree.
     assert(lint_with_unfilled(
-        "fn f(xs: i64[]) -> i64? { if (let [x] = xs) { some(x) } else { return none; } }",
+        "fn f(xs: i64[]) -> i64? { if (let [x] = xs) { Some(x) } else { return None; } }",
         OfTailMatches(let_else_only),
     )?.shown() == [
-        """this `else` only gives up with none — write "let x = xs.only()?;" and drop the block""",
+        """this `else` only gives up with None — write "let x = xs.only()?;" and drop the block""",
     ]);
 
     // The value destructured is quoted as it was written, where a method can follow it.
     assert(lint_with_unfilled(
-        "fn f(p: P) -> i64? { let [x] = p.xs else { return none; }; some(x) }",
+        "fn f(p: P) -> i64? { let [x] = p.xs else { return None; }; Some(x) }",
         OfTailMatches(let_else_only),
     )?.shown() == [
-        """this `else` only gives up with none — write "let x = p.xs.only()?;" and drop the block""",
+        """this `else` only gives up with None — write "let x = p.xs.only()?;" and drop the block""",
     ]);
     assert(lint_with_unfilled(
-        "fn f(o: i64[]?) -> i64? { let [x] = o? else { return none; }; some(x) }",
+        "fn f(o: i64[]?) -> i64? { let [x] = o? else { return None; }; Some(x) }",
         OfTailMatches(let_else_only),
     )?.shown() == [
-        """this `else` only gives up with none — write "let x = o?.only()?;" and drop the block""",
+        """this `else` only gives up with None — write "let x = o?.only()?;" and drop the block""",
     ]);
 
     // Shapes the lint must leave alone.
-    // The block returns something other than `none`.
+    // The block returns something other than `None`.
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64 { let [x] = xs else { return 0; }; x }",
@@ -103,7 +103,7 @@ pub fn let_else_only(self: Expr) -> LintHit? {
     // The block does something before it returns.
     assert(
         lint_with_unfilled(
-            """fn f(xs: i64[]) !prints -> i64? { let [x] = xs else { print("no"); return none; }; some(x) }""",
+            """fn f(xs: i64[]) !prints -> i64? { let [x] = xs else { print("no"); return None; }; Some(x) }""",
             OfTailMatches(let_else_only),
         )?.is_empty(),
     );
@@ -112,25 +112,25 @@ pub fn let_else_only(self: Expr) -> LintHit? {
     // none of them is "exactly one element".
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64? { let [a, b] = xs else { return none; }; some(a) }",
+            "fn f(xs: i64[]) -> i64? { let [a, b] = xs else { return None; }; Some(a) }",
             OfTailMatches(let_else_only),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64? { let [1] = xs else { return none; }; some(1) }",
+            "fn f(xs: i64[]) -> i64? { let [1] = xs else { return None; }; Some(1) }",
             OfTailMatches(let_else_only),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64? { let [a, ..] = xs else { return none; }; some(a) }",
+            "fn f(xs: i64[]) -> i64? { let [a, ..] = xs else { return None; }; Some(a) }",
             OfTailMatches(let_else_only),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "fn f(o: i64?) -> i64? { let some(n) = o else { return none; }; some(n) }",
+            "fn f(o: i64?) -> i64? { let Some(n) = o else { return None; }; Some(n) }",
             OfTailMatches(let_else_only),
         )?.is_empty(),
     );
@@ -139,7 +139,7 @@ pub fn let_else_only(self: Expr) -> LintHit? {
     // chose a value for a binding.
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64[]) -> i64? { let w = if (let [x] = xs) { x } else { return none; }; some(w) }",
+            "fn f(xs: i64[]) -> i64? { let w = if (let [x] = xs) { x } else { return None; }; Some(w) }",
             OfTailMatches(let_else_only),
         )?.is_empty(),
     );

@@ -16,16 +16,16 @@ import { is_empty, only } from lists;
 
 # The hit for the call `self`, when it is a `to_dict` of a `map` pairing each element with a key.
 pub fn map_pair_to_dict(self: Call(callee, arguments, ..)) -> LintHit? {
-    if (callee != Builtin(ToDict)) { return none; };
+    if (callee != Builtin(ToDict)) { return None; };
     let mapped = arguments.only()?;
-    let Call(inner, [receiver, lambda], ..) = mapped.kind else { return none; };
-    if (inner != Builtin(Map)) { return none; };
+    let Call(inner, [receiver, lambda], ..) = mapped.kind else { return None; };
+    if (inner != Builtin(Map)) { return None; };
 
-    let Lambda([parameter], body, []) = lambda.kind else { return none; };
-    let TupleLit([key, value]) = body.kind else { return none; };
+    let Lambda([parameter], body, []) = lambda.kind else { return None; };
+    let TupleLit([key, value]) = body.kind else { return None; };
     let name = parameter.synthesized_name();
-    if (!value.kind.is_ident(name)) { return none; };
-    some(LintHit {
+    if (!value.kind.is_ident(name)) { return None; };
+    Some(LintHit {
         named: [
             Named { text: `"`, builtin: Map },
             Named { text: `" pairing each element with a key, then "`, builtin: ToDict },

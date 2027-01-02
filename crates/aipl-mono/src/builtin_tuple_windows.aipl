@@ -20,10 +20,10 @@ import { is_empty, push } from lists;
 # receiver pairs its chars.
 pub fn tuple_windows<T: any>(self: T[]) -> (T, T)[] {
     mut out = [];
-    mut prev: T? = none;
+    mut prev: T? = None;
     for (let x : self) {
-        if (let some(p) = prev) { set out.push((p, x)); };
-        set prev = some(x);
+        if (let Some(p) = prev) { set out.push((p, x)); };
+        set prev = Some(x);
     }
     out
 }.test({

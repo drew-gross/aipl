@@ -31,9 +31,9 @@ import {
 
 pub variant Outcome = Won | Lost | Drew
 
-# What a match records. `opponent` is `none` until the log names the other player, and `games` (the
+# What a match records. `opponent` is `None` until the log names the other player, and `games` (the
 # outcome of each game, in the order played) and `result` (of the match as a whole) are empty and
-# `none` until the match has ended. `openings` is the hand kept in each game, in the order played,
+# `None` until the match has ended. `openings` is the hand kept in each game, in the order played,
 # as far as the log has got. `event` is the Arena event the match was played in
 # (`Traditional_Ladder`), when the log names it.
 pub struct Match {
@@ -43,7 +43,7 @@ pub struct Match {
     games: Outcome[],
     result: Outcome?,
     openings: Opening[],
-    event: str? = none,
+    event: str? = None,
 }
 
 struct Header { time: str, viewer: str }
@@ -69,18 +69,18 @@ let TO_VIEWER: str = "Match to ";
 pub fn played_matches(self: str) -> Match[] {
     mut entries: Match[] = [];
     mut placed: Placed[] = [];
-    mut dealing: Dealing? = none;
+    mut dealing: Dealing? = None;
     mut current = "";
     for (let (line, next) : self.lines().tuple_windows()) {
-        if (let some(header) = line.event_header(ROOM_EVENT)) {
-            if (let some(entry) = next.entry(header)) {
+        if (let Some(header) = line.event_header(ROOM_EVENT)) {
+            if (let Some(entry) = next.entry(header)) {
                 set current = entry.id;
                 set entries.push(entry);
             };
         } else if (line.event_header(GAME_EVENT).is_some()) {
             let Followed { dealing as following, opening } = next.followed(dealing);
             set dealing = following;
-            if (let some(opening) = opening) { set placed.push(Placed { id: current, opening }); };
+            if (let Some(opening) = opening) { set placed.push(Placed { id: current, opening }); };
         };
     }
     entries
@@ -97,10 +97,10 @@ pub fn played_matches(self: str) -> Match[] {
         Match {
             id: "match-1",
             time: "1/2/2026 9:47:21 PM",
-            event: some("Traditional_Ladder"),
-            opponent: some("Bob"),
+            event: Some("Traditional_Ladder"),
+            opponent: Some("Bob"),
             games: [Won, Lost, Won],
-            result: some(Won),
+            result: Some(Won),
             openings: [
                 Opening { game: 1, cards: [11, 12, 13, 14, 15, 16, 17] },
                 Opening { game: 2, cards: [31, 32, 33, 34, 35, 36] },
@@ -110,10 +110,10 @@ pub fn played_matches(self: str) -> Match[] {
         Match {
             id: "match-2",
             time: "1/3/2026 8:00:00 AM",
-            event: some("Traditional_Ladder"),
-            opponent: some("Bob"),
+            event: Some("Traditional_Ladder"),
+            opponent: Some("Bob"),
             games: [Lost, Lost],
-            result: some(Lost),
+            result: Some(Lost),
             openings: [
                 Opening { game: 1, cards: [31, 32, 33, 34, 35] },
                 Opening { game: 2, cards: [41, 42, 43, 44, 45, 46, 47] },
@@ -122,10 +122,10 @@ pub fn played_matches(self: str) -> Match[] {
         Match {
             id: "match-3",
             time: "1/3/2026 9:00:00 AM",
-            event: some("Traditional_Ladder"),
-            opponent: some("Bob"),
+            event: Some("Traditional_Ladder"),
+            opponent: Some("Bob"),
             games: [Drew],
-            result: some(Drew),
+            result: Some(Drew),
             openings: [],
         },
     ]);
@@ -133,8 +133,8 @@ pub fn played_matches(self: str) -> Match[] {
 
     // From the other player's side of the same matches, the other player is the opponent.
     let from_bob = sample_log("DEF456").played_matches();
-    assert(from_bob$opponent == [some("Alice"), some("Alice"), some("Alice")]);
-    assert(from_bob$result == [some(Lost), some(Won), some(Drew)]);
+    assert(from_bob$opponent == [Some("Alice"), Some("Alice"), Some("Alice")]);
+    assert(from_bob$result == [Some(Lost), Some(Won), Some(Drew)]);
     assert(from_bob$games == [[Lost, Won, Lost], [Won, Won], [Drew]]);
     assert(from_bob$openings == sample_log("ABC123").played_matches()$openings);
 })
@@ -143,12 +143,12 @@ pub fn played_matches(self: str) -> Match[] {
 # is logged for.
 fn event_header(self: str, event: str) -> Header? {
     let parts = self.split(": ");
-    if (parts.len() != 3 || parts[2] != some(event) || !parts[0]?.starts_with(
+    if (parts.len() != 3 || parts[2] != Some(event) || !parts[0]?.starts_with(
         HEADER_START,
     ) || !parts[1]?.starts_with(TO_VIEWER)) {
-        return none;
+        return None;
     };
-    some(Header { time: parts[0]?[HEADER_START.len()..], viewer: parts[1]?[TO_VIEWER.len()..] })
+    Some(Header { time: parts[0]?[HEADER_START.len()..], viewer: parts[1]?[TO_VIEWER.len()..] })
 }.test({
     assert("[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to ABC123: MatchGameRoomStateChangedEvent".event_header(
         ROOM_EVENT,
@@ -156,7 +156,7 @@ fn event_header(self: str, event: str) -> Header? {
     assert(
         "[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to ABC123: GreToClientEvent".event_header(
             ROOM_EVENT,
-        ) == none,
+        ) == None,
     );
     assert("[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to ABC123: GreToClientEvent".event_header(
         GAME_EVENT,
@@ -165,19 +165,19 @@ fn event_header(self: str, event: str) -> Header? {
     assert(
         "[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: ABC123 to Match: MatchGameRoomStateChangedEvent".event_header(
             ROOM_EVENT,
-        ) == none,
+        ) == None,
     );
-    assert("not a header".event_header(ROOM_EVENT) == none);
+    assert("not a header".event_header(ROOM_EVENT) == None);
 })
 
 # What the payload line `self` of an entry with `header` says of its match, if it is one.
 fn entry(self: str, Header { time, viewer }) -> Match? {
-    let ok(json) = parse(self) else { return none; };
+    let Ok(json) = parse(self) else { return None; };
     let room = json.field("matchGameRoomStateChangedEvent")?.field("gameRoomInfo")?;
     let config = room.field("gameRoomConfig")?;
     let players = config.field("reservedPlayers")?.elements()?$player().collect_some();
     let finished = room.finished(players.find_if(|player| player.user_id == viewer));
-    some(Match {
+    Some(Match {
         id: config.field("matchId")?.text()?,
         time,
         opponent: players.find_if(|player| player.user_id != viewer)$name,
@@ -189,7 +189,7 @@ fn entry(self: str, Header { time, viewer }) -> Match? {
 }
 
 fn player(self: Json) -> Player? {
-    some(Player {
+    Some(Player {
         user_id: self.field("userId")?.text()?,
         name: self.field("playerName")?.text()?,
         team: self.field("teamId")?.unsigned()?,
@@ -205,9 +205,9 @@ fn event_name(self: Json) -> str? { self.field("eventId")?.text() }
 fn finished(self: Json, viewer: Player?) -> Finished? {
     let Player { team } = viewer?;
     let results = self.field("finalMatchResult")?.field("resultList")?.elements()?;
-    let whole = results.find_if(|result| result.scope() == some("MatchScope_Match"))?;
-    some(Finished {
-        games: results.filter(|result| result.scope() == some("MatchScope_Game"))$outcome(team),
+    let whole = results.find_if(|result| result.scope() == Some("MatchScope_Match"))?;
+    Some(Finished {
+        games: results.filter(|result| result.scope() == Some("MatchScope_Game"))$outcome(team),
         result: whole.outcome(team),
     })
 }
@@ -224,7 +224,7 @@ fn winner(self: Json) -> u64? { self.field("winningTeamId")?.unsigned() }
 # the first opponent, event and result any of them names, with the `openings` of its games.
 fn merged(self: Match[], openings: Opening[]) -> Match? {
     let first = self.first()?;
-    some(Match {
+    Some(Match {
         ..first,
         opponent: self$opponent.collect_some().first(),
         games: self$games.find_if(is_nonempty).value_or([]),

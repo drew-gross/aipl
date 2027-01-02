@@ -1,17 +1,17 @@
-# `none` is what *omitting* the argument yields, so writing it asks for the
+# `None` is what *omitting* the argument yields, so writing it asks for the
 # default the long way. The `?:` form has no spelling for it on purpose: that
-# is the difference between it and `hi: u64? = none`.
+# is the difference between it and `hi: u64? = None`.
 
 import { print, value_or } from builtins;
 
-fn clamp(x: u64, hi?: u64 = none) -> str { `{x} {hi.value_or(99)}` }
+fn clamp(x: u64, hi?: u64 = None) -> str { `{x} {hi.value_or(99)}` }
 
 fn subject() !prints {
-    print(clamp(5, hi=none));
+    print(clamp(5, hi=None));
 }
 --- check --compile ---
 error: fn "clamp": keyword argument "hi" cannot be "none" — leave it out instead, which is what yields none
   --> ./tests/cases/kwargs/err_omittable_none.aipl:10:23
    |
-10 |     print(clamp(5, hi=none));
+10 |     print(clamp(5, hi=None));
    |                       ^^^^

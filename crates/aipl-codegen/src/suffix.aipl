@@ -72,19 +72,19 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
             .at(span)
             .named_at(name.span),
         Index(index) => IndexExpr(recv, index).at(span),
-        // `recv[row, column]` reads one cell of a grid; the builtin answers `none` off the grid.
+        // `recv[row, column]` reads one cell of a grid; the builtin answers `None` off the grid.
         Index2(row, column) => GridIndex(recv, row, column).at(span),
         // `recv[a..]` and `recv[..b]` index by a range with a bound left out.
-        SliceFrom(lo) => IndexExpr(recv, Range(some(lo), none).at(span)).at(span),
-        SliceTo(hi) => IndexExpr(recv, Range(none, some(hi)).at(span)).at(span),
+        SliceFrom(lo) => IndexExpr(recv, Range(Some(lo), None).at(span)).at(span),
+        SliceTo(hi) => IndexExpr(recv, Range(None, Some(hi)).at(span)).at(span),
         Try => TryExpr(recv).at(span),
         // `recv!` is the error a result holds, as an optional.
         ErrorOf => Call(Builtin(ErrorOfCallee), [recv]).at(span),
-        MapField(name) => Projection(recv, name.text, none).at(span).named_at(name.span),
+        MapField(name) => Projection(recv, name.text, None).at(span).named_at(name.span),
         MapMethod(name, tys, args, kwargs) => Projection(
             recv,
             name.text,
-            some(args),
+            Some(args),
             type_args=tys,
             kwargs=kwargs,
         )
@@ -129,7 +129,7 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
     assert(apply_suffix(p, MapField(at_5), 0..6).name_span == 5..6);
     assert(apply_suffix(p, MapMethod(at_5, [], []), 0..8).name_span == 5..6);
     // A range literal written as an index is a slice.
-    let range = Range(some(num(1)), some(num(2))).at(0..0);
+    let range = Range(Some(num(1)), Some(num(2))).at(0..0);
     assert(apply_suffix(p, Index(range), 0..0).show_expr() == "p[1..2]");
 })
 

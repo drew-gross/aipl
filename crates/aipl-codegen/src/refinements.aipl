@@ -136,11 +136,11 @@ pub fn expand_refinements(self: DeclaredItem[]) -> Expanded!RefinementFault {
     let decls: #{str: RefinementDecl} = [..written, ..items.arm_type_decls()].index(
         |decl| decl.name.text,
     );
-    if (decls.is_empty()) { return ok(Expanded { items, declared: [] }); };
+    if (decls.is_empty()) { return Ok(Expanded { items, declared: [] }); };
 
     let declared = written.try_map(|decl| {
         let target = decl.target.expanded(decls, [decl.name.text])?;
-        ok(ExpandedRefinement { name: decl.name, target })
+        Ok(ExpandedRefinement { name: decl.name, target })
     })?;
     items.written_types().try_map(|ty| ty.expanded(decls, []))?;
     let cases: #{str: str[]} = items
@@ -148,12 +148,12 @@ pub fn expand_refinements(self: DeclaredItem[]) -> Expanded!RefinementFault {
         $0
         .map(|owner| (owner.name.text, owner.cases$name$text))
         .to_dict();
-    if (let some(fault) = declared.find_map(|d| d.target_fault(cases))) { return err(fault); };
-    ok(Expanded { items: items$map_types(|ty| ty.settled(decls)), declared })
+    if (let Some(fault) = declared.find_map(|d| d.target_fault(cases))) { return Err(fault); };
+    Ok(Expanded { items: items$map_types(|ty| ty.settled(decls)), declared })
 }.test({
     fn declarations(source: str) -> DeclaredItem[] {
         let parsed = parse_and_bake(source, "t.aipl");
-        if (let ok(PartialLoad { program }) = parsed) {
+        if (let Ok(PartialLoad { program }) = parsed) {
             let (_, rest) = program.items.partition_arms::<Import>();
             rest
         } else {
@@ -164,7 +164,7 @@ pub fn expand_refinements(self: DeclaredItem[]) -> Expanded!RefinementFault {
         let Expanded { items } = declarations(source)
             .expand_refinements()
             .map_err(|fault| fault.message)?;
-        ok(items$show_item())
+        Ok(items$show_item())
     }
     // A mention is replaced by the target, and the declaration is gone.
     assert(expand("variant V = A | B | C variant W = V without B fn f(x: W) -> W[] { [x] }")? == [
@@ -187,13 +187,13 @@ pub fn expand_refinements(self: DeclaredItem[]) -> Expanded!RefinementFault {
     ]);
 
     // Declarations that nothing mentions are held to the rules too, by the declaration's name.
-    assert(expand("variant V = A | B variant W = V without Z") == err(
+    assert(expand("variant V = A | B variant W = V without Z") == Err(
         `"W" leaves out "Z", but V has no such case`,
     ));
-    assert(expand("struct P { x: i64 } variant W = P without A") == err(
+    assert(expand("struct P { x: i64 } variant W = P without A") == Err(
         `"W" refines P, which is not a variant`,
     ));
-    assert(expand("variant X = Y without A variant Y = X without B") == err(
+    assert(expand("variant X = Y without A variant Y = X without B") == Err(
         `"X" refines itself: X -> Y -> X`,
     ));
 })
@@ -201,8 +201,8 @@ pub fn expand_refinements(self: DeclaredItem[]) -> Expanded!RefinementFault {
 # `self` as it stands once every refinement in it is expanded, or as it is when one cannot be.
 fn settled(self: SuperType, decls: #{str: RefinementDecl}) -> SuperType {
     match (self.expanded(decls, [])) {
-        ok(ty) => ty,
-        err(..) => self,
+        Ok(ty) => ty,
+        Err(..) => self,
     }
 }
 
@@ -242,12 +242,12 @@ fn expanded(
             stack,
         ),
         Tuple(elements) => elements.try_map(|element| element.expanded(decls, stack)).map_ok(Tuple),
-        Unit | Primitive(..) | TypeVar(..) | Any => ok(self),
+        Unit | Primitive(..) | TypeVar(..) | Any => Ok(self),
     }
 }.test({
     fn declarations(source: str) -> DeclaredItem[] {
         let parsed = parse_and_bake(source, "t.aipl");
-        if (let ok(PartialLoad { program }) = parsed) {
+        if (let Ok(PartialLoad { program }) = parsed) {
             let (_, rest) = program.items.partition_arms::<Import>();
             rest
         } else {
@@ -262,20 +262,20 @@ fn expanded(
     }
     let refinements = "variant V = A | B variant W = V without A variant G<T> = V without B";
     // A name that is not a refinement is itself, and one that is is its target wherever it sits.
-    assert(shown(refinements, Named("P")) == ok("P"));
-    assert(shown(refinements, Array(Optional(Named("W")))) == ok("(V without A)?[]"));
-    assert(shown(refinements, Fn([Named("W")], Named("W"), ["prints"], mutating=true)) == ok(
+    assert(shown(refinements, Named("P")) == Ok("P"));
+    assert(shown(refinements, Array(Optional(Named("W")))) == Ok("(V without A)?[]"));
+    assert(shown(refinements, Fn([Named("W")], Named("W"), ["prints"], mutating=true)) == Ok(
         "(V without A) mut !prints -> V without A",
     ));
     // The wrong number of type arguments is refused, by the declaration's name.
-    assert(shown(refinements, Generic("W", [Named("P")])) == err(
+    assert(shown(refinements, Generic("W", [Named("P")])) == Err(
         `"W" takes 0 type argument(s), but 1 given`,
     ));
     // A refinement that reaches itself, through the others on the way.
     assert(shown(
         "variant V = A | B variant X = Y without A variant Y = X without B",
         Named("X"),
-    ) == err(`"X" refines itself: X -> Y -> X`));
+    ) == Err(`"X" refines itself: X -> Y -> X`));
 })
 
 fn pair_expanded(
@@ -285,7 +285,7 @@ fn pair_expanded(
     stack: str[],
 ) -> (SuperType, SuperType)!RefinementFault {
     let expanded_first = first.expanded(decls, stack)?;
-    ok((expanded_first, second.expanded(decls, stack)?))
+    Ok((expanded_first, second.expanded(decls, stack)?))
 }
 
 fn fn_expanded(
@@ -297,7 +297,7 @@ fn fn_expanded(
     stack: str[],
 ) -> SuperType!RefinementFault {
     let expanded_params = params.try_map(|param| param.expanded(decls, stack))?;
-    ok(Fn(expanded_params, returned.expanded(decls, stack)?, effects, mutating=mutating))
+    Ok(Fn(expanded_params, returned.expanded(decls, stack)?, effects, mutating=mutating))
 }
 
 # `self`, the type `Generic(name, args)`, expanded: its arguments first, then itself when `name` is
@@ -310,7 +310,7 @@ fn generic_use(
     stack: str[],
 ) -> SuperType!RefinementFault {
     let expanded_args = args.try_map(|arg| arg.expanded(decls, stack))?;
-    if (!decls.contains_key(name)) { return ok(Generic(name, expanded_args)); };
+    if (!decls.contains_key(name)) { return Ok(Generic(name, expanded_args)); };
     self.refinement_use(name, expanded_args, decls, stack)
 }
 
@@ -323,7 +323,7 @@ fn refinement_use(
     decls: #{str: RefinementDecl},
     stack: str[],
 ) -> SuperType!RefinementFault {
-    let some(decl) = decls.get(name) else { return ok(self); };
+    let Some(decl) = decls.get(name) else { return Ok(self); };
     let fault = |message: str| { RefinementFault { name, message, span: decl.name.span } };
 
     // A case of a generic variant written bare, as a struct pattern's temporary is
@@ -332,7 +332,7 @@ fn refinement_use(
     if (matches (self) { Named(..) | Generic(_, []) } && name.contains(
         "@",
     ) && decl.type_vars.is_nonempty()) {
-        return ok(self);
+        return Ok(self);
     };
     let bindings = decl.type_vars
         $name
@@ -341,7 +341,7 @@ fn refinement_use(
             `"{name.display()}" takes {decl.type_vars.len()} type argument(s), but {args.len()} given`,
         ))?;
     if (stack.contains(name)) {
-        return err(fault(
+        return Err(fault(
             `"{name.display()}" refines itself: {[..stack, name]$display().join(sep=" -> ")}`,
         ));
     };
@@ -436,7 +436,7 @@ fn arm_type_decl(self: VariantDecl, case: VariantCase) -> RefinementDecl {
     };
     RefinementDecl {
         name: SpanStr { text: `{case.name.text}@{self.name.text}`, span: case.name.span },
-        doc: none,
+        doc: None,
         type_vars: self.type_vars,
         target: self.cases
             .filter(|other| other.name.text != case.name.text)
@@ -452,30 +452,30 @@ fn target_fault(self: ExpandedRefinement, cases: #{str: str[]}) -> RefinementFau
     let Peeled { base, excluded } = self.target.peeled();
     let held = match (base) {
         Named(name) | Generic(name, _) => cases.get(name),
-        _ => none,
+        _ => None,
     };
     let fault = |message: str| {
-        some(RefinementFault { name: self.name.text, message, span: self.name.span })
+        Some(RefinementFault { name: self.name.text, message, span: self.name.span })
     };
 
     // `C throughout` reaches into what a struct holds, so a struct may be its base; the checker's
     // validation of the expanded type says whether anything in it can hold a `C`.
-    let some(known_cases) = held else {
+    let Some(known_cases) = held else {
         let reaching = excluded.map(|x| matches (x) { Throughout(..) }).all();
-        if (excluded.is_nonempty() && reaching) { return none; };
+        if (excluded.is_nonempty() && reaching) { return None; };
         return fault(
             `"{self.name.text.display()}" refines {base.type_text()}, which is not a variant`,
         );
     };
     excluded.find_map(|exclusion| match (exclusion) {
         NamedCase(case) => if (known_cases.contains(case)) {
-            none
+            None
         } else {
             fault(
                 `"{self.name.text.display()}" leaves out "{case}", but {base.type_text()} has no such case`,
             )
         },
-        Throughout(..) => none,
+        Throughout(..) => None,
         EmptyArray => fault(
             `"{self.name.text.display()}" refines {base.type_text()}, a variant, and \`without []\` excludes the empty array`,
         ),
@@ -486,7 +486,7 @@ fn target_fault(self: ExpandedRefinement, cases: #{str: str[]}) -> RefinementFau
         name: SpanStr { text: "W", span: 3..4 },
         target,
     }
-    assert(refinement(Without(Named("V"), NamedCase("A"))).target_fault(cases) == none);
+    assert(refinement(Without(Named("V"), NamedCase("A"))).target_fault(cases) == None);
     assert(refinement(Without(Named("V"), NamedCase("Z"))).target_fault(cases)? == RefinementFault {
         name: "W",
         message: `"W" leaves out "Z", but V has no such case`,
@@ -498,7 +498,7 @@ fn target_fault(self: ExpandedRefinement, cases: #{str: str[]}) -> RefinementFau
         )?.message == `"W" refines P, which is not a variant`,
     );
     // A struct may be refined by what it holds throughout.
-    assert(refinement(Without(Named("P"), Throughout("A"))).target_fault(cases) == none);
+    assert(refinement(Without(Named("P"), Throughout("A"))).target_fault(cases) == None);
 })
 
 # What a target leaves out of what: the type `base` less each of `excluded`, outermost first.
@@ -523,7 +523,7 @@ pub fn written_types(self: DeclaredItem[]) -> SuperType[] {
     // Every site `written_types` reads is one `map_types` rewrites, and no other.
     fn declarations(source: str) -> DeclaredItem[] {
         let parsed = parse_and_bake(source, "t.aipl");
-        if (let ok(PartialLoad { program }) = parsed) {
+        if (let Ok(PartialLoad { program }) = parsed) {
             let (_, rest) = program.items.partition_arms::<Import>();
             rest
         } else {
@@ -533,7 +533,7 @@ pub fn written_types(self: DeclaredItem[]) -> SuperType[] {
     let items = declarations("""
         struct S { x: i64[] = [] }
         variant V = A(i64) | B
-        fn f(a: i64, b: str?) -> bool { let c: i64? = none; let g = |d: i64, e: i64| { d }; xs.h::<str>() }
+        fn f(a: i64, b: str?) -> bool { let c: i64? = None; let g = |d: i64, e: i64| { d }; xs.h::<str>() }
     """);
     assert(items.written_types().len() == 9);
     assert(items$map_types(Array).written_types() == items.written_types()$Array());

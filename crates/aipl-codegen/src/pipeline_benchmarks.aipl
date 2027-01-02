@@ -33,11 +33,11 @@ pub fn sample_program(functions: u64) -> str {
                 set sum = sum + x;
             }
             match (fallback) {
-                some(f) => Pair@ { low: sum, high: sum + f },
-                none => Pair@ { low: sum, high: positive.map(|x| x + 1).len().value_or(0) },
+                Some(f) => Pair@ { low: sum, high: sum + f },
+                None => Pair@ { low: sum, high: positive.map(|x| x + 1).len().value_or(0) },
             }
         }.test({
-            assert(total@([1, 2], none).low == 3);
+            assert(total@([1, 2], None).low == 3);
         })
 
     """;

@@ -53,18 +53,18 @@ import { has, to_set } from sets;
 # that a string can spell.
 pub fn char_set_literal(self: Expr) -> LintHit? {
     let SetLit(elements, order) = self.kind.as_case::<SetLit>()?;
-    if (!matches (order) { Unordered }) { return none; };
+    if (!matches (order) { Unordered }) { return None; };
     // How many spelled-out elements it takes before the string form wins.
     let minimum_elements = 3;
-    if (elements.len() < minimum_elements || self.source.contains('\n')) { return none; };
+    if (elements.len() < minimum_elements || self.source.contains('\n')) { return None; };
 
     // Every element a char *literal*: that is what makes this a char set without asking the type
     // checker (lints run before it), and what lets the advice name the string it would become.
     let characters = elements$character().collect_some();
-    if (characters.len() != elements.len()) { return none; };
+    if (characters.len() != elements.len()) { return None; };
     let spelled = characters$spelling().collect_some();
-    if (spelled.len() != characters.len()) { return none; };
-    some(unfilled(
+    if (spelled.len() != characters.len()) { return None; };
+    Some(unfilled(
         ToSet,
         `a char set of {elements.len()} elements spelled out — write \`"{spelled.join()}".`,
         "()`",
@@ -146,18 +146,18 @@ pub fn char_set_literal(self: Expr) -> LintHit? {
 # The character `self` is, when it is a character literal.
 fn character(self: Expr) -> char? {
     let Char(c) = self.kind.as_case::<Char>()?;
-    some(c)
+    Some(c)
 }
 
-# What spells `self` inside a string literal, or `none` when nothing does. Only the escapes AIPL's
+# What spells `self` inside a string literal, or `None` when nothing does. Only the escapes AIPL's
 # own string rule accepts are used, and a quote needs none outside double quotes.
 fn spelling(self: char) -> str? {
-    if (self == '"') { return some(`\\"`); };
-    if (self == '\\') { return some("""\\"""); };
-    if (self == '\n') { return some("""\n"""); };
-    if (self == '\t') { return some("""\t"""); };
-    if (self == '\r') { return some("""\r"""); };
+    if (self == '"') { return Some(`\\"`); };
+    if (self == '\\') { return Some("""\\"""); };
+    if (self == '\n') { return Some("""\n"""); };
+    if (self == '\t') { return Some("""\t"""); };
+    if (self == '\r') { return Some("""\r"""); };
     let printable = """! "#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~""".to_set();
-    if (printable.has(self)) { return some(`{self}`); };
-    none
+    if (printable.has(self)) { return Some(`{self}`); };
+    None
 }

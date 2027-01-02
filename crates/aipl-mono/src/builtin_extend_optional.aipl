@@ -18,41 +18,41 @@ import { is_empty, push } from lists;
 # holds nothing.
 pub fn extend_optional<T: any>(mut self: T[], other: T?) {
     match (other) {
-        some(v) => {
+        Some(v) => {
             set self.push(v);
         },
-        none => {},
+        None => {},
     };
 }.test({
-    // A `none` leaves the array alone, which is the point of the shape: the
+    // A `None` leaves the array alone, which is the point of the shape: the
     // caller has nought or one element and should not have to spell the `match`.
     mut xs: i64[] = [];
-    set xs.extend_optional(some(1));
-    set xs.extend_optional(none);
-    set xs.extend_optional(some(2));
+    set xs.extend_optional(Some(1));
+    set xs.extend_optional(None);
+    set xs.extend_optional(Some(2));
     assert(xs == [1, 2]);
 
     // Nothing at all, onto an array that stays empty.
     mut empty: i64[] = [];
-    set empty.extend_optional(none);
+    set empty.extend_optional(None);
     assert(empty.is_empty());
 
     // Any element type an array holds, including a heap one, whose refcount the
     // `push` handles exactly as a written-out one would.
     mut ss: str[] = [];
-    set ss.extend_optional(some("a"));
-    set ss.extend_optional(none);
+    set ss.extend_optional(Some("a"));
+    set ss.extend_optional(None);
     assert(ss == ["a"]);
     mut cs: char[] = ['x'];
-    set cs.extend_optional(some('y'));
+    set cs.extend_optional(Some('y'));
     assert(cs == ['x', 'y']);
     mut nested: i64[][] = [];
-    set nested.extend_optional(some([1, 2]));
+    set nested.extend_optional(Some([1, 2]));
     assert(nested == [[1, 2]]);
 
     // The free-call form, and an existing array it appends onto rather than
     // replaces.
     mut ys = [9];
-    set ys.extend_optional(some(8));
+    set ys.extend_optional(Some(8));
     assert(ys == [9, 8]);
 })

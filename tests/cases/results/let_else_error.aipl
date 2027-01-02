@@ -1,14 +1,14 @@
-# `let ok(x) = y else (err(e)) { .. };`: the `else` destructures the error.
+# `let Ok(x) = y else (Err(e)) { .. };`: the `else` destructures the error.
 
 import { equal as ==, to_str, wrapping_add as +, wrapping_add_assign as += } from builtins;
 import { push } from lists;
 
 struct Pair { a: i64, b: i64 }
 
-fn parsed(n: i64) -> Pair!str { if (n == 0) { err("zero") } else { ok(Pair { a: n, b: n + 1 }) } }
+fn parsed(n: i64) -> Pair!str { if (n == 0) { Err("zero") } else { Ok(Pair { a: n, b: n + 1 }) } }
 
 fn described(n: i64) -> str {
-    let ok(Pair { a, b }) = parsed(n) else (err(message)) { return `failed: {message}`; };
+    let Ok(Pair { a, b }) = parsed(n) else (Err(message)) { return `failed: {message}`; };
     to_str(a + b)
 }.test({
     assert(described(1) == "3");
@@ -21,7 +21,7 @@ fn totalled(ns: i64[]) -> (i64, str[]) {
     mut total = 0;
     mut failures: str[] = [];
     for (let n : ns) {
-        let ok(pair) = parsed(n) else (err(message)) {
+        let Ok(pair) = parsed(n) else (Err(message)) {
             set failures.push(message);
             continue;
         };

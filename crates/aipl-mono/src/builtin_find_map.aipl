@@ -6,28 +6,28 @@
 import { equal as ==, greater_than as >, to_digit, wrapping_mul as * } from builtins;
 
 # The first `some` that `f` returns over the elements of `self`, unwrapped
-# one level — `some(y)` for the first `x` with `f(x) == some(y)`, `none` when
-# every `f(x)` is `none` — stopping at that element. A `str` receiver iterates
+# one level — `Some(y)` for the first `x` with `f(x) == Some(y)`, `None` when
+# every `f(x)` is `None` — stopping at that element. A `str` receiver iterates
 # its chars.
 #
 # See `find_if` for a predicate on the elements themselves; `xs.map(f).find_if(p)` is a
 # predicate on the mapped values.
 pub fn find_map<T: any, U: any>(self: T[], f: (T) -> U?) -> U? {
     for (let x : self) {
-        if (let some(y) = f(x)) { return some(y); };
+        if (let Some(y) = f(x)) { return Some(y); };
     }
-    none
+    None
 }.test({
-    fn nonzero(self: i64) -> i64? { if (self == 0) { none } else { some(self) } }
-    assert(nonzero(0) == none);
+    fn nonzero(self: i64) -> i64? { if (self == 0) { None } else { Some(self) } }
+    assert(nonzero(0) == None);
     assert(nonzero(2)? == 2);
 
     assert([0, 3, 5].find_map(nonzero)? == 3);
-    assert([0, 0].find_map(nonzero) == none);
+    assert([0, 0].find_map(nonzero) == None);
     // The first answer, not the last, and the lambda form.
-    assert([1, 2, 3].find_map(|x| if (x > 1) { some(x * 10) } else { none })? == 20);
+    assert([1, 2, 3].find_map(|x| if (x > 1) { Some(x * 10) } else { None })? == 20);
     // Free-call form, and the empty array.
-    assert(find_map([1, 2][..0], nonzero) == none);
+    assert(find_map([1, 2][..0], nonzero) == None);
     // A `str` receiver iterates its chars.
     assert("a1b".find_map(to_digit)? == 1);
 })

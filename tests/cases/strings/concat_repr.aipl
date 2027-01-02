@@ -51,7 +51,7 @@ test({
         true
         false
         abcd
-        some('f')
+        Some('f')
         foo
         6
         [foobar]

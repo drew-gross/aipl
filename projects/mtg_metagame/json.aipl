@@ -8,8 +8,8 @@ import { is_empty } from lists;
 # The keys of `self`, in the order written, if it is an object (a repeated key repeats).
 pub fn keys(self: Json) -> str[]? {
     match (self) {
-        Object(members) => some(members$key),
-        Null | Bool(..) | Number(..) | String(..) | Array(..) => none,
+        Object(members) => Some(members$key),
+        Null | Bool(..) | Number(..) | String(..) | Array(..) => None,
     }
 }.test({
     let object = Object([
@@ -18,34 +18,34 @@ pub fn keys(self: Json) -> str[]? {
     ]);
     assert(object.keys()? == ["b", "a"]);
     assert(Object([]).keys()?.is_empty());
-    assert(Array([]).keys() == none);
-    assert(Null.keys() == none);
+    assert(Array([]).keys() == None);
+    assert(Null.keys() == None);
 })
 
 # `self` as text, if it is a string or a number (written as it was).
 pub fn scalar_text(self: Json) -> str? {
     match (self) {
-        String(t) | Number(t) => some(t),
-        Null | Bool(..) | Array(..) | Object(..) => none,
+        String(t) | Number(t) => Some(t),
+        Null | Bool(..) | Array(..) | Object(..) => None,
     }
 }.test({
     assert(String("a").scalar_text()? == "a");
     assert(Number("12").scalar_text()? == "12");
-    assert(Null.scalar_text() == none);
-    assert(Array([]).scalar_text() == none);
+    assert(Null.scalar_text() == None);
+    assert(Array([]).scalar_text() == None);
 })
 
 # `self` as a whole number, if it is a number written as one.
 pub fn integer(self: Json) -> i64? {
     match (self) {
         Number(t) => t.int_parse(),
-        Null | Bool(..) | String(..) | Array(..) | Object(..) => none,
+        Null | Bool(..) | String(..) | Array(..) | Object(..) => None,
     }
 }.test({
     assert(Number("7").integer()? == 7);
     assert(Number("-7").integer()? == -7);
-    assert(Number("1.5").integer() == none);
-    assert(String("7").integer() == none);
+    assert(Number("1.5").integer() == None);
+    assert(String("7").integer() == None);
 })
 
 # The text (a string, or a number as written) under `key`, or why there is none.
@@ -58,18 +58,18 @@ pub fn text_field(self: Json, key: str) -> str!str {
         Member { key: "n", value: Number("5") },
         Member { key: "z", value: Null },
     ]);
-    assert(object.text_field("a") == ok("x"));
-    assert(object.text_field("n") == ok("5"));
-    assert(object.text_field("z") == err(`"z" is not text`));
-    assert(object.text_field("q") == err(`missing "q"`));
+    assert(object.text_field("a") == Ok("x"));
+    assert(object.text_field("n") == Ok("5"));
+    assert(object.text_field("z") == Err(`"z" is not text`));
+    assert(object.text_field("q") == Err(`missing "q"`));
 })
 
 # The text under `key`, or none when it is missing or is not text (`null`
 # included).
 pub fn optional_text_field(self: Json, key: str) -> str? {
     match (self.field(key)) {
-        some(value) => value.scalar_text(),
-        none => none,
+        Some(value) => value.scalar_text(),
+        None => None,
     }
 }.test({
     let object = Object([
@@ -77,8 +77,8 @@ pub fn optional_text_field(self: Json, key: str) -> str? {
         Member { key: "z", value: Null },
     ]);
     assert(object.optional_text_field("a")? == "x");
-    assert(object.optional_text_field("z") == none);
-    assert(object.optional_text_field("q") == none);
+    assert(object.optional_text_field("z") == None);
+    assert(object.optional_text_field("q") == None);
 })
 
 # The whole number under `key`, or why there is none.
@@ -90,9 +90,9 @@ pub fn integer_field(self: Json, key: str) -> i64!str {
         Member { key: "n", value: Number("5") },
         Member { key: "t", value: String("5") },
     ]);
-    assert(object.integer_field("n") == ok(5));
-    assert(object.integer_field("t") == err(`"t" is not a whole number`));
-    assert(object.integer_field("q") == err(`missing "q"`));
+    assert(object.integer_field("n") == Ok(5));
+    assert(object.integer_field("t") == Err(`"t" is not a whole number`));
+    assert(object.integer_field("q") == Err(`missing "q"`));
 })
 
 # The non-negative whole number under `key`, or why there is none.
@@ -106,12 +106,12 @@ pub fn unsigned_field(self: Json, key: str) -> u64!str {
         Member { key: "negative", value: Number("-5") },
         Member { key: "t", value: String("5") },
     ]);
-    assert(object.unsigned_field("n") == ok(5));
-    assert(object.unsigned_field("negative") == err(
+    assert(object.unsigned_field("n") == Ok(5));
+    assert(object.unsigned_field("negative") == Err(
         `"negative" is not a non-negative whole number`,
     ));
-    assert(object.unsigned_field("t") == err(`"t" is not a whole number`));
-    assert(object.unsigned_field("q") == err(`missing "q"`));
+    assert(object.unsigned_field("t") == Err(`"t" is not a whole number`));
+    assert(object.unsigned_field("q") == Err(`missing "q"`));
 })
 
 # The elements of the list under `key`, or why there is none.
@@ -123,7 +123,7 @@ pub fn list_field(self: Json, key: str) -> Json[]!str {
         Member { key: "l", value: Array([Null]) },
         Member { key: "n", value: Null },
     ]);
-    assert(object.list_field("l") == ok([Null]));
-    assert(object.list_field("n") == err(`"n" is not a list`));
-    assert(object.list_field("q") == err(`missing "q"`));
+    assert(object.list_field("l") == Ok([Null]));
+    assert(object.list_field("n") == Err(`"n" is not a list`));
+    assert(object.list_field("q") == Err(`missing "q"`));
 })

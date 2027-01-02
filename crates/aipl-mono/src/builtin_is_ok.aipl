@@ -4,21 +4,21 @@
 
 import { equal as ==, logical_not as ! } from builtins;
 
-# True when `self` is `ok(..)`, whatever it holds; false for `err(..)`. Neither side is read, so
+# True when `self` is `Ok(..)`, whatever it holds; false for `Err(..)`. Neither side is read, so
 # a result whose payloads are not comparable can be asked.
 pub fn is_ok<T: any, E: any>(self: T!E) -> bool {
     match (self) {
-        ok(..) => true,
-        err(..) => false,
+        Ok(..) => true,
+        Err(..) => false,
     }
 }.test({
-    fn parse_digit(s: str) -> i64!str { if (s == "7") { ok(7) } else { err("not a digit") } }
+    fn parse_digit(s: str) -> i64!str { if (s == "7") { Ok(7) } else { Err("not a digit") } }
     assert(parse_digit("7").is_ok());
     assert(!parse_digit("x").is_ok());
     assert(is_ok(parse_digit("7"))); // free-call form
     // A struct on the error side, which `==` could not compare with the ok side.
     fn check(passes: bool) -> i64!Reason {
-        if (passes) { ok(1) } else { err(Reason { why: "failed" }) }
+        if (passes) { Ok(1) } else { Err(Reason { why: "failed" }) }
     }
     assert(check(true).is_ok());
     assert(!check(false).is_ok());

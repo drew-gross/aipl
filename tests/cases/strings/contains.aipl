@@ -1,6 +1,6 @@
 # `contains` on a `str` receiver takes a `char*` needle: a `str` matches as a
 # substring, a `char` as a single character, and a `char?` as its character
-# when `some` — a `none` needle is nothing to find, so it's `false`.
+# when `some` — a `None` needle is nothing to find, so it's `false`.
 
 import { logical_not as !, rope_str } from builtins;
 import { contains } from lists;
@@ -28,7 +28,7 @@ fn first_char(s: str) -> char? { s[0] }.test({
     assert(rope.contains("cd"));
     assert(!rope.contains("ce"));
 
-    // Optional needle: `some(c)` finds c; `none` finds nothing. Indexing
+    // Optional needle: `Some(c)` finds c; `None` finds nothing. Indexing
     // yields a `char?`, so `s[i]` feeds straight in.
     assert("asdf".contains(first_char("apple")));
     assert(!"asdf".contains(first_char("zebra")));

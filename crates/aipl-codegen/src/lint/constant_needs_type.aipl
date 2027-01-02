@@ -22,8 +22,8 @@ import { is_empty, len } from lists;
 # The hit for the constant `self` when its value is computed and it has no declared type, at the
 # value.
 pub fn constant_needs_type(self: ConstDecl) -> LintHit? {
-    if (self.value.is_const_literal() || self.ty != none) { return none; };
-    some(lint_message(
+    if (self.value.is_const_literal() || self.ty != None) { return None; };
+    Some(lint_message(
         `a top-level constant that is given something to evaluate needs a type — write \`let {self.name.text}: <type> = ...;\`, since a constant computed on first use has no declaration to say what it returns`,
         span=self.value.span,
         squelchable=false,

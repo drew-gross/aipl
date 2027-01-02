@@ -314,7 +314,7 @@
           </h3>
           <pre class="signature"><code>pub fn aipl_parse_error(src: str) -&#62; ParseError?</code></pre>
 
-          <div class="doc"><p>Why <code>src</code> does not parse, or <code>none</code> when it does — the FFI entry the error-message comparison reads. A refusal from a <code>build</code> (a mixed <code>#{ .. }</code>, a duplicate <code>.test</code>) comes back the same way a syntax error does, since both are reasons a source has no AST.</p></div>
+          <div class="doc"><p>Why <code>src</code> does not parse, or <code>None</code> when it does — the FFI entry the error-message comparison reads. A refusal from a <code>build</code> (a mixed <code>#{ .. }</code>, a duplicate <code>.test</code>) comes back the same way a syntax error does, since both are reasons a source has no AST.</p></div>
 
 
 
@@ -909,7 +909,7 @@
             <a class="anchor" href="#item-shim_head">shim_head</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn shim_head(src: str, __spat$82139: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
+          <pre class="signature"><code>fn shim_head(src: str, __spat$82323: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1485,7 +1485,7 @@ shim random seeded_with_clock() { body }
     written: WrittenNames,
 ) -&#62; Ast!ParseError</code></pre>
 
-          <div class="doc"><p><code>let ok(..) = value else (err(..)) { .. };</code>: a <code>let .. else</code> whose block takes the error.</p></div>
+          <div class="doc"><p><code>let Ok(..) = value else (Err(..)) { .. };</code>: a <code>let .. else</code> whose block takes the error.</p></div>
 
 
 
@@ -1766,7 +1766,7 @@ shim random seeded_with_clock() { body }
     span: Span,
 ) -&#62; Pattern!ParseError</code></pre>
 
-          <div class="doc"><p>An array-destructuring arm's pattern: the simple <code>Array</code> when every element is a plain binder or a literal — the form codegen compiles directly, and the one that carries a span per element — and the nested <code>ArrayNested</code> otherwise. The same split <code>nested_or_ctor</code> makes between <code>Ctor</code> and <code>Nested</code>, for the same reason: an arm written the old way lowers exactly as it always did.</p><p>With a trailing <code>..</code> the elements must be plain: the length test of &quot;at least&quot; is the simple form's, and the decision tree that compiles the nested form dispatches on exact lengths. <code>tail</code> is what the trailing <code>..</code> is called, <code>_</code> for a bare one, and <code>none</code> for a pattern with no <code>..</code>.</p></div>
+          <div class="doc"><p>An array-destructuring arm's pattern: the simple <code>Array</code> when every element is a plain binder or a literal — the form codegen compiles directly, and the one that carries a span per element — and the nested <code>ArrayNested</code> otherwise. The same split <code>nested_or_ctor</code> makes between <code>Ctor</code> and <code>Nested</code>, for the same reason: an arm written the old way lowers exactly as it always did.</p><p>With a trailing <code>..</code> the elements must be plain: the length test of &quot;at least&quot; is the simple form's, and the decision tree that compiles the nested form dispatches on exact lengths. <code>tail</code> is what the trailing <code>..</code> is called, <code>_</code> for a bare one, and <code>None</code> for a pattern with no <code>..</code>.</p></div>
 
 
 
@@ -1811,7 +1811,7 @@ shim random seeded_with_clock() { body }
           </h3>
           <pre class="signature"><code>fn rest_of(self: Ast?) -&#62; str?</code></pre>
 
-          <div class="doc"><p>What a <code>..</code> pattern is called: <code>_</code> for the bare one, the name for <code>..rest</code>; <code>none</code> for anything that is not a <code>..</code>.</p></div>
+          <div class="doc"><p>What a <code>..</code> pattern is called: <code>_</code> for the bare one, the name for <code>..rest</code>; <code>None</code> for anything that is not a <code>..</code>.</p></div>
 
 
 
@@ -1826,7 +1826,7 @@ shim random seeded_with_clock() { body }
           </h3>
           <pre class="signature"><code>fn is_plain_elem(self: Pattern) -&#62; bool</code></pre>
 
-          <div class="doc"><p>Whether an element needs no sub-pattern machinery: a binder name, <code>_</code>, or a literal. A bare name that is <em>not</em> a binder — <code>none</code>, or a capitalised case — is a constructor, so it is not plain and forces the nested form, where it means the case rather than a name to bind.</p></div>
+          <div class="doc"><p>Whether an element needs no sub-pattern machinery: a binder name, <code>_</code>, or a literal. A bare name that is <em>not</em> a binder — <code>None</code>, or a capitalised case — is a constructor, so it is not plain and forces the nested form, where it means the case rather than a name to bind.</p></div>
 
 
 
@@ -2118,7 +2118,7 @@ shim random seeded_with_clock() { body }
           </h3>
           <pre class="signature"><code>fn lower_pattern(src: str, node: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
 
-          <div class="doc"><p><code>pattern</code> — the seven alternatives, told apart by the first token they matched.</p><p>A literal is what its delimiter says it is; everything else opens with an identifier or <code>none</code>, after which the payload child (present or not) and the <code>.</code> (present or not) settle the rest. <code>_</code> lexes as an ordinary identifier, so the wildcard arrives here as a nullary name and is recognised by spelling — and only when nullary, since <code>_(x)</code> is a constructor named <code>_</code>.</p></div>
+          <div class="doc"><p><code>pattern</code> — the seven alternatives, told apart by the first token they matched.</p><p>A literal is what its delimiter says it is; everything else opens with an identifier or <code>None</code>, after which the payload child (present or not) and the <code>.</code> (present or not) settle the rest. <code>_</code> lexes as an ordinary identifier, so the wildcard arrives here as a nullary name and is recognised by spelling — and only when nullary, since <code>_(x)</code> is a constructor named <code>_</code>.</p></div>
 
 
 
@@ -2583,7 +2583,7 @@ shim random seeded_with_clock() { body }
     sp: Span,
 ) -&#62; Param?!ParseError</code></pre>
 
-          <div class="doc"><p>The parameter a pattern makes when it is written in place of a name — <code>Point { x, y }</code>, <code>Wrap(inner)</code>, or <code>p: Point { x, y }</code> with the name — typed as the struct or case it names. <code>none</code> for any other parameter. These are the alternatives holding a repetition, so their positions do not line up one per sub-rule and they are recognised by the <code>{</code> or <code>(</code> after a type name rather than by their shape.</p></div>
+          <div class="doc"><p>The parameter a pattern makes when it is written in place of a name — <code>Point { x, y }</code>, <code>Wrap(inner)</code>, or <code>p: Point { x, y }</code> with the name — typed as the struct or case it names. <code>None</code> for any other parameter. These are the alternatives holding a repetition, so their positions do not line up one per sub-rule and they are recognised by the <code>{</code> or <code>(</code> after a type name rather than by their shape.</p></div>
 
 
 
@@ -2616,7 +2616,11 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-case_pattern">case_pattern</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn case_pattern(case_name: str, payload: Ast) -&#62; Pattern!ParseError</code></pre>
+          <pre class="signature"><code>fn case_pattern(
+    case_name: str,
+    payload: Ast,
+    sp: Span,
+) -&#62; Pattern!ParseError</code></pre>
 
           <div class="doc"><p>The pattern <code>case_name(..slots..)</code> writes.</p></div>
 
@@ -2630,6 +2634,10 @@ shim random seeded_with_clock() { body }
             <li><code>payload: Ast</code>
 
               <div class="doc"><p>The <code>payload</code> child: it holds the slots, or says they are ignored.</p></div>
+
+            </li>
+
+            <li><code>sp: Span</code>
 
             </li>
 
@@ -2668,7 +2676,7 @@ shim random seeded_with_clock() { body }
     sp: Span,
 ) -&#62; WrittenBinding?!ParseError</code></pre>
 
-          <div class="doc"><p>The binding written from token <code>at</code>: <code>T { x, y }</code> or <code>Case(x, y)</code>, or a name bound to one of them, <code>p: T { x, y }</code>. <code>none</code> when the tokens there are neither, as for a plain name, a tuple or an annotation. A case's payload is the first child.</p></div>
+          <div class="doc"><p>The binding written from token <code>at</code>: <code>T { x, y }</code> or <code>Case(x, y)</code>, or a name bound to one of them, <code>p: T { x, y }</code>. <code>None</code> when the tokens there are neither, as for a plain name, a tuple or an annotation. A case's payload is the first child.</p></div>
 
 
 
@@ -3022,7 +3030,7 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-doc_lines_between">doc_lines_between</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$190831: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$191642: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The <code># ..</code> lines among <code>node</code>'s own tokens that start in <code>lo..hi</code>.</p></div>
 
@@ -3033,7 +3041,7 @@ shim random seeded_with_clock() { body }
 
             </li>
 
-            <li><code>__spat$190831: Parts</code>
+            <li><code>__spat$191642: Parts</code>
 
             </li>
 
@@ -3078,7 +3086,7 @@ shim random seeded_with_clock() { body }
           </h3>
           <pre class="signature"><code>fn lower_case_param(src: str, node: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
 
-          <div class="doc"><p><code>case_param</code> — a bare type, or a named slot with an optional default, under any <code># ..</code> lines of its own. <code>k?: T</code> stores the <code>T?</code> a match arm binds, with the <code>none</code> that was written as its default. The doc lines are the node's own tokens too, in front of the slot's; they are told apart by their marker.</p></div>
+          <div class="doc"><p><code>case_param</code> — a bare type, or a named slot with an optional default, under any <code># ..</code> lines of its own. <code>k?: T</code> stores the <code>T?</code> a match arm binds, with the <code>None</code> that was written as its default. The doc lines are the node's own tokens too, in front of the slot's; they are told apart by their marker.</p></div>
 
 
 
@@ -3631,7 +3639,7 @@ shim random seeded_with_clock() { body }
           </h3>
           <pre class="signature"><code>fn one(
     body: Rule&#60;AiplTok&#62;,
-    nested_in?: (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;) = none,
+    nested_in?: (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;) = None,
 ) -&#62; Rule&#60;AiplTok&#62;</code></pre>
 
           <div class="doc"><p>Exactly one thing, in a bracket pair — a condition's parentheses, a block's braces, an index's brackets. <code>Many</code> bounded at one, and spelled like one: <code>one(body, nested_in=PARENS)</code>, <code>nested_in</code> declared exactly as <code>Many</code> declares its own. <code>min=1, max=1</code> is what says it is not a list, and <code>desugar</code> reads that back as a group laid out inline rather than broken at a width. It is still a group, so an unclosed one is reported against the token that opened it.</p></div>
@@ -3643,7 +3651,7 @@ shim random seeded_with_clock() { body }
 
             </li>
 
-            <li><code>nested_in?: (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;) = none</code>
+            <li><code>nested_in?: (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;) = None</code>
 
               <div class="doc"><p>The bracket pair, declared exactly as <code>Many</code> declares its own.</p></div>
 
@@ -3893,7 +3901,7 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-lower_base_ty">lower_base_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_base_ty(src: str, __spat$319907: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_base_ty(src: str, __spat$320718: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>base_ty</code> — a core and its <code>?</code>/<code>[]</code> suffix run, applied in source order, so <code>i64?[]</code> is an array of optionals and <code>i64[]?</code> an optional array. The suffixes are literals inside a <code>Many</code> and so are this node's own tokens; <code>[</code> contributes nothing and <code>]</code> is what closes an array suffix.</p></div>
 

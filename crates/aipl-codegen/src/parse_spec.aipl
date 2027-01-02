@@ -69,10 +69,10 @@ pub fn parse_spec(src: str) -> Spec!str {
         source: "",
         extra_files: [],
         expect_files: [],
-        stdout: none,
-        stderr: none,
-        exit_code: none,
-        report: none,
+        stdout: None,
+        stderr: None,
+        exit_code: None,
+        report: None,
         cli: [],
         checks: [],
     };
@@ -99,7 +99,7 @@ pub fn parse_spec(src: str) -> Spec!str {
     let s = parse_spec("fn main() {}\n--- stdout ---\nhi\n")?;
     assert(s.source == "fn main() {}");
     assert(s.stdout? == "hi");
-    assert(s.stderr == none);
+    assert(s.stderr == None);
 
     // Trailing newlines are stripped from a body, interior ones kept.
     let two = parse_spec("x\n--- stdout ---\na\nb\n\n\n")?;
@@ -108,12 +108,12 @@ pub fn parse_spec(src: str) -> Spec!str {
     // No markers at all: everything is source.
     let bare = parse_spec("just source\n")?;
     assert(bare.source == "just source");
-    assert(bare.stdout == none);
+    assert(bare.stdout == None);
 
     // `report` is a section like any other text one: the body, trailing newlines
     // stripped.
     assert(parse_spec("x\n--- report ---\nallocations 0\n")?.report? == "allocations 0");
-    assert(parse_spec("x\n--- stdout ---\nallocations: 0\n")?.report == none);
+    assert(parse_spec("x\n--- stdout ---\nallocations: 0\n")?.report == None);
 
     // `performance` was a section once; a file that still has one is told where
     // its job went, rather than that the name is unknown.
@@ -190,7 +190,7 @@ pub fn parse_spec(src: str) -> Spec!str {
 # Fold one finished section into the spec. `name` is `""` for the preamble.
 fn finalize(spec: Spec, name: str, buf: str) -> Spec!str {
     let body = buf.trim_end_while(|c| c == '\n' || c == '\r');
-    if (name == "") { return ok(Spec { ..spec, source: body }); };
+    if (name == "") { return Ok(Spec { ..spec, source: body }); };
 
     // Checked before the literal names because these carry a path after the
     // prefix; `expect file:` first, though the two prefixes can't both match.
@@ -198,13 +198,13 @@ fn finalize(spec: Spec, name: str, buf: str) -> Spec!str {
         let path = companion_path(name, "expect file:")?;
         mut out = spec.expect_files;
         set out.push(Entry { path, contents: body });
-        return ok(Spec { ..spec, expect_files: out });
+        return Ok(Spec { ..spec, expect_files: out });
     };
     if (name.starts_with("file:")) {
         let path = companion_path(name, "file:")?;
         mut out = spec.extra_files;
         set out.push(Entry { path, contents: body });
-        return ok(Spec { ..spec, extra_files: out });
+        return Ok(Spec { ..spec, extra_files: out });
     };
 
     // `check` with flags pins one projection of `aipl check`'s output; bare `check` pins all of it.
@@ -212,27 +212,27 @@ fn finalize(spec: Spec, name: str, buf: str) -> Spec!str {
         return with_check(spec, check_projection(name)?, body);
     };
     match (name) {
-        "stdout" => ok(Spec { ..spec, stdout: some(body) }),
-        "stderr" => ok(Spec { ..spec, stderr: some(body) }),
-        "errors" => err(
+        "stdout" => Ok(Spec { ..spec, stdout: Some(body) }),
+        "stderr" => Ok(Spec { ..spec, stderr: Some(body) }),
+        "errors" => Err(
             "the `errors` section is gone: write the same body under `--- check --compile ---`",
         ),
-        "formatted" => err(
+        "formatted" => Err(
             "the `formatted` section is gone: formatting is held by every `.aipl` file being canonical",
         ),
-        "performance" => err(
+        "performance" => Err(
             "the `performance` section is gone: a case's counts are its row in tests/performance_baseline.md, and a property is stated by a `.benchmark` block or a `--- report ---` section",
         ),
-        "report" => ok(Spec { ..spec, report: some(body) }),
+        "report" => Ok(Spec { ..spec, report: Some(body) }),
         "check" => with_check(spec, "", body),
         // One argument per line. An empty section is *no* arguments: `lines("")`
         // yields a single empty element, which would become one empty argument.
-        "cli" => ok(Spec { ..spec, cli: if (body == "") { [] } else { body.lines() } }),
-        "exit code" => ok(Spec { ..spec, exit_code: some(whole_number(name, body)?) }),
-        "check exit code" => err(
+        "cli" => Ok(Spec { ..spec, cli: if (body == "") { [] } else { body.lines() } }),
+        "exit code" => Ok(Spec { ..spec, exit_code: Some(whole_number(name, body)?) }),
+        "check exit code" => Err(
             "the `check exit code` section is gone: the status of `check` follows from the body of the `check` section that records it",
         ),
-        _ => err(`unknown section name "{name}"`),
+        _ => Err(`unknown section name "{name}"`),
     }
 }
 
@@ -247,12 +247,12 @@ fn whole_number(section: str, body: str) -> i64!str {
 fn companion_path(name: str, prefix: str) -> str!str {
     let path = name.drop_n(prefix.len()).trim();
     if (path == "") {
-        return err(`"{prefix}" section needs a path: "--- {prefix} path/to/it ---"`);
+        return Err(`"{prefix}" section needs a path: "--- {prefix} path/to/it ---"`);
     };
     if (path.contains("""\""")) {
-        return err(```use "/" (not "\") in "{prefix}" section paths: "{path}"```);
+        return Err(```use "/" (not "\") in "{prefix}" section paths: "{path}"```);
     };
-    ok(path)
+    Ok(path)
 }
 
 # The parts of `aipl check` a section can pin. A header spells the ones it pins in alphabetical
@@ -269,22 +269,22 @@ fn check_projection(name: str) -> str!str {
     let unknown: #<{str} = flags.difference(CHECK_PARTS);
     if (unknown.is_nonempty()) {
         let noun = if (unknown.len() == 1) { "flag" } else { "flags" };
-        return err(
+        return Err(
             `unknown {noun} {unknown.quoted_list()} in "--- {name} ---": a check section names the parts of \`aipl check\` it pins, {CHECK_PARTS.join(sep=", ")}`,
         );
     };
     // Every flag written more than once is named, in the order it first repeats.
     let repeated = flags.duplicates();
     if (repeated.is_nonempty()) {
-        return err(`{repeated.quoted_list()} given twice in "--- {name} ---"`);
+        return Err(`{repeated.quoted_list()} given twice in "--- {name} ---"`);
     };
     let projection = flags.distinct().sort().join(sep=" ");
     if (name != `check {projection}`) {
-        return err(
+        return Err(
             `write "--- {name} ---" as "--- check {projection} ---": one spelling per projection`,
         );
     };
-    ok(projection)
+    Ok(projection)
 }.test({
     // A header that is the one spelling of its projection gives its flags back.
     assert(check_projection("check --tests")? == "--tests");
@@ -345,9 +345,9 @@ fn with_check(
     body: str,
 ) -> Spec!str {
     if (spec.checks.map(|existing| existing.projection == projection).any()) {
-        return err(`two sections pin the same part of \`aipl check\`'s output ("{projection}")`);
+        return Err(`two sections pin the same part of \`aipl check\`'s output ("{projection}")`);
     };
     mut checks = spec.checks;
     set checks.push(Check { projection, body });
-    ok(Spec { ..spec, checks })
+    Ok(Spec { ..spec, checks })
 }

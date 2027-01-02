@@ -46,8 +46,8 @@ test({
         print(matched(Term(IntLit(0)), IntLit(42)).to_str());
     };
     assert(out == """
-        some(1)
-        some('a')
+        Some(1)
+        Some('a')
         true
         true
         false

@@ -6,7 +6,7 @@
 
 import { less_than as < } from builtins;
 
-fn might_fail(n: i64) -> i64!str { if (n < 0) { err("negative") } else { ok(n) } }
+fn might_fail(n: i64) -> i64!str { if (n < 0) { Err("negative") } else { Ok(n) } }
 
 // A result whose error is never handled — discarded outright, and bound to a
 // name that is then never used.
@@ -21,15 +21,15 @@ fn unused_result_binding() {
 // A `match` on a result that omits the `err` case.
 fn match_missing_arm(r: i64!str) -> i64 {
     match (r) {
-        ok(v) => v,
+        Ok(v) => v,
     }
 }
 
 // A payload type a result can't carry.
-fn payload_invalid_type() -> #{i64[]}!Error { err("x") }
+fn payload_invalid_type() -> #{i64[]}!Error { Err("x") }
 
 // The void-success form `!E` still needs an argument for `err`.
-fn void_err() -> !str { err() }
+fn void_err() -> !str { Err() }
 --- check --compile ---
 error: this result is discarded, ignoring its possible error; handle it with `match` or propagate it with `?`
   --> ./tests/cases/results/err_results.aipl:14:5
@@ -52,11 +52,11 @@ error: non-exhaustive match: missing err
 error: fn "payload_invalid_type": a set element must be an integer (i8..i64, u8..u64), bool, char, str, struct or variant, or an optional of one, got i64[]
   --> ./tests/cases/results/err_results.aipl:29:4
    |
-29 | fn payload_invalid_type() -> #{i64[]}!Error { err("x") }
+29 | fn payload_invalid_type() -> #{i64[]}!Error { Err("x") }
    |    ^^^^^^^^^^^^^^^^^^^^
 
 error: "err" expects 1 argument
   --> ./tests/cases/results/err_results.aipl:32:25
    |
-32 | fn void_err() -> !str { err() }
+32 | fn void_err() -> !str { Err() }
    |                         ^^^^^

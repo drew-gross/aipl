@@ -1,6 +1,6 @@
 # `int_parse` produces whichever integer its position asks for: in an
 # annotated binding, a parameter, a return type or a field that wants a `u8?`
-# it parses a `u8`, `none` for text that is not a number or does not fit. Under
+# it parses a `u8`, `None` for text that is not a number or does not fit. Under
 # a `?`, the position wants the integer itself (`let b: u8 = s.int_parse()?;`).
 # With nothing asking, it is the `i64?` it has always been.
 #
@@ -24,7 +24,7 @@ fn takes_u16(n: u16?) -> str { n.to_str() }
 fn sum_u8(a: str, b: str) -> u8? {
     let x: u8 = a.int_parse()?;
     let y: u8 = b.int_parse()?;
-    some(x + y)
+    Some(x + y)
 }
 
 test({
@@ -50,13 +50,13 @@ test({
         print(wide.to_str());
     };
     assert(out == """
-        some(255) none none none none
-        some(-128) some(127) none none
-        some(18446744073709551615) none
-        some(-2147483648) none
-        some(8080) some(443) none
-        some(255) none
-        some(9000000000)
+        Some(255) None None None None
+        Some(-128) Some(127) None None
+        Some(18446744073709551615) None
+        Some(-2147483648) None
+        Some(8080) Some(443) None
+        Some(255) None
+        Some(9000000000)
 
     """);
 })

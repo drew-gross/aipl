@@ -27,6 +27,6 @@ test({
     assert(named.len() == 2);
 
     // An optional.
-    assert(some(circle).collect_arms::<Circle>()?.radius() == "wide");
-    assert(some(Square(1)).collect_arms::<Circle>() == none);
+    assert(Some(circle).collect_arms::<Circle>()?.radius() == "wide");
+    assert(Some(Square(1)).collect_arms::<Circle>() == None);
 })

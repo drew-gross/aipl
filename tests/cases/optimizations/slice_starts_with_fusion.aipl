@@ -54,13 +54,13 @@ test({
 
     // Every pattern shape fuses — the sequence, a single element, an optional.
     assert(s[7..].starts_with('w').to_str() == "true");
-    assert(s[7..].starts_with(some('w')).to_str() == "true");
-    assert(s[7..].starts_with(none).to_str() == "true");
+    assert(s[7..].starts_with(Some('w')).to_str() == "true");
+    assert(s[7..].starts_with(None).to_str() == "true");
     let xs = [1, 2, 3, 4];
     assert(xs[2..].starts_with([3, 4]).to_str() == "true");
     assert(xs[2..].starts_with(3).to_str() == "true");
-    assert(xs[2..].starts_with(some(3)).to_str() == "true");
-    assert(xs[2..].starts_with(none).to_str() == "true");
+    assert(xs[2..].starts_with(Some(3)).to_str() == "true");
+    assert(xs[2..].starts_with(None).to_str() == "true");
 
     // An offset past the end clamps exactly as the slice does: nothing is left
     // there, so only the empty pattern matches.

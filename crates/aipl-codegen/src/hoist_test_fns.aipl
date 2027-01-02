@@ -130,7 +130,7 @@ fn function_items(
         .map(
             |BenchmarkBlock { span, body, fns, extent }| self
                 .benchmark_function(span)
-                .hoisted(some(body), fns, some(extent)),
+                .hoisted(Some(body), fns, Some(extent)),
         )
         .value_or([]);
     // A top-level `benchmark({ .. })`'s carrier is the benchmark's own function.
@@ -152,11 +152,11 @@ fn benchmark_function(self: Function, span: Span) -> Function {
         type_vars: [],
         params: Params {},
         effects: [],
-        return_ty: none,
+        return_ty: None,
         is_method: false,
     },
     body: Unit.at(span),
-    doc: none,
+    doc: None,
 }
 
 # `self` followed by the functions declared in its `.test` block, renamed, each with the
@@ -196,7 +196,7 @@ fn hoisted(
 # block and no effect otherwise. For a top-level `test({ .. })`, whose carrier has nothing
 # else to say, it is only that function.
 fn with_test_function(self: Function, test_body: Expr?, extent: Span?) -> Function[] {
-    let some(block) = test_body else { return [self]; };
+    let Some(block) = test_body else { return [self]; };
     let effects = match (self.visibility) {
         BenchmarkStandIn(..) => ["measure"],
         _ => [],
@@ -211,11 +211,11 @@ fn with_test_function(self: Function, test_body: Expr?, extent: Span?) -> Functi
             type_vars: [],
             params: Params {},
             effects,
-            return_ty: none,
+            return_ty: None,
             is_method: false,
         },
         body: block,
-        doc: none,
+        doc: None,
         attribute: extent,
     };
     if (self.name.text.is_unattached_test()) { [test] } else { [self, test] }
@@ -246,10 +246,10 @@ fn rename_uses(self: Expr, renames: #{str: str}) -> Expr {
             type_args=type_args,
         ),
         // A method is a call of the helper; a field is not.
-        Projection(receiver, name, some(args), type_args, step, kwargs) => Projection(
+        Projection(receiver, name, Some(args), type_args, step, kwargs) => Projection(
             receiver,
             name.renamed(renames),
-            some(args),
+            Some(args),
             type_args=type_args,
             step=step,
             kwargs=kwargs,
@@ -270,7 +270,7 @@ fn rename_uses(self: Expr, renames: #{str: str}) -> Expr {
     );
     // A projection's method is a call of it.
     assert(
-        expr(Projection(ident("x"), "four", some([])))
+        expr(Projection(ident("x"), "four", Some([])))
             .rename_uses(renames)
             .show_expr() == "x$__test$f$four()",
     );

@@ -56,8 +56,8 @@ fn concatenated(first: i64[], second: i64[]) -> i64[] {
 fn guarded(a: str?, b: str?) -> str? {
     mut s = "x";
     set s = [s, a?, b?].join();
-    some(s)
+    Some(s)
 }.test({
-    assert(guarded(some("a"), some("b"))? == "xab");
-    assert(guarded(some("a"), none) == none);
+    assert(guarded(Some("a"), Some("b"))? == "xab");
+    assert(guarded(Some("a"), None) == None);
 })

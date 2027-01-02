@@ -2,7 +2,7 @@
 # constructor's slots are patterns themselves, an integer literal matches by
 # value, and a bare name in a nested slot binds what it matched. Arms are tried
 # top to bottom, and the whole match is checked exhaustive — the last arm here
-# is `(lo, none)`, not `_`, and it is enough together with `(lo, some(hi))`.
+# is `(lo, None)`, not `_`, and it is enough together with `(lo, Some(hi))`.
 #
 # `match (a, b)` is a tuple scrutinee without its own parentheses, and its
 # elements are matched directly: no tuple is built.
@@ -11,12 +11,12 @@ import { equal as ==, print, to_str, wrapping_add as + } from builtins;
 
 fn rep_suffix(min: u64, max: u64?) -> str {
     match (min, max) {
-        (1, some(1)) => "",
-        (0, some(1)) => "?",
-        (lo, some(hi)) => `\{{lo},{hi}\}`,
-        (0, none) => "*",
-        (1, none) => "+",
-        (lo, none) => `\{{lo},\}`,
+        (1, Some(1)) => "",
+        (0, Some(1)) => "?",
+        (lo, Some(hi)) => `\{{lo},{hi}\}`,
+        (0, None) => "*",
+        (1, None) => "+",
+        (lo, None) => `\{{lo},\}`,
     }
 }
 
@@ -37,10 +37,10 @@ fn describe(s: Shape, tag: str) -> str {
 // Two levels down, and a nested result.
 fn depth(o: i64??) -> str {
     match (o) {
-        some(some(0)) => "zero",
-        some(some(n)) => `n={n}`,
-        some(none) => "inner none",
-        none => "none",
+        Some(Some(0)) => "zero",
+        Some(Some(n)) => `n={n}`,
+        Some(None) => "inner none",
+        None => "none",
     }
 }
 
@@ -51,16 +51,16 @@ struct Span { start: i64, end: i64 }
 
 fn span_of(first: Span?, last: Span?) -> Span? {
     match (first, last) {
-        (some(f), some(l)) => some(Span { start: f.start, end: l.end }),
-        _ => none,
+        (Some(f), Some(l)) => Some(Span { start: f.start, end: l.end }),
+        _ => None,
     }
 }
 
 fn pair_ok(r: (i64, i64)!str) -> i64 {
     match (r) {
-        ok((0, b)) => b,
-        ok((a, b)) => a + b,
-        err(_) => -1,
+        Ok((0, b)) => b,
+        Ok((a, b)) => a + b,
+        Err(_) => -1,
     }
 }
 
@@ -74,25 +74,25 @@ test({
             set out = `{out}{text}`;
         },
     } {
-        print(`{rep_suffix(1, some(1))}|{rep_suffix(0, some(1))}`);
-        print(rep_suffix(2, some(5)));
-        print(`{rep_suffix(0, none)}{rep_suffix(1, none)}{rep_suffix(3, none)}`);
+        print(`{rep_suffix(1, Some(1))}|{rep_suffix(0, Some(1))}`);
+        print(rep_suffix(2, Some(5)));
+        print(`{rep_suffix(0, None)}{rep_suffix(1, None)}{rep_suffix(3, None)}`);
         print(describe(Circle(0), "x"));
         print(describe(Circle(4), "big"));
         print(describe(Circle(4), "small"));
         print(describe(Rect(2, 3), "t"));
         print(describe(Dot, "t"));
-        print(depth(some(some(0))));
-        print(depth(some(some(7))));
-        print(depth(some(none)));
-        print(depth(none));
-        print(to_str(pair_ok(ok((0, 5)))));
-        print(to_str(pair_ok(ok((2, 5)))));
-        print(to_str(pair_ok(err("no"))));
-        print(`{span_of(some(Span { start: 1, end: 2 }), some(Span { start: 5, end: 9 }))}`);
-        print(`{span_of(some(Span { start: 1, end: 2 }), none)}`);
+        print(depth(Some(Some(0))));
+        print(depth(Some(Some(7))));
+        print(depth(Some(None)));
+        print(depth(None));
+        print(to_str(pair_ok(Ok((0, 5)))));
+        print(to_str(pair_ok(Ok((2, 5)))));
+        print(to_str(pair_ok(Err("no"))));
+        print(`{span_of(Some(Span { start: 1, end: 2 }), Some(Span { start: 5, end: 9 }))}`);
+        print(`{span_of(Some(Span { start: 1, end: 2 }), None)}`);
         // `if let` takes a nested pattern too.
-        if (let (1, some(x)) = (1, some(9))) { print(`x={x}`); };
+        if (let (1, Some(x)) = (1, Some(9))) { print(`x={x}`); };
     };
     assert(out == """
         |?
@@ -110,8 +110,8 @@ test({
         5
         7
         -1
-        some(Span { start: 1, end: 9 })
-        none
+        Some(Span { start: 1, end: 9 })
+        None
         x=9
 
     """);

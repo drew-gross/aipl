@@ -123,7 +123,7 @@
           </h3>
           <pre class="signature"><code>pub fn token_span(self: Cst) -&#62; Span?</code></pre>
 
-          <div class="doc"><p>The span <code>self</code>'s own <em>tokens</em> cover: its first token leaf's start through its last token leaf's end, or <code>none</code> when it holds no token at all (an interior node for a production that matched empty input).</p><p><code>span</code> reaches back over the trivia in front of the first token, because trivia attaches to the token that follows it and losslessness needs it counted somewhere. That makes <code>span</code> the wrong thing to compare against another parser's spans, which are token-tight — every comparison is off by the leading whitespace. This is the tight one.</p><p>Found by descending to the leftmost and rightmost token rather than by collecting every token under <code>self</code> and taking the ends: <code>token_leaves</code> walks the whole subtree, and asking it at every node in a tree is quadratic in the tree. These two descend one edge at a time and stop at the first token.</p></div>
+          <div class="doc"><p>The span <code>self</code>'s own <em>tokens</em> cover: its first token leaf's start through its last token leaf's end, or <code>None</code> when it holds no token at all (an interior node for a production that matched empty input).</p><p><code>span</code> reaches back over the trivia in front of the first token, because trivia attaches to the token that follows it and losslessness needs it counted somewhere. That makes <code>span</code> the wrong thing to compare against another parser's spans, which are token-tight — every comparison is off by the leading whitespace. This is the tight one.</p><p>Found by descending to the leftmost and rightmost token rather than by collecting every token under <code>self</code> and taking the ends: <code>token_leaves</code> walks the whole subtree, and asking it at every node in a tree is quadratic in the tree. These two descend one edge at a time and stop at the first token.</p></div>
 
 
 
@@ -280,7 +280,7 @@
           </h3>
           <pre class="signature"><code>pub fn slot_span(self: Slot) -&#62; Span?</code></pre>
 
-          <div class="doc"><p>The span of the token at a slot, or <code>none</code> for a child position — whose span is carried by the lowered value, not by the position.</p></div>
+          <div class="doc"><p>The span of the token at a slot, or <code>None</code> for a child position — whose span is carried by the lowered value, not by the position.</p></div>
 
 
 
@@ -295,7 +295,7 @@
           </h3>
           <pre class="signature"><code>pub fn slot_child(self: Slot) -&#62; u64?</code></pre>
 
-          <div class="doc"><p>The index into <code>children</code> a slot names, or <code>none</code> when it holds a token. The caller resolves it against the lowered values it was handed; the refusal for a <code>none</code> is its own, since <code>ParseError</code> is declared in <code>builtin_grammar.aipl</code>, which imports this file.</p></div>
+          <div class="doc"><p>The index into <code>children</code> a slot names, or <code>None</code> when it holds a token. The caller resolves it against the lowered values it was handed; the refusal for a <code>None</code> is its own, since <code>ParseError</code> is declared in <code>builtin_grammar.aipl</code>, which imports this file.</p></div>
 
 
 
@@ -467,7 +467,7 @@
           </h3>
           <pre class="signature"><code>fn first_token(self: Cst) -&#62; Span?</code></pre>
 
-          <div class="doc"><p>The leftmost token span under <code>self</code>, or <code>none</code> if it holds none. A group's three parts are asked left to right; the first that holds a token answers.</p></div>
+          <div class="doc"><p>The leftmost token span under <code>self</code>, or <code>None</code> if it holds none. A group's three parts are asked left to right; the first that holds a token answers.</p></div>
 
 
 
@@ -482,7 +482,7 @@
           </h3>
           <pre class="signature"><code>fn last_token(self: Cst) -&#62; Span?</code></pre>
 
-          <div class="doc"><p>The rightmost token span under <code>self</code>, or <code>none</code> if it holds none — the mirror of <code>first_token</code>: a group's parts are asked right to left.</p></div>
+          <div class="doc"><p>The rightmost token span under <code>self</code>, or <code>None</code> if it holds none — the mirror of <code>first_token</code>: a group's parts are asked right to left.</p></div>
 
 
 
@@ -497,7 +497,7 @@
           </h3>
           <pre class="signature"><code>fn first_leaf(self: Cst) -&#62; Span?</code></pre>
 
-          <div class="doc"><p>The leftmost leaf span under <code>self</code> — a token or trivia — or <code>none</code>. Laid out like <code>first_token</code>: a group's three parts are asked left to right.</p></div>
+          <div class="doc"><p>The leftmost leaf span under <code>self</code> — a token or trivia — or <code>None</code>. Laid out like <code>first_token</code>: a group's three parts are asked left to right.</p></div>
 
 
 

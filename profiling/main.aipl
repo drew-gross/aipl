@@ -33,20 +33,20 @@ let FORMAT_WIDTH: u64 = 100;
 fn run_stage(stage: str, source: str) -> bool {
     match (stage) {
         "lex" => match (lex_aipl(source)) {
-            ok(..) => true,
-            err(..) => false,
+            Ok(..) => true,
+            Err(..) => false,
         },
         "parse" => match (aipl_parse_file(source)) {
-            ok(..) => true,
-            err(..) => false,
+            Ok(..) => true,
+            Err(..) => false,
         },
         "load" => match (parse_and_partial_load(source)) {
-            ok(..) => true,
-            err(..) => false,
+            Ok(..) => true,
+            Err(..) => false,
         },
         "format" => match (format_source(source, FORMAT_WIDTH)) {
-            ok(..) => true,
-            err(..) => false,
+            Ok(..) => true,
+            Err(..) => false,
         },
         _ => false,
     }
@@ -54,16 +54,16 @@ fn run_stage(stage: str, source: str) -> bool {
 
 fn main(args: str[]) !prints !read_files {
     match (args.first()) {
-        some(stage) => {
+        Some(stage) => {
             let files = args[1..];
             // A file that cannot be read is an empty source, which the total counts.
             let sources = files.map(|path| match (read_file_to_string(path)) {
-                ok(text) => text,
-                err(..) => "",
+                Ok(text) => text,
+                Err(..) => "",
             });
             let succeeded = sources.count_if(|source| run_stage(stage, source));
             print(`{stage}: {succeeded} of {files.len()} files`);
         },
-        none => print("usage: main <lex|parse|load|format> <file.aipl>..."),
+        None => print("usage: main <lex|parse|load|format> <file.aipl>..."),
     };
 }

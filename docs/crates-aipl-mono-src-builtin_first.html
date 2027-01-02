@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_first.aipl</code></h1>
 
-      <div class="module-doc"><p>Indexing already yields an optional — <code>some(elem)</code> in bounds, <code>none</code> out of bounds — so the empty case needs no special handling: <code>[][0]</code> is <code>none</code>.</p></div>
+      <div class="module-doc"><p>Indexing already yields an optional — <code>Some(elem)</code> in bounds, <code>None</code> out of bounds — so the empty case needs no special handling: <code>[][0]</code> is <code>None</code>.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn first&#60;T: any&#62;(self: T[]) -&#62; T?</code></pre>
 
-          <div class="doc"><p>The first element, or <code>none</code> if the array is empty.</p></div>
+          <div class="doc"><p>The first element, or <code>None</code> if the array is empty.</p></div>
 
 
 

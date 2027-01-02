@@ -40,7 +40,7 @@ pub fn reserved_names_not_bound(Program { items }) -> LintHit[] {
     hits
 }.test({
     fn said(src: str) -> str[]!ParseFailure {
-        ok(lint_hits(src, reserved_names_not_bound)?.shown())
+        Ok(lint_hits(src, reserved_names_not_bound)?.shown())
     }
     assert(said("fn f() { }")?.is_empty());
     assert(said("fn assert(x: bool) { }")? == [
@@ -54,19 +54,19 @@ pub fn reserved_names_not_bound(Program { items }) -> LintHit[] {
     )?$span == [9..12]);
 })
 
-# What a reserved name's call does, and `none` for any other name.
+# What a reserved name's call does, and `None` for any other name.
 fn does(self: str) -> str? {
     match (self) {
-        "assert" => some("`assert(cond)` records a test failure against the line it is written on"),
-        "trace" => some("`trace(expr)` prints the expression and its value, and yields it"),
-        _ => none,
+        "assert" => Some("`assert(cond)` records a test failure against the line it is written on"),
+        "trace" => Some("`trace(expr)` prints the expression and its value, and yields it"),
+        _ => None,
     }
 }
 
 # The hit for `self`, bound as `binding` (with its article, "a function"), when `self` is a reserved
 # name.
 fn bound_as(self: str, binding: str, span: Span) -> LintHit[] {
-    if (let some(what) = self.does()) {
+    if (let Some(what) = self.does()) {
         [
             lint_message(
                 `\`{self}\` is reserved for a compiler intrinsic ({what}), so {binding} may not be called that: the call is rewritten before any name could shadow it, so the declaration would never be reached`,

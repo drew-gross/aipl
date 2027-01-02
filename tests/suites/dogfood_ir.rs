@@ -696,7 +696,7 @@ struct Lerr { message: str, pos: Pos }
 
 pub fn rich(flag: bool) -> Out<Kind>!Lerr {
     if (flag) {
-        ok(Out {
+        Ok(Out {
             tokens: [
                 Tok { kind: Name("hello"), pos: Pos { start: 0, end: 5 } },
                 Tok { kind: Num(42), pos: Pos { start: 6, end: 8 } },
@@ -706,7 +706,7 @@ pub fn rich(flag: bool) -> Out<Kind>!Lerr {
             trivia: [Tok { kind: Name("t"), pos: Pos { start: 1, end: 2 } }],
         })
     } else {
-        err(Lerr { message: "boom", pos: Pos { start: 2, end: 3 } })
+        Err(Lerr { message: "boom", pos: Pos { start: 2, end: 3 } })
     }
 }
 "#;

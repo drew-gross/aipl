@@ -65,7 +65,7 @@ test({
 
         // An `if let` branch may assign to the pattern's own binders: they are
         // declared *by* the branch, not outside it.
-        let bumped = if (let some(x) = some(4)) {
+        let bumped = if (let Some(x) = Some(4)) {
             mut v = x;
             set v++;
             v

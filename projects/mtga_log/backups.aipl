@@ -33,18 +33,18 @@ pub variant Backup =
 # at the same session and is replaced.
 pub fn back_up(source: str, directory: str) !read_files !write_files !execute_program -> Backup {
     match (read_file_to_string(source)) {
-        err(_) => Missing,
-        ok(text) => match (text.session_start()) {
-            none => Failed(`{source} has no entry to give its session a name`),
-            some(start) => {
+        Err(_) => Missing,
+        Ok(text) => match (text.session_start()) {
+            None => Failed(`{source} has no entry to give its session a name`),
+            Some(start) => {
                 let target = `{directory}/{start.backup_name()}`;
                 match (read_file_to_string(target)) {
-                    ok(copy) => if (copy.len() >= text.len()) {
+                    Ok(copy) => if (copy.len() >= text.len()) {
                         Current(target)
                     } else {
                         text.saved(target, directory, true)
                     },
-                    err(_) => text.saved(target, directory, false),
+                    Err(_) => text.saved(target, directory, false),
                 }
             },
         },
@@ -62,12 +62,12 @@ pub fn back_up(source: str, directory: str) !read_files !write_files !execute_pr
             } else {
                 held
             }) {
-                some(text) => ok(text),
-                none => err("missing"),
+                Some(text) => Ok(text),
+                None => Err("missing"),
             },
         } {
             shim execute_program {
-                execute_program = |program, args| ok(ExecResult {
+                execute_program = |program, args| Ok(ExecResult {
                     stdout: "",
                     stderr: "no way",
                     exit_code: mkdir,
@@ -76,7 +76,7 @@ pub fn back_up(source: str, directory: str) !read_files !write_files !execute_pr
                 shim write_files {
                     write_string_to_file = |path, contents| {
                         set written.push(`{path} {contents.len()}`);
-                        ok()
+                        Ok()
                     },
                 } {
                     set outcome = back_up("logs/Player.log", "saved");
@@ -89,23 +89,23 @@ pub fn back_up(source: str, directory: str) !read_files !write_files !execute_pr
     let log = "[UnityCrossThreadLogger]1/2/2026 9:47:21 PM\nbody";
     let name = "saved/Player 1-2-2026 9-47-21 PM.log";
     // A session not backed up yet is written.
-    assert(attempt(some(log), none, 0) == (Created(name), `{name} 48`));
+    assert(attempt(Some(log), None, 0) == (Created(name), `{name} 48`));
     // A copy as long as the log is kept as it is, and so is a longer one.
-    assert(attempt(some(log), some(log), 0) == (Current(name), ""));
-    assert(attempt(some(log), some(`{log} and more`), 0) == (Current(name), ""));
+    assert(attempt(Some(log), Some(log), 0) == (Current(name), ""));
+    assert(attempt(Some(log), Some(`{log} and more`), 0) == (Current(name), ""));
     // A copy of an earlier look at the session is replaced.
-    assert(attempt(some(log), some("[UnityCrossThreadLogger]1/2/2026 9:47:21 PM"), 0) == (
+    assert(attempt(Some(log), Some("[UnityCrossThreadLogger]1/2/2026 9:47:21 PM"), 0) == (
         Updated(name),
         `{name} 48`,
     ));
     // No log, or one that cannot be dated, is no backup.
-    assert(attempt(none, none, 0) == (Missing, ""));
-    assert(attempt(some("no entries"), none, 0) == (
+    assert(attempt(None, None, 0) == (Missing, ""));
+    assert(attempt(Some("no entries"), None, 0) == (
         Failed("logs/Player.log has no entry to give its session a name"),
         "",
     ));
     // A directory that cannot be made leaves nothing written.
-    assert(attempt(some(log), none, 1) == (Failed("cannot make saved: no way"), ""));
+    assert(attempt(Some(log), None, 1) == (Failed("cannot make saved: no way"), ""));
 })
 
 # Writes `text` to `target`, making `directory` first.
@@ -116,13 +116,13 @@ fn saved(
     replaced: bool,
 ) !write_files !execute_program -> Backup {
     match ("mkdir".execute_program(args=["-p", directory])) {
-        err(e) => Failed(`cannot make {directory}: {e}`),
-        ok(ExecResult { stderr, exit_code }) => if (exit_code != 0) {
+        Err(e) => Failed(`cannot make {directory}: {e}`),
+        Ok(ExecResult { stderr, exit_code }) => if (exit_code != 0) {
             Failed(`cannot make {directory}: {stderr}`)
         } else {
             match (write_string_to_file(target, self)) {
-                err(e) => Failed(`cannot write {target}: {e}`),
-                ok(..) => if (replaced) { Updated(target) } else { Created(target) },
+                Err(e) => Failed(`cannot write {target}: {e}`),
+                Ok(..) => if (replaced) { Updated(target) } else { Created(target) },
             }
         },
     }
@@ -141,26 +141,26 @@ pub fn session_start(self: str) -> str? { self.lines().find_map(started) }.test(
     assert(
         "[UnityCrossThreadLogger]Got non-message event: x\n[UnityCrossThreadLogger]1/2/2026 9:47:21 PM".session_start()? == "1/2/2026 9:47:21 PM",
     );
-    assert("no entries here".session_start() == none);
-    assert("".session_start() == none);
+    assert("no entries here".session_start() == None);
+    assert("".session_start() == None);
 })
 
 # The time on the line `self` when it is an entry's header. Other lines open with the same text (a
 # connection being opened, a request sent), and what follows it there is not a time.
 fn started(self: str) -> str? {
-    if (!self.starts_with(HEADER_START)) { return none; };
+    if (!self.starts_with(HEADER_START)) { return None; };
     let time = self[HEADER_START.len()..].split(": ").first()?;
-    if (time.is_time()) { some(time) } else { none }
+    if (time.is_time()) { Some(time) } else { None }
 }.test({
     assert("[UnityCrossThreadLogger]1/2/2026 9:47:21 PM".started()? == "1/2/2026 9:47:21 PM");
     assert(
         "[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to X: Y".started()? == "1/2/2026 9:47:21 PM",
     );
-    assert("[UnityCrossThreadLogger]Got non-message event: Wizards".started() == none);
+    assert("[UnityCrossThreadLogger]Got non-message event: Wizards".started() == None);
     assert(
-        """[UnityCrossThreadLogger]FrontDoorConnectionAWS.Open {"creator":"x"}""".started() == none,
+        """[UnityCrossThreadLogger]FrontDoorConnectionAWS.Open {"creator":"x"}""".started() == None,
     );
-    assert("1/2/2026 9:47:21 PM".started() == none);
+    assert("1/2/2026 9:47:21 PM".started() == None);
 })
 
 # Whether `self` is a time as Arena writes it, `1/2/2026 9:47:21 PM`: a date, a clock time and AM or
@@ -170,7 +170,7 @@ fn is_time(self: str) -> bool {
     parts.len() == 3 && parts[0].value_or("").split("/").len() == 3 && parts[1]
         .value_or("")
         .split(":")
-        .len() == 3 && (parts[2] == some("AM") || parts[2] == some("PM"))
+        .len() == 3 && (parts[2] == Some("AM") || parts[2] == Some("PM"))
 }.test({
     assert("1/2/2026 9:47:21 PM".is_time());
     assert("12/27/2026 7:33:57 AM".is_time());

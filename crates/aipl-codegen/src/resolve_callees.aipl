@@ -147,7 +147,7 @@ pub fn resolve_callees(self: Program, implemented: bool = false) -> ResolvedProg
         let Program { items } = aipl_parse_surface_file(source)?.program
             .hoist_test_fns()
             .resolve_callees();
-        ok(items.callees_called())
+        Ok(items.callees_called())
     }
 
     // A builtin imported under another name is still that builtin; the name it is called by does
@@ -181,7 +181,7 @@ pub fn resolve_callees(self: Program, implemented: bool = false) -> ResolvedProg
     ]);
 
     // The names the language reserves.
-    assert(called("fn f(x: i64) -> i64? { some(x) }")? == [SomeConstructor]);
+    assert(called("fn f(x: i64) -> i64? { Some(x) }")? == [SomeConstructor]);
     assert(called("fn f(x: i64) { assert(x == 1); }")? == [Assert, User("==", false)]);
 
     // Defaults are resolved too: nothing in the program is left unresolved.
@@ -228,8 +228,8 @@ pub fn resolve_with_every_builtin(self: Program) -> ResolvedProgram {
         .filter(|(name, _)| !own.contains(name));
     mut operators: (str, Callee)[] = [];
     for (let operator : operator_spellings()) {
-        if (let some(form) = operator.operator_named_forms().first()) {
-            if (let some(tag) = builtin_imported("builtins", form)) {
+        if (let Some(form) = operator.operator_named_forms().first()) {
+            if (let Some(tag) = builtin_imported("builtins", form)) {
                 set operators.push((operator, Builtin(tag)));
             };
         };
@@ -246,7 +246,7 @@ pub fn resolve_with_every_builtin(self: Program) -> ResolvedProgram {
         let Program { items } = aipl_parse_surface_file(source)?.program
             .hoist_test_fns()
             .resolve_with_every_builtin();
-        ok(items.callees_called())
+        Ok(items.callees_called())
     }
 
     // Nothing is imported, and every builtin resolves, an operator as its first form.
@@ -295,7 +295,7 @@ fn own_method_pairs(self: Item[]) -> (str, Callee)[] {
 }
 
 fn method_pair(self: LoweredFn(Function { sig, name })) -> (str, Callee)? {
-    if (sig.is_method) { some((name.text, User(name.text, true))) } else { none }
+    if (sig.is_method) { Some((name.text, User(name.text, true))) } else { None }
 }
 
 # The builtins `self` imports, as `(local name, callee)`.
@@ -311,15 +311,15 @@ fn imported_pairs(self: Import(ImportDecl { names, source }), implemented: bool)
 
 fn builtin_library(self: ImportSource) -> str? {
     match (self) {
-        Builtins => some("builtins"),
-        Library(name) => some(name),
-        Path(..) => none,
+        Builtins => Some("builtins"),
+        Library(name) => Some(name),
+        Path(..) => None,
     }
 }
 
 fn imported_pair(self: AliasableEntry, library: str, implemented: bool) -> (str, Callee)? {
     let tag = builtin_imported(library, self.name.text)?;
-    some((self.entry_bound().text, Builtin(if (implemented) { tag.implemented_by() } else { tag })))
+    Some((self.entry_bound().text, Builtin(if (implemented) { tag.implemented_by() } else { tag })))
 }
 
 variant ResolvedFunction = Function without (UnresolvedName, UnresolvedCall) throughout
@@ -396,19 +396,19 @@ fn value_name(self: Callee, name: str) -> str {
 # The callee a name the language reserves stands for, or none for any other name.
 pub fn reserved_callee(self: str) -> Callee? {
     match (self) {
-        "some" | "Some" => some(SomeConstructor),
-        "ok" | "Ok" => some(OkConstructor),
-        "err" | "Err" => some(ErrConstructor),
-        "assert" => some(Assert),
-        _ => none,
+        "Some" => Some(SomeConstructor),
+        "Ok" => Some(OkConstructor),
+        "Err" => Some(ErrConstructor),
+        "assert" => Some(Assert),
+        _ => None,
     }
 }.test({
-    assert("some".reserved_callee()? == SomeConstructor);
+    assert("some".reserved_callee() == None);
     assert("Some".reserved_callee()? == SomeConstructor);
     assert("Ok".reserved_callee()? == OkConstructor);
     assert("Err".reserved_callee()? == ErrConstructor);
     assert("assert".reserved_callee()? == Assert);
-    assert("len".reserved_callee() == none);
+    assert("len".reserved_callee() == None);
 })
 
 # What the call to `name` is to.
@@ -421,7 +421,7 @@ fn callee_of(
 ) -> Callee {
     if (locals.has(name)) {
         Local(name)
-    } else if (let some(found) = imported.get(name)) {
+    } else if (let Some(found) = imported.get(name)) {
         found
     } else {
         name.reserved_callee().value_or(User(name, false))
@@ -481,7 +481,7 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
         UnresolvedCall(name, args, method_style, kwargs, type_args) => Call(
             callee_of(name, imported, locals),
             args$resolved(imported, locals),
-            name=some(name),
+            name=Some(name),
             method_style=method_style,
             kwargs=kwargs.resolved_keywords(imported, locals),
             type_args=type_args,
@@ -612,7 +612,7 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
 }
 
 # The names an optional loop index binds.
-fn bound(self: str?) -> str[] { if (let some(name) = self) { [name] } else { [] } }
+fn bound(self: str?) -> str[] { if (let Some(name) = self) { [name] } else { [] } }
 
 variant ResolvedFieldInit = FieldInit without (UnresolvedName, UnresolvedCall) throughout
 

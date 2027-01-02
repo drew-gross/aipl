@@ -12,5 +12,5 @@ fn at(xs: i64[], i: i64) -> i64 { xs[i].value_or(-1) }.test({
     assert(at(xs, -1) == -1);
     // indexing directly yields an optional
     assert(xs[0]? == 5);
-    assert(xs[9] == none);
+    assert(xs[9] == None);
 })

@@ -1,5 +1,5 @@
 import { equal as ==, value_or } from builtins;
 
 fn unwrap(x: i64?, d: i64) -> i64 { x.value_or(d) }.test({
-    assert(unwrap(some(42), 0) == 42);
+    assert(unwrap(Some(42), 0) == 42);
 })

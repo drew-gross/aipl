@@ -28,14 +28,14 @@ test({
     assert(ages.len() == 2);
 
     // An optional is kept or dropped.
-    assert(some(heap_str("three")).filter(long)? == "three");
-    assert(some(heap_str("one")).filter(long) == none);
-    assert(none.filter(long) == none);
+    assert(Some(heap_str("three")).filter(long)? == "three");
+    assert(Some(heap_str("one")).filter(long) == None);
+    assert(None.filter(long) == None);
 
     // A filtered optional spreads and extends as the optional it is.
-    assert([1, ..some(2).filter(|x| x > 1), ..some(0).filter(|x| x > 1)] == [1, 2]);
+    assert([1, ..Some(2).filter(|x| x > 1), ..Some(0).filter(|x| x > 1)] == [1, 2]);
     mut out = [1];
-    set out.extend(some(5).filter(|x| x > 1));
+    set out.extend(Some(5).filter(|x| x > 1));
     set out.push(6);
     assert(out == [1, 5, 6]);
 })

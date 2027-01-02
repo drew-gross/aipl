@@ -44,9 +44,9 @@ fn points() -> #@{Color: Point} {
     assert(points()[Red].y == 2);
 })
 
-fn maybes() -> #@{Color: i64?} { #@{Red: some(1), Green: none, Blue: some(3)} }.test({
+fn maybes() -> #@{Color: i64?} { #@{Red: Some(1), Green: None, Blue: Some(3)} }.test({
     assert(maybes()[Red]? == 1);
-    assert(maybes()[Green] == none);
+    assert(maybes()[Green] == None);
 })
 
 fn lists() -> #@{Color: str[]} { #@{Red: ["a"], Green: [], Blue: ["b", "c"]} }.test({

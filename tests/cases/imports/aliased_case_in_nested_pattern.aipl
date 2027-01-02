@@ -1,6 +1,6 @@
 # A case imported under another name (`Circle as Round`) is resolved wherever a pattern names it,
 # not
-# only at the top of an arm: as an element of an array, of a tuple, and inside `some(..)`.
+# only at the top of an arm: as an element of an array, of a tuple, and inside `Some(..)`.
 
 import { equal as ==, wrapping_add as + } from builtins;
 import { Circle as Round, Shape } from "./shapes.aipl";
@@ -27,12 +27,12 @@ fn in_tuple(pair: (Shape, i64)) -> i64 {
 
 fn in_option(shape: Shape?) -> i64 {
     match (shape) {
-        some(Round(r)) => r,
+        Some(Round(r)) => r,
         _ => 0,
     }
 }.test({
-    assert(in_option(some(Round(5))) == 5);
-    assert(in_option(none) == 0);
+    assert(in_option(Some(Round(5))) == 5);
+    assert(in_option(None) == 0);
 })
 --- file: shapes.aipl ---
 pub variant Shape = Circle(i64) | Rect(i64, i64)

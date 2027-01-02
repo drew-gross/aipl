@@ -68,6 +68,6 @@ test({
     let small = ones(2).filter(|x| x < 5); // 1, 1
     let b = bytes(22); // the most a u8[] holds inline
     let lens = [b.len(), p.len()]; // not constants, so built inline
-    let full = if (lens[0] == some(22) && b[21] == some(1)) { 100 } else { 0 };
+    let full = if (lens[0] == Some(22) && b[21] == Some(1)) { 100 } else { 0 };
     assert(total(p) + total(bumped) + total(small) + full == 126); // 2 + 22 + 2 + 100
 })

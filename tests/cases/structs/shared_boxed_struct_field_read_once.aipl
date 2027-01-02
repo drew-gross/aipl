@@ -12,7 +12,7 @@ struct Node { kind: Kind, label: str }
 
 fn first_labelled(nodes: Node[]) -> str? {
     let found = nodes.find_if(|node| node.label == "x")?; #[allow]
-    some(found.label)
+    Some(found.label)
 }
 
 test({

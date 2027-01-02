@@ -19,7 +19,7 @@ pub fn assert_outside_test(Function { visibility, body }) -> LintHit[] {
     body.descendants_of_kind::<Call>()$assertion().collect_some()
 }.test({
     fn said(src: str) -> str[]!ParseFailure {
-        ok(lint_function_unfilled(src, assert_outside_test)?.shown())
+        Ok(lint_function_unfilled(src, assert_outside_test)?.shown())
     }
     assert(said("fn f() { }.test({ assert(true); })")?.is_empty());
     assert(said("fn f() { }.test({ fn h() { assert(true); } h(); })")?.is_empty());
@@ -33,8 +33,8 @@ pub fn assert_outside_test(Function { visibility, body }) -> LintHit[] {
 
 # The hit for the call `self`, when it is of `assert`.
 fn assertion(self: Expr<Call>) -> LintHit? {
-    let Call(_, _, some("assert"), ..) = self.kind else { return none; };
-    some(lint_message(
+    let Call(_, _, Some("assert"), ..) = self.kind else { return None; };
+    Some(lint_message(
         "`assert` is only for test code: it records a failure against the test that is running, and nothing is running one here",
         span=self.span,
         squelchable=false,

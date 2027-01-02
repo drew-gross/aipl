@@ -6,7 +6,7 @@ import { drop_last, last } from lists;
 
 # Drops a single trailing `c` if present, else returns `self` unchanged.
 pub fn trim_suffix(self: str, c: char) -> str {
-    if (self.last() == some(c)) { self.drop_last() } else { self }
+    if (self.last() == Some(c)) { self.drop_last() } else { self }
 }.test({
     assert("rest\n".trim_suffix('\n') == "rest"); // trailing char dropped
     assert("rest".trim_suffix('\n') == "rest"); // absent -> unchanged

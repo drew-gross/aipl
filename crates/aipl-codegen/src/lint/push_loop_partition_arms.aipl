@@ -51,19 +51,19 @@ pub fn push_loop_partition_arms(self: Let(first, first_seed, rest, ..)) -> LintH
     let Let(second, second_seed, after, ..) = rest.kind.as_case::<Let>()?;
     let ArrayLit(first_elements) = first_seed.kind.as_case::<ArrayLit>()?;
     let ArrayLit(second_elements) = second_seed.kind.as_case::<ArrayLit>()?;
-    if (first_elements.is_nonempty() || second_elements.is_nonempty()) { return none; };
+    if (first_elements.is_nonempty() || second_elements.is_nonempty()) { return None; };
     let Seq(loop_expression, tail) = after.kind.as_case::<Seq>()?;
     let For(variable, iterable, loop_body, index) = loop_expression.kind.as_case::<For>()?;
-    if (index.is_some()) { return none; };
+    if (index.is_some()) { return None; };
 
     // `if (let Case(..) = element)`: a constructor of the variant the elements are, which
     // the optional and result cases are not.
     let IfLet(MatchArm { pattern, body }, scrutinee, otherwise) = loop_body
         .lone_statement()?.kind
         .as_case::<IfLet>()?;
-    if (!scrutinee.kind.is_ident(variable)) { return none; };
+    if (!scrutinee.kind.is_ident(variable)) { return None; };
     let Ctor(case, ..) = pattern.as_case::<Ctor>()?;
-    if (case == "some" || case == "none" || case == "ok" || case == "err") { return none; };
+    if (case == "some" || case == "none" || case == "ok" || case == "err") { return None; };
 
     // The `if` fills one seed with something it makes of the case, the `else` the other
     // with the element as it came.
@@ -76,7 +76,7 @@ pub fn push_loop_partition_arms(self: Let(first, first_seed, rest, ..)) -> LintH
     let kept = then_statement.pushed(matched, Push)?.element;
     let passed = otherwise.lone_statement()?.pushed(others, Push)?.element;
     if (!passed.kind.is_ident(variable) || !kept.is_liftable(first) || !kept.is_liftable(second)) {
-        return none;
+        return None;
     };
 
     // The partition's names are not `mut`: a later assignment to either would not compile.
@@ -86,14 +86,14 @@ pub fn push_loop_partition_arms(self: Let(first, first_seed, rest, ..)) -> LintH
         $lhs
         $mentions_any([first, second])
         .any();
-    if (reassigned) { return none; };
+    if (reassigned) { return None; };
 
     let ending = if (kept.kind.is_ident(variable)) {
         `::<{case}>();" and drop the loop`
     } else {
         `::<{case}>();", then map the matched ones to what the loop pushes, and drop the loop`
     };
-    some(unfilled(
+    Some(unfilled(
         PartitionArms,
         `"{first}" and "{second}" are seeded empty and split by this loop on whether each element is {case} — write "let ({matched}, {others}) = {iterable.iterable_text()}.`,
         ending,
@@ -137,7 +137,7 @@ pub fn push_loop_partition_arms(self: Let(first, first_seed, rest, ..)) -> LintH
     );
     assert(
         lint_with_unfilled(
-            "fn f(xs: i64?[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let some(n) = k) { set a.push(n); } else { set b.push(k); }; } 0 }",
+            "fn f(xs: i64?[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let Some(n) = k) { set a.push(n); } else { set b.push(k); }; } 0 }",
             OfMutableLet(push_loop_partition_arms),
         )?.is_empty(),
     );

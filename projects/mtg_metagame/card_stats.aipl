@@ -19,7 +19,7 @@ pub fn card_counts(decks: Deck[]) -> Counted[] {
     }
     let position_of = positions.to_dict();
     for (let Card { name, count } : cards) {
-        if (let some(i) = position_of.get(name)) {
+        if (let Some(i) = position_of.get(name)) {
             set totals.try_set(i, totals[i].value_or(0) + count);
         };
     }

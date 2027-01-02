@@ -26,16 +26,16 @@ pub fn quoted_interpolation(self: Template(texts, values)) -> LintHit[] {
         .map_with_key(
             |i, value| {
                 let opening = texts[i].value_or("");
-                if (opening != texts[i + 1].value_or("")) { return none; };
+                if (opening != texts[i + 1].value_or("")) { return None; };
                 // The character `quoted` is told to write, for the marks that are not its default.
                 let written = if (opening == `"`) {
-                    none
+                    None
                 } else if (opening == "'") {
-                    some('\'')
+                    Some('\'')
                 } else if (opening == "`") {
-                    some('`')
+                    Some('`')
                 } else {
-                    return none;
+                    return None;
                 };
                 let kwargs = written
                     .map(|mark| {
@@ -49,11 +49,11 @@ pub fn quoted_interpolation(self: Template(texts, values)) -> LintHit[] {
                         }
                     })
                     .value_or(#{});
-                some(LintHit {
+                Some(LintHit {
                     named: [],
                     tail: "an interpolation between quote marks written in the template",
                     span: value.span,
-                    replacement: some(Call(
+                    replacement: Some(Call(
                         Builtin(Quoted),
                         [value],
                         method_style=true,

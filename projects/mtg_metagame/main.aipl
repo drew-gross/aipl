@@ -63,15 +63,15 @@ fn load_named(name: str) !read_files !execute_program -> Metagame!str {
     let index = parse(read_file_to_string("data/index.json")?)?;
     let path = data_path(index, name);
     let ExecResult { exit_code } = "test".execute_program(args=["-f", path])?;
-    if (exit_code != 0) { return err(`no such metagame: {name}`); };
+    if (exit_code != 0) { return Err(`no such metagame: {name}`); };
     load_metagame(path)
 }
 
 # One line per card played in the metagame named by `args`, most played first.
 fn cards_listing(args: str[]) !read_files !execute_program -> str!str {
-    let [name] = args else { return err(USAGE); };
+    let [name] = args else { return Err(USAGE); };
     let Metagame { decks } = load_named(name)?;
-    ok(card_counts(decks)$card_line().join(sep="\n"))
+    Ok(card_counts(decks)$card_line().join(sep="\n"))
 }
 
 # What `winrate` was asked.
@@ -80,7 +80,7 @@ struct DeckOptions {
     metagame: str,
     # The archetype list to classify its decks with.
     archetypes: str,
-    # Where it writes its page (`none` for the default, named after the metagame).
+    # Where it writes its page (`None` for the default, named after the metagame).
     output: str?,
 }
 
@@ -89,7 +89,7 @@ struct DeckOptions {
 fn parse_deck_options(args: str[]) -> DeckOptions!str {
     mut metagame = "";
     mut archetypes = DEFAULT_ARCHETYPES;
-    mut output: str? = none;
+    mut output: str? = None;
     mut i: u64 = 0;
     while (i < args.len()) {
         let arg = args[i].value_or("");
@@ -98,50 +98,50 @@ fn parse_deck_options(args: str[]) -> DeckOptions!str {
             set archetypes = args[i].value_or_err("--archetypes needs the name of a list")?;
         } else if (arg == "--output") {
             set i++;
-            set output = some(args[i].value_or_err("--output needs the name of a file")?);
+            set output = Some(args[i].value_or_err("--output needs the name of a file")?);
         } else {
-            if (arg.starts_with("--")) { return err(`unknown option "{arg}"`); };
-            if (metagame != "") { return err(`unexpected argument "{arg}"`); };
+            if (arg.starts_with("--")) { return Err(`unknown option "{arg}"`); };
+            if (metagame != "") { return Err(`unexpected argument "{arg}"`); };
             set metagame = arg;
         };
         set i++;
     }
-    ok(DeckOptions {
+    Ok(DeckOptions {
         metagame: if (metagame == "") { DEFAULT_METAGAME } else { metagame },
         archetypes,
         output,
     })
 }.test({
-    assert(parse_deck_options(["m"]) == ok(DeckOptions {
+    assert(parse_deck_options(["m"]) == Ok(DeckOptions {
         metagame: "m",
         archetypes: "trk_standard",
-        output: none,
+        output: None,
     }));
-    assert(parse_deck_options(["--archetypes", "Modern2026Q3RC", "m"]) == ok(DeckOptions {
+    assert(parse_deck_options(["--archetypes", "Modern2026Q3RC", "m"]) == Ok(DeckOptions {
         metagame: "m",
         archetypes: "Modern2026Q3RC",
-        output: none,
+        output: None,
     }));
-    assert(parse_deck_options(["m", "--output", "out.svg"]) == ok(DeckOptions {
+    assert(parse_deck_options(["m", "--output", "out.svg"]) == Ok(DeckOptions {
         metagame: "m",
         archetypes: "trk_standard",
-        output: some("out.svg"),
+        output: Some("out.svg"),
     }));
-    assert(parse_deck_options(["m", "--output"]) == err("--output needs the name of a file"));
+    assert(parse_deck_options(["m", "--output"]) == Err("--output needs the name of a file"));
     // With none named it is the default metagame.
-    assert(parse_deck_options([]) == ok(DeckOptions {
+    assert(parse_deck_options([]) == Ok(DeckOptions {
         metagame: "trk_standard",
         archetypes: "trk_standard",
-        output: none,
+        output: None,
     }));
-    assert(parse_deck_options(["--output", "o.svg"]) == ok(DeckOptions {
+    assert(parse_deck_options(["--output", "o.svg"]) == Ok(DeckOptions {
         metagame: "trk_standard",
         archetypes: "trk_standard",
-        output: some("o.svg"),
+        output: Some("o.svg"),
     }));
-    assert(parse_deck_options(["m", "n"]) == err(`unexpected argument "n"`));
-    assert(parse_deck_options(["m", "--jank"]) == err(`unknown option "--jank"`));
-    assert(parse_deck_options(["m", "--archetypes"]) == err(
+    assert(parse_deck_options(["m", "n"]) == Err(`unexpected argument "n"`));
+    assert(parse_deck_options(["m", "--jank"]) == Err(`unknown option "--jank"`));
+    assert(parse_deck_options(["m", "--archetypes"]) == Err(
         "--archetypes needs the name of a list",
     ));
 })
@@ -155,16 +155,16 @@ fn winrate_listing(args: str[]) !read_files !execute_program !write_files -> str
     let path = output.value_or(`winrate_{metagame}.svg`);
     let matrix = winrate_matrix(decks, games, identifiers)?;
     write_string_to_file(path, matrix.winrate_svg(metagame))?;
-    ok(`wrote {path}`)
+    Ok(`wrote {path}`)
 }
 
 # The text a command line asks for, or why it asks for none.
 fn run(args: str[]) !read_files !execute_program !write_files -> str!str {
-    let [command, ..rest] = args else { return err(USAGE); };
+    let [command, ..rest] = args else { return Err(USAGE); };
     match (command) {
         "cards" => cards_listing(rest),
         "winrate" => winrate_listing(rest),
-        _ => err(USAGE),
+        _ => Err(USAGE),
     }
 }
 
@@ -175,11 +175,11 @@ fn run(args: str[]) !read_files !execute_program !write_files -> str!str {
 # one of the names in `data/index.json`.
 fn main(args: str[]) !prints !read_files !execute_program !write_files -> i64 {
     match (run(args)) {
-        ok(text) => {
+        Ok(text) => {
             print(text);
             0
         },
-        err(message) => {
+        Err(message) => {
             print(`mtg_metagame: {message}`);
             1
         },

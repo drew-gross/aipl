@@ -35,7 +35,7 @@ fn unmangled(self: str) -> str {
     if (!self.starts_with("__m")) { return self; };
     let parts = self.split("__");
     // `__m<digits>__rest` splits as ["", "m<digits>", "rest", ..].
-    if (parts.len() < 3 || parts[0] != some("") || parts[1].is_none_or(
+    if (parts.len() < 3 || parts[0] != Some("") || parts[1].is_none_or(
         |part| !part.is_mangled_id(),
     )) {
         return self;
