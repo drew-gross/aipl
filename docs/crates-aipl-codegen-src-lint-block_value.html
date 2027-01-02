@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/lint/block_value.aipl</code></h1>
 
-      <div class="module-doc"><p>What the lints that ask for a block's braces to go share: whether a body written between braces holds nothing but its value.</p><p>A block is transparent in the tree — <code>{ expr }</code> lowers to <code>expr</code> — so which spelling was written is recovered from the source around the body: a <code>{</code> before where the body starts, and a <code>}</code> right after it ends. The caller knows what introduces the block (a match arm's <code>=&gt;</code>, a lambda's parameter list) and finds the <code>{</code>; this file decides whether the block needs its braces. Its <code>value_block_close</code> is tested through those callers (<code>arm_block_value</code>, <code>lambda_block_construct</code>).</p></div>
+      <div class="module-doc"><p>What the lints that ask for a block's braces to go share: whether a body written between braces holds nothing but its value.</p><p>A block is transparent in the tree — <code>{ expr }</code> lowers to <code>expr</code> — so which spelling was written is recovered from the source around the body: a <code>{</code> before where the body starts, and a <code>}</code> right after it ends. The caller knows what introduces the block (a match arm's <code>=&gt;</code>, a lambda's parameter list) and finds the <code>{</code>; this file decides whether the block needs its braces. Its <code>value_block_close</code> is tested through those callers (<code>arm_block_value</code>, <code>lambda_block_value</code>).</p></div>
 
 
 
@@ -27,7 +27,7 @@
             <a class="anchor" href="#item-value_block_close">value_block_close</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn value_block_close(self: str, base: u64, open: u64, __spat$1437: Expr) -&#62; u64?</code></pre>
+          <pre class="signature"><code>pub fn value_block_close(self: str, base: u64, open: u64, __spat$1517: Expr) -&#62; u64?</code></pre>
 
           <div class="doc"><p>The index in <code>self</code> of the <code>}</code> closing the block the body is written in, when the <code>{</code> opening that block is at <code>open</code> and the block holds nothing but the body; <code>base</code> is where <code>self</code> starts in the file, since the body is placed by its file position. Not a block that needs its braces: a statement in it lowers to a <code>Let</code>/<code>Seq</code>/… chain, which only a block can hold, and a comment between the braces has no place to go once they are gone.</p></div>
 
@@ -53,6 +53,27 @@
 
       </section>
 
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-starts_with_any">
+          <h3>
+            <a class="anchor" href="#item-starts_with_any">starts_with_any</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn starts_with_any(self: str, prefixes: str[]) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> starts with one of <code>prefixes</code>.</p></div>
+
+
+
+        </section>
+
+
+      </section>
 
 
     </main>

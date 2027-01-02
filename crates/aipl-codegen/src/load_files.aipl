@@ -449,7 +449,7 @@ pub fn load_files(
             });
         };
     }
-    for (let colliding : files.gather_duplicates(|file| { file.id })) {
+    for (let colliding : files.gather_duplicates(|file| file.id)) {
         let names = colliding$path;
         set errors.push(Diagnostic {
             message: `{names.oxford_join()} make the same file id, which names what each defines: rename all but one`,
@@ -1227,15 +1227,13 @@ fn operator_gated(self: LoadedFile) -> LoadedFile!Diagnostic[] {
     let file = file_source(self.path, self.source);
     let bound: #{str: str?} = self.view
         .map_with_key(
-            |name, target| {
-                (
-                    name,
-                    match (target) {
-                        OfOperator(builtin) => Some(builtin),
-                        Named(..) | OfBuiltin(..) => None,
-                    },
-                )
-            },
+            |name, target| (
+                name,
+                match (target) {
+                    OfOperator(builtin) => Some(builtin),
+                    Named(..) | OfBuiltin(..) => None,
+                },
+            ),
         )
         .to_dict();
     let problems = self.items

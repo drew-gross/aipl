@@ -270,11 +270,9 @@ fn interact() !gui {
     while (open) {
         if (changed) {
             let rows = todos.map_with_key(
-                |index, todo| {
-                    todo.item([mut todos] || {
-                        set todos = todos.remove_index(index);
-                    })
-                },
+                |index, todo| todo.item([mut todos] || {
+                    set todos = todos.remove_index(index);
+                }),
             );
             set view = todos.todo_app(
                 rows,

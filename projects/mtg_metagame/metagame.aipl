@@ -371,9 +371,9 @@ fn without_mirrors(self: Match[]) -> Match[] {
             |Match { first_deck_id, second_deck_id, round }| `{first_deck_id}|{second_deck_id}|{round}`,
         )
         .to_set();
-    self.filter(|Match { first_deck_id, second_deck_id, round }| {
-        first_deck_id < second_deck_id || !listed.has(`{second_deck_id}|{first_deck_id}|{round}`)
-    })
+    self.filter(|Match { first_deck_id, second_deck_id, round }| first_deck_id < second_deck_id || !listed.has(
+        `{second_deck_id}|{first_deck_id}|{round}`,
+    ))
 }.test({
     let win = Match {
         first_deck_id: "a",

@@ -34,7 +34,7 @@ pub fn zip_exact<T: any, U: any, V: any>(
 
     // `with` combines each pair, as in `zip`: a lambda or a named function.
     assert([1, 2, 3].zip_exact([10, 20, 30], with=add)? == [11, 22, 33]);
-    assert([1, 2].zip_exact(["x", "y"], with=|n, text| { `{n}{text}` })? == ["1x", "2y"]);
+    assert([1, 2].zip_exact(["x", "y"], with=|n, text| `{n}{text}`)? == ["1x", "2y"]);
     assert([1, 2, 3].zip_exact([10, 20], with=add) == None);
     // The pairs come back whole, to destructure like any array.
     assert([1, 2].zip_exact([3, 4])?.len() == 2);

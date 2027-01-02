@@ -535,9 +535,10 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
         ArrayLit(elements) => ArrayLit(elements$resolved(imported, locals)),
         Spread(x) => Spread(x.resolved(imported, locals)),
         SetLit(elements, order) => SetLit(elements$resolved(imported, locals), order),
-        DictLit(pairs) => DictLit(pairs.map(|pair: (Expr, Expr)| {
-            (pair.0.resolved(imported, locals), pair.1.resolved(imported, locals))
-        })),
+        DictLit(pairs) => DictLit(pairs.map(|pair: (Expr, Expr)| (
+            pair.0.resolved(imported, locals),
+            pair.1.resolved(imported, locals),
+        ))),
         Index(obj, index) => Index(
             obj.resolved(imported, locals),
             index.resolved(imported, locals),

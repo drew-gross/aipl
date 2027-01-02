@@ -242,7 +242,7 @@ fn hand_zone_of(seat: u64, ids: u64[]) -> str {
 # zone.
 pub fn sample_game(viewer: str, game: u64, offered: u64[][], kept: u64) -> str {
     let ids = offered.map_with_key(
-        |number, hand| { hand.map_with_key(|position, _| 100 * (number + 1) + position + 1) },
+        |number, hand| hand.map_with_key(|position, _| 100 * (number + 1) + position + 1),
     );
     let last = ids.last().value_or([]);
     [

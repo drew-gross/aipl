@@ -27,11 +27,11 @@ test({
     } {
         let a = [1, 2, 3];
         let b = [10, 20, 30];
-        show("plus", zip(a, b, with=|x, y| { x + y })); // [11, 22, 33]
-        show("times", zip(a, b, with=|x, y| { x * y })); // [10, 40, 90]
-        show("lambda", zip(a, b, with=|x, y| { x * y + y })); // [20, 60, 120]
+        show("plus", zip(a, b, with=|x, y| x + y)); // [11, 22, 33]
+        show("times", zip(a, b, with=|x, y| x * y)); // [10, 40, 90]
+        show("lambda", zip(a, b, with=|x, y| x * y + y)); // [20, 60, 120]
         show("named", zip(a, b, with=tagged)); // [1011, 1022, 1033]
-        show("shorter", zip([1, 2, 3, 4], [100, 200], with=|x, y| { x + y })); // [101, 202]
+        show("shorter", zip([1, 2, 3, 4], [100, 200], with=|x, y| x + y)); // [101, 202]
     };
     assert(out == """
         plus

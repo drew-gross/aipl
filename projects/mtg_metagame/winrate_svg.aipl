@@ -183,12 +183,10 @@ fn panel_attributes(
             `{round.played()},{round.share_text(slot_matches[slot].value_or(0))},{round.record_text()},{round.rate_text()}`
         }
     });
-    let at_record = brackets.map(|each| {
-        if (each.played() == 0) {
-            "0,-,-"
-        } else {
-            `{each.played()},{each.record_text()},{each.rate_text()}`
-        }
+    let at_record = brackets.map(|each| if (each.played() == 0) {
+        "0,-,-"
+    } else {
+        `{each.played()},{each.record_text()},{each.rate_text()}`
     });
     `data-title="{title.xml_escape()}" data-summary="{summary.xml_escape()}" data-rounds="{entries.join(sep=";")}" data-brackets="{at_record.join(sep=";")}" data-record="{record.win},{record.loss},{record.draw}"`
 }.test({

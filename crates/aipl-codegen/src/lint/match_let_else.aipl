@@ -48,13 +48,15 @@ pub fn match_let_else(self: Function) -> LintHit[] {
     let named = self.body
         .descendants_of_kind::<Let>()
         $kind
-        .map(|Let(name, value, _, ty, mutable)| {
-            if (ty == None && !mutable) { value.unwrapped_or_leaves(name) } else { None }
+        .map(|Let(name, value, _, ty, mutable)| if (ty == None && !mutable) {
+            value.unwrapped_or_leaves(name)
+        } else {
+            None
         });
     let destructured = self.body
         .descendants_of_kind::<LetPattern>()
         $kind
-        .map(|LetPattern(binding, value, _)| { value.unwrapped_or_leaves(binding.binding_text()) });
+        .map(|LetPattern(binding, value, _)| value.unwrapped_or_leaves(binding.binding_text()));
     [..named, ..destructured].collect_some()
 }.test({
     // A name, and the hit's advice.

@@ -185,12 +185,10 @@ fn pasted_match(
             member_of(
                 "games",
                 Some(Array(games.map_with_key(
-                    |at, outcome| {
-                        outcome.pasted_game(
-                            openings.find_if(|opening| opening.game == at + 1),
-                            names,
-                        )
-                    },
+                    |at, outcome| outcome.pasted_game(
+                        openings.find_if(|opening| opening.game == at + 1),
+                        names,
+                    ),
                 ))),
             ),
         ].collect_some(),
@@ -219,12 +217,10 @@ fn hand(self: Opening?, names: #{u64: str}) -> Json? {
             Member { key: "kept", value: Bool(true) },
             Member {
                 key: "cards",
-                value: Array(cards.map(|card| {
-                    Object([
-                        Member { key: "name", value: String(names.get(card).value_or(`#{card}`)) },
-                        Member { key: "bottomed", value: Bool(false) },
-                    ])
-                })),
+                value: Array(cards.map(|card| Object([
+                    Member { key: "name", value: String(names.get(card).value_or(`#{card}`)) },
+                    Member { key: "bottomed", value: Bool(false) },
+                ]))),
             },
         ]),
     ]))

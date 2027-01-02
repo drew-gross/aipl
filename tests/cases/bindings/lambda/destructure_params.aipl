@@ -34,7 +34,7 @@ test({
         print(`{shapes.collect_arms::<Dot>().map(|Dot(Point { x, y })| x + y)}`);
 
         // Beside a typed parameter, in a two-parameter lambda.
-        print(`{zip(points, [10, 20], with=|Point { x, y }, n: i64| { x + y + n })}`);
+        print(`{zip(points, [10, 20], with=|Point { x, y }, n: i64| x + y + n)}`);
     };
     assert(out == """
         [3, 7]

@@ -123,12 +123,12 @@ pub fn sole_fields(
     // The name itself is exempt in `self`: it is the one going away, and every
     // mention of it is the base of a read the pattern replaces. A name the value mentions is an
     // outer one the pattern would shadow.
-    Some(fields.map(|field| {
-        if ((field != name && self.mentions_any(field)) || value$mentions_any(field).is_true()) {
-            `{field} as {name}_{field}`
-        } else {
-            field
-        }
+    Some(fields.map(|field| if ((field != name && self.mentions_any(field)) || value
+        $mentions_any(field)
+        .is_true()) {
+        `{field} as {name}_{field}`
+    } else {
+        field
     }))
 }.test({
     fn sole(src: str, name: str) -> str[]?!ParseError {

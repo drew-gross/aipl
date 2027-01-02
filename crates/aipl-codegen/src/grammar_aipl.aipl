@@ -7276,7 +7276,7 @@ fn without_clauses(self: SuperType, clauses: Ast[]) -> SuperType!ParseError {
     assert(
         TyUnit
             .without_clauses([AExclusions([EmptyArray]), ATy(TyUnit)])
-            .is_err_and(|e| { e.message.contains("exclusion") }),
+            .is_err_and(|e| e.message.contains("exclusion")),
     );
 })
 

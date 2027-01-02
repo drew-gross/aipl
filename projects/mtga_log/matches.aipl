@@ -86,11 +86,11 @@ pub fn played_matches(self: str) -> Match[] {
     entries
         $id
         .distinct()
-        .map(|id| {
-            entries
+        .map(
+            |id| entries
                 .filter(|entry| entry.id == id)
-                .merged(placed.filter(|hand| hand.id == id)$opening)
-        })
+                .merged(placed.filter(|hand| hand.id == id)$opening),
+        )
         .collect_some()
 }.test({
     assert(sample_log("ABC123").played_matches() == [

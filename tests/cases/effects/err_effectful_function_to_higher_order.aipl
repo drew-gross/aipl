@@ -37,7 +37,7 @@ fn each(xs: i64[], f: (i64) !prints -> i64) !prints -> i64 {
     total
 }
 
-fn accepted() !prints -> i64 { each([1, 2], loud) + each([3], |x| { x }) }
+fn accepted() !prints -> i64 { each([1, 2], loud) + each([3], |x| x) }
 --- check --compile ---
 error: fn "loud" has effect "!prints" but the function type it is given does not allow it
   --> ./tests/cases/effects/err_effectful_function_to_higher_order.aipl:18:48

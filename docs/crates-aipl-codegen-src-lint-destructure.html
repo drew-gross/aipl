@@ -233,6 +233,21 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
 
 
 
+        <section class="item" id="item-case_opening">
+          <h3>
+            <a class="anchor" href="#item-case_opening">case_opening</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn case_opening(self: Expr, name: str) -&#62; (str, str, Span)?</code></pre>
+
+          <div class="doc"><p>The case, the pattern written for it and where its value is, of the <code>let Case(..) = name;</code> that opens <code>self</code>, when <code>name</code> is used nowhere else. A pattern with a <code>_</code> or a nested pattern in it is a <code>ByPattern</code>; one of plain names a <code>ByCase</code>.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-pattern_case">
           <h3>
             <a class="anchor" href="#item-pattern_case">pattern_case</a>
@@ -621,6 +636,21 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
           <pre class="signature"><code>fn lambda_opening_message(name: str, ty: str, fields: str[]) -&#62; str</code></pre>
 
           <div class="doc"><p>What is said of a lambda's parameter <code>name</code> that a <code>let</code> opening the body destructures.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lambda_case_opening_message">
+          <h3>
+            <a class="anchor" href="#item-lambda_case_opening_message">lambda_case_opening_message</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn lambda_case_opening_message(name: str, rewritten: str) -&#62; str</code></pre>
+
+          <div class="doc"><p>What is said of a lambda's parameter <code>name</code> that a <code>let</code> of a case opening the body destructures.</p></div>
 
 
 

@@ -428,11 +428,9 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
                 count: sub.count,
                 decks: members$1,
                 hull: hull_of(members$2),
-                cells: names.map(|opponent| {
-                    Some(
-                        mine.filter(|each| each.opponent == opponent).cell_of(slot_count, brackets),
-                    )
-                }),
+                cells: names.map(|opponent| Some(
+                    mine.filter(|each| each.opponent == opponent).cell_of(slot_count, brackets),
+                )),
                 overall: mine.cell_of(slot_count, brackets),
             });
         }
@@ -450,12 +448,12 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
     });
     Ok(Matrix {
         names,
-        definitions: names.map(|name| {
-            identifiers
+        definitions: names.map(
+            |name| identifiers
                 .filter(|i| i.name == name && !i.parent.is_some())
                 $definition()
-                .join(sep=" | ")
-        }),
+                .join(sep=" | "),
+        ),
         counts: found$count,
         total: decks.len(),
         slots: (0..slot_count)$slot_label(),
@@ -467,10 +465,10 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
             |player| seen.filter(|each| each.player == player).cell_of(slot_count, brackets),
         ),
         sub_archetypes,
-        decklists: names.map(|archetype| { listed.filter(|each| each.0.archetype == archetype)$1 }),
-        hulls: names.map(|archetype| {
-            hull_of(listed.filter(|each| each.0.archetype == archetype)$2)
-        }),
+        decklists: names.map(|archetype| listed.filter(|each| each.0.archetype == archetype)$1),
+        hulls: names.map(|archetype| hull_of(
+            listed.filter(|each| each.0.archetype == archetype)$2,
+        )),
     })
 }.test({
     let forest = Identifier { name: "Forest", cards: ["Forest"] };

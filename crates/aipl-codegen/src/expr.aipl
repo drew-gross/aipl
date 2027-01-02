@@ -922,7 +922,7 @@ fn escape_char(self: char, specials: str) -> str {
 pub fn template_written(texts: str[], values: Expr[], show: (Expr) -> str) -> str {
     let before = texts.zip(
         values,
-        with=|text: str, value: Expr| { `{text.escaped("`{")}\{{show(value)}\}` },
+        with=|text: str, value: Expr| `{text.escaped("`{")}\{{show(value)}\}`,
     );
     [..before, texts[values.len()].value_or("").escaped("`{")].join().quoted(with='`')
 }
@@ -1661,7 +1661,7 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
                 name,
                 inits.map_with_key(|i, init| FieldInit { ..init, value: kid(i) }),
             ),
-            DictLit(pairs) => DictLit((0..pairs.len()).map(|i| { (kid(i * 2), kid(i * 2 + 1)) })),
+            DictLit(pairs) => DictLit((0..pairs.len()).map(|i| (kid(i * 2), kid(i * 2 + 1)))),
             Seq(..) => Seq(kid(0), kid(1)),
             Index(..) => Index(kid(0), kid(1)),
             While(..) => While(kid(0), kid(1)),

@@ -38,15 +38,13 @@ pub fn quoted_interpolation(self: Template(texts, values)) -> LintHit[] {
                     return None;
                 };
                 let kwargs = written
-                    .map(|mark| {
-                        #{
-                            "with": KeywordArgument {
-                                value: Char(mark).at(0..0),
-                                forwarded: false,
-                                span: 0..0,
-                                name_span: 0..0,
-                            },
-                        }
+                    .map(|mark| #{
+                        "with": KeywordArgument {
+                            value: Char(mark).at(0..0),
+                            forwarded: false,
+                            span: 0..0,
+                            name_span: 0..0,
+                        },
                     })
                     .value_or(#{});
                 Some(LintHit {

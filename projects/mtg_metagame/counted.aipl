@@ -15,7 +15,7 @@ pub struct Counted { name: str, count: u64 }
 
 # `self` ranked: larger counts first, and equal counts in name order.
 pub fn ranked(self: Counted[]) -> Counted[] {
-    self.sort_by(|a, b| { a.count > b.count || (a.count == b.count && a.name < b.name) })
+    self.sort_by(|a, b| a.count > b.count || (a.count == b.count && a.name < b.name))
 }.test({
     let counts = [
         Counted { name: "b", count: 4 },

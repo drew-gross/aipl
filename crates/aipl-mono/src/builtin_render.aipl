@@ -181,11 +181,10 @@ fn round_significant(self: str, count: u64) -> str {
     let rest = digits[stop..];
     let round_up = rest
         .first()
-        .is_some_and(|next| {
-            next > 5 || (next == 5 && (rest.drop_first().map(|d| d != 0).any() || kept
-                .last()
-                .value_or(0) % 2 == 1))
-        });
+        .is_some_and(|next| next > 5 || (next == 5 && (rest
+            .drop_first()
+            .map(|d| d != 0)
+            .any() || kept.last().value_or(0) % 2 == 1)));
     mut rounded: i64[] = [];
     mut carry = round_up;
     for (let digit : kept.reverse()) {

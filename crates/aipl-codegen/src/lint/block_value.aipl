@@ -6,7 +6,7 @@
 # is recovered from the source around the body: a `{` before where the body starts, and a `}` right
 # after it ends. The caller knows what introduces the block (a match arm's `=>`, a lambda's
 # parameter list) and finds the `{`; this file decides whether the block needs its braces. Its
-# `value_block_close` is tested through those callers (`arm_block_value`, `lambda_block_construct`).
+# `value_block_close` is tested through those callers (`arm_block_value`, `lambda_block_value`).
 
 import {
     equal as ==,
@@ -18,8 +18,19 @@ import {
     trim_while,
     wrapping_add as +,
 } from builtins;
-import { Assign, Expr, For, Let, Return, Seq, While } from "../expr.aipl";
-import { len, starts_with } from lists;
+import {
+    Assign,
+    Expr,
+    For,
+    ForPattern,
+    Let,
+    LetElse,
+    LetPattern,
+    Return,
+    Seq,
+    While,
+} from "../expr.aipl";
+import { any, len, map, starts_with } from lists;
 
 # The index in `self` of the `}` closing the block the body is written in, when the `{` opening
 # that block is at `open` and the block holds nothing but the body; `base` is where `self` starts in
@@ -28,9 +39,24 @@ import { len, starts_with } from lists;
 # between the braces has no place to go once they are gone.
 pub fn value_block_close(self: str, base: u64, open: u64, Expr { kind, span }) -> u64? {
     let needs_braces = matches (kind) {
-        Let(..) | Assign(..) | Seq(..) | For(..) | While(..) | Return(..)
+        Let(..)
+        | LetPattern(..)
+        | LetElse(..)
+        | Assign(..)
+        | Seq(..)
+        | For(..)
+        | ForPattern(..)
+        | While(..)
+        | Return(..)
     };
     if (needs_braces) { return None; };
+
+    // A `let .. else` is the same `if let` node that an expression is, so what opens the body says
+    // which it is.
+    let opens_statement = self[span.start - base..]
+        .trim_while(is_whitespace)
+        .starts_with_any(["let ", "set ", "for ", "for(", "while ", "while(", "return "]);
+    if (opens_statement) { return None; };
     // A body with no text of its own (an empty block) is not a value written between braces.
     if (span.start < base + open + 1) { return None; };
     // Anything but blanks between the braces and the value is a comment.
@@ -39,6 +65,15 @@ pub fn value_block_close(self: str, base: u64, open: u64, Expr { kind, span }) -
     if (!self[close..].starts_with("}")) { return None; };
     Some(close)
 }
+
+# Whether `self` starts with one of `prefixes`.
+fn starts_with_any(self: str, prefixes: str[]) -> bool {
+    prefixes.map(|prefix| self.starts_with(prefix)).any()
+}.test({
+    assert("let x = 1;".starts_with_any(["let ", "set "]));
+    assert(!"letter + 1".starts_with_any(["let ", "set "]));
+    assert(!"".starts_with_any(["let "]));
+})
 
 # The index in `self` of the first character at or after `start` that is not blank.
 pub fn blank_end(self: str, start: u64) -> u64 {

@@ -2345,7 +2345,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/spelling.aipl",
     "./lint/arm_block_value.aipl",
     "./lint/block_value.aipl",
-    "./lint/lambda_block_construct.aipl",
+    "./lint/lambda_block_value.aipl",
     "./lint/char_set_literal.aipl",
     "./lint/to_set_in_set_spread.aipl",
     "./lint/field_init_shorthand.aipl",

@@ -418,11 +418,11 @@ fn arm_type_decls(self: DeclaredItem[]) -> RefinementDecl[] {
     self
         .collect_arms::<Variant>()
         $0
-        .map(|owner| {
-            owner.cases
+        .map(
+            |owner| owner.cases
                 .filter(|case| written.contains(`{case.name.text}@{owner.name.text}`))
-                .map(|case| owner.arm_type_decl(case))
-        })
+                .map(|case| owner.arm_type_decl(case)),
+        )
         .join()
 }
 

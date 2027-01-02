@@ -17,6 +17,6 @@ fn pairs(xs: i64[], ys: i64[]) -> Pair[] {
     assert(pairs([1, 2], [10, 20]) == [Pair { left: 1, sum: 11 }, Pair { left: 2, sum: 22 }]);
 })
 
-fn braced(xs: i64[], ys: i64[]) -> i64[] { xs.zip(ys, with=|x, y| { x + y }) }.test({
+fn braced(xs: i64[], ys: i64[]) -> i64[] { xs.zip(ys, with=|x, y| x + y) }.test({
     assert(braced([1, 2], [3, 4]) == sums([1, 2], [3, 4]));
 })

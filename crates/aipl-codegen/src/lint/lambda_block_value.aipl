@@ -1,11 +1,12 @@
-# The `lambda_block_construct` lint: `|x| { P { .. } }` — a lambda whose block holds nothing but a
-# struct literal. A lambda's body is any expression and a struct literal is one, so `|x| P { .. }`
-# is the same lambda without a level of nesting. (A function's body shorthand is a different
-# thing: it drops the type name, which a lambda has no declared return type to supply.)
+# The `lambda_block_value` lint: `|x| { expr }` — a lambda whose block holds nothing but its
+# value.
+# A lambda's body is any expression, so `|x| expr` is the same lambda without a level of nesting.
+# (A function's body is different: its braces are the function's own, and a struct literal
+# there drops the type name.)
 #
 # A block is transparent in the tree, so which spelling was written is recovered from the source:
 # the body's own `{` follows the parameter list's closing `|`, and `block_value.aipl` decides
-# whether what the braces hold is only the literal.
+# whether what the braces hold is only the value.
 #
 # A lambda written as an argument can drop its braces, positional or keyword
 # (`with=|x, y| P { .. }`). This lint reads the arguments of a call and nothing else, so a lambda
@@ -16,14 +17,13 @@
 import {
     as_case,
     equal as ==,
-    is_case,
     is_whitespace,
     logical_not as !,
     saturating_sub as -,
     values,
     wrapping_add as +,
 } from builtins;
-import { Call, Construct, Expr, Lambda } from "../expr.aipl";
+import { Call, Expr, Lambda } from "../expr.aipl";
 import { trim_end_while } from "../trim_end_while.aipl";
 import { value_block_close } from "./block_value.aipl";
 import {
@@ -36,25 +36,25 @@ import {
 import { collect_some, ends_with, is_empty, len } from lists;
 
 # The hits for the lambdas among the arguments of the call `self`, keyword ones included, that hold
-# a struct literal in a block of their own.
-pub fn lambda_block_construct(Call(_, arguments, _, _, kwargs, _)) -> LintHit[] {
+# their value in a block of their own.
+pub fn lambda_block_value(Call(_, arguments, _, _, kwargs, _)) -> LintHit[] {
     [..arguments, ..kwargs.values()$value]$block_hit().collect_some()
 }.test({
     assert(lint_with_messages(
         "fn f(xs: i64[]) -> P[] { xs.map(|x| { P { v: x } }) }",
-        OfCall(lambda_block_construct),
+        OfCall(lambda_block_value),
     )? == [MESSAGE]);
 
     // The hit is the closing brace.
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> P[] { xs.map(|x| { P { v: x } }) }",
-        OfCall(lambda_block_construct),
+        OfCall(lambda_block_value),
     )?$span == [49..50]);
 
     // A lambda with several parameters.
     assert(lint_with_messages(
         "fn f(xs: i64[]) -> P[] { xs.map_with_key(|i, x| { P { v: x, w: i } }) }",
-        OfCall(lambda_block_construct),
+        OfCall(lambda_block_value),
     )? == [MESSAGE]);
 
     // A broken block is the same block.
@@ -66,51 +66,83 @@ pub fn lambda_block_construct(Call(_, arguments, _, _, kwargs, _)) -> LintHit[] 
                 })
             }
         """,
-        OfCall(lambda_block_construct),
+        OfCall(lambda_block_value),
     )? == [MESSAGE]);
 
-    // The bare form, a block with a statement in it, a block with a comment in it, a literal
-    // that is only part of the body, and a block of another kind of value keep their braces.
+    // Any value is reported, not only a struct literal: an expression, a call, a field of a literal.
+    assert(lint_with_messages(
+        "fn f(xs: i64[]) -> i64[] { xs.map(|x| { x + 1 }) }",
+        OfCall(lambda_block_value),
+    )? == [MESSAGE]);
+    assert(lint_with_messages(
+        "fn f(xs: i64[]) -> i64[] { xs.map(|x| { g(x) }) }",
+        OfCall(lambda_block_value),
+    )? == [MESSAGE]);
+    assert(lint_with_messages(
+        "fn f(xs: i64[]) -> i64[] { xs.map(|x| { P { v: x }.v }) }",
+        OfCall(lambda_block_value),
+    )? == [MESSAGE]);
+    // A parameter that is a pattern leaves the block the same.
+    assert(lint_with_messages(
+        "fn f(xs: Pair[]) -> i64[] { xs.map(|Pair(a, b)| { g(a, b) }) }",
+        OfCall(lambda_block_value),
+    )? == [MESSAGE]);
+
+    // The bare form, a block with a statement in it, a block with a comment in it, and a block
+    // that ends in a statement keep their braces.
     assert(
         lint_with_messages(
             "fn f(xs: i64[]) -> P[] { xs.map(|x| P { v: x }) }",
-            OfCall(lambda_block_construct),
+            OfCall(lambda_block_value),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(xs: i64[]) -> P[] { xs.map(|x| { let y = x; P { v: y } }) }",
-            OfCall(lambda_block_construct),
+            OfCall(lambda_block_value),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(xs: i64[]) -> P[] { xs.map(|x| { /* kept */ P { v: x } }) }",
-            OfCall(lambda_block_construct),
+            OfCall(lambda_block_value),
+        )?.is_empty(),
+    );
+    // A `let` of a pattern, `let .. else`, and a pattern `for` are statements like the others.
+    assert(
+        lint_with_messages(
+            "fn f(xs: Pair[]) -> i64[] { xs.map(|x| { let Pair(a, b) = x; a + b }) }",
+            OfCall(lambda_block_value),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
-            "fn f(xs: i64[]) -> i64[] { xs.map(|x| { P { v: x }.v }) }",
-            OfCall(lambda_block_construct),
+            "fn f(xs: i64?[]) -> i64[] { xs.map(|x| { let Some(v) = x else { return 0; }; v }) }",
+            OfCall(lambda_block_value),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
-            "fn f(xs: i64[]) -> i64[] { xs.map(|x| { x + 1 }) }",
-            OfCall(lambda_block_construct),
+            "fn f(xs: Pair[][]) { xs.map(|x| { for (let Pair(a, b) : x) { g(a, b); } }) }",
+            OfCall(lambda_block_value),
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "fn f(xs: i64[]) -> i64[] { xs.map(|x| { g(x); }) }",
+            OfCall(lambda_block_value),
         )?.is_empty(),
     );
 
     // A keyword argument's lambda is the same lambda: braced it is reported, bare it is not.
     assert(lint_with_messages(
         "fn f(xs: i64[], ys: i64[]) -> P[] { xs.zip(ys, with=|x, y| { P { v: x } }) }",
-        OfCall(lambda_block_construct),
+        OfCall(lambda_block_value),
     )? == [MESSAGE]);
     assert(
         lint_with_messages(
             "fn f(xs: i64[], ys: i64[]) -> P[] { xs.zip(ys, with=|x, y| P { v: x }) }",
-            OfCall(lambda_block_construct),
+            OfCall(lambda_block_value),
         )?.is_empty(),
     );
 
@@ -118,35 +150,34 @@ pub fn lambda_block_construct(Call(_, arguments, _, _, kwargs, _)) -> LintHit[] 
     assert(
         lint_with_messages(
             "fn f() -> P { let g = |x: i64| { P { v: x } }; g(1) }",
-            OfCall(lambda_block_construct),
+            OfCall(lambda_block_value),
         )?.is_empty(),
     );
 
     // A lambda with no parameters is reported like any other.
     assert(lint_with_messages(
         "fn f() -> P { g(|| { P { v: 1 } }) }",
-        OfCall(lambda_block_construct),
+        OfCall(lambda_block_value),
     )? == [MESSAGE]);
 
     // A block that is not a lambda's: a function's body, and a match arm's.
     assert(
         lint_with_messages(
             "fn f(x: i64) -> P { P { v: x } }",
-            OfCall(lambda_block_construct),
+            OfCall(lambda_block_value),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(x: i64) -> P { match (x) { 0 => { P { v: x } }, _ => P { v: 1 } } }",
-            OfCall(lambda_block_construct),
+            OfCall(lambda_block_value),
         )?.is_empty(),
     );
 })
 
-# The hit for the lambda `self` when its body is a struct literal written inside a block of its own.
+# The hit for the lambda `self` when its body is a value written inside a block of its own.
 fn block_hit(self: Expr) -> LintHit? {
     let Lambda(_, body, _) = self.kind.as_case::<Lambda>()?;
-    if (!body.kind.is_case::<Construct>()) { return None; };
     let source = self.source;
     let base = self.span.start;
 
@@ -160,4 +191,4 @@ fn block_hit(self: Expr) -> LintHit? {
     Some(lint_message(MESSAGE, span=base + close..base + close + 1))
 }
 
-let MESSAGE: str = "this lambda's block holds nothing but a struct literal — write the literal as the lambda's body, without the braces";
+let MESSAGE: str = "this lambda's block holds nothing but its value — write the value as the lambda's body, without the braces";

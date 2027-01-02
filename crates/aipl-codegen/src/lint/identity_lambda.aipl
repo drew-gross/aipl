@@ -39,7 +39,7 @@ pub fn identity_lambda(Function { body }) -> LintHit[] {
         .to_set();
     body
         .descendants_of_kind::<Lambda>()
-        .map(|lambda: Expr<Lambda>| { lambda.forwarded(advised) })
+        .map(|lambda: Expr<Lambda>| lambda.forwarded(advised))
         .collect_some()
 }.test({
     // A lambda that only forwards its arguments is the function itself, anywhere.
@@ -114,9 +114,9 @@ fn forwarded(self: Expr<Lambda>, advised: #{Span}) -> LintHit? {
     // A call with more or fewer arguments than the lambda has parameters is not a forward.
     let Some(forwards) = arguments.zip_exact(
         parameters,
-        with=|argument: Expr, parameter: LambdaParam| {
-            argument.kind.is_ident(parameter.synthesized_name())
-        },
+        with=|argument: Expr, parameter: LambdaParam| argument.kind.is_ident(
+            parameter.synthesized_name(),
+        ),
     ) else {
         return None;
     };

@@ -8,17 +8,11 @@ import { equal as ==, refine } from builtins;
 variant Tree = Leaf(i64) | Pair(Tree, Tree) | Swap(Tree, Tree) | Twice(Tree)
 
 fn swapped<X: cases without Pair>(self: Tree without X) -> Tree without X without Swap {
-    self.refine::<Swap>(|swap| {
-        let Swap(left, right) = swap;
-        Pair(right, left)
-    })
+    self.refine::<Swap>(|Swap(left, right)| Pair(right, left))
 }
 
 fn doubled<X: cases without Pair>(self: Tree without X) -> Tree without X without Twice {
-    self.refine::<Twice>(|twice| {
-        let Twice(inner) = twice;
-        Pair(inner, inner)
-    })
+    self.refine::<Twice>(|Twice(inner)| Pair(inner, inner))
 }
 
 fn both(tree: Tree) -> Tree without (Swap, Twice) {

@@ -20,9 +20,9 @@ fn main() !prints {
     let extra = [7, 8];
     let tag = "hello";
     let n: i64 = 3;
-    let a = Button("a", |xs| { [..xs, ..extra] });
+    let a = Button("a", |xs| [..xs, ..extra]);
     let b = Button("b", double);
-    let c = Button("c", |xs| { [..xs, n] });
+    let c = Button("c", |xs| [..xs, n]);
     let h = Handler { name: `{tag}!`, run: |xs| { [..extra, ..xs] } };
     print(`{a.fire([1])} {b.fire([1])} {c.fire([1])} {h.name} {h.run([9])}`);
 }

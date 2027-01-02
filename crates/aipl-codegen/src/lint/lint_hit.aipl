@@ -274,7 +274,7 @@ pub fn filled_with(self: LintHit, spell: (BuiltinTag, bool) -> Spelling?) -> Fil
     let text = zip(
         self.named,
         named_spellings,
-        with=|part: Named, spelling: Spelling| { `{part.text}{spelling.text}` },
+        with=|part: Named, spelling: Spelling| `{part.text}{spelling.text}`,
     ).join();
     let requests = spellings$request.collect_some().distinct();
     let libraries = requests$library.distinct();
@@ -428,9 +428,9 @@ pub fn lint_hits(src: str, lint: (ResolvedProgram) -> LintHit[]) -> LintHit[]!Pa
 }.test({
     assert(lint_hits(
         "fn f() { }",
-        |program: ResolvedProgram| { [lint_message("found", span=0..1)] },
+        |program: ResolvedProgram| [lint_message("found", span=0..1)],
     )? == [lint_message("found", span=0..1)]);
-    assert(lint_hits("fn (", |program: ResolvedProgram| { [] }).is_err_and(
+    assert(lint_hits("fn (", |program: ResolvedProgram| []).is_err_and(
         |failure| failure.errors.is_nonempty(),
     ));
 })
@@ -441,7 +441,7 @@ pub fn lint_messages(src: str, lint: (ResolvedProgram) -> LintHit[]) -> str[]!Pa
 }.test({
     assert(lint_messages(
         "fn f() { }",
-        |program: ResolvedProgram| { [lint_message("found", span=0..1)] },
+        |program: ResolvedProgram| [lint_message("found", span=0..1)],
     )? == ["found"]);
 })
 
@@ -482,25 +482,25 @@ pub fn functions(self: Program) -> Function[] {
     // Each function once, and the function each block is.
     assert(lint_function_messages(
         "fn f() { } fn g() { }",
-        |function| { lint_message(function.name.text, span=0..1) },
+        |function| lint_message(function.name.text, span=0..1),
     )? == ["f", "g"]);
     assert(lint_function_messages(
         "fn f() { }.test({ g(); })",
-        |function| { lint_message(function.name.text, span=0..1) },
+        |function| lint_message(function.name.text, span=0..1),
     )? == ["f", "__test$f"]);
     assert(lint_function_messages(
         "fn f() { }.benchmark({ g(); })",
-        |function| { lint_message(function.name.text, span=0..1) },
+        |function| lint_message(function.name.text, span=0..1),
     )? == ["f", "__benchmark$f", "__test$__benchmark$f"]);
     assert(lint_function_messages(
         "fn f() { }.test({ fn h() { } h(); })",
-        |function| { lint_message(function.name.text, span=0..1) },
+        |function| lint_message(function.name.text, span=0..1),
     )? == ["f", "__test$f", "__test$f$h"]);
 
     // A block has no parameters of its own.
     assert(lint_function_messages(
         "fn f(x: i64) { }.test({ g(); })",
-        |function| { [lint_message(`{function.sig.params.ordered().len()}`, span=0..1)] },
+        |function| [lint_message(`{function.sig.params.ordered().len()}`, span=0..1)],
     )? == ["1", "0"]);
 })
 
@@ -747,14 +747,14 @@ pub fn unfilled_hits(self: Function[], lint: (Function) -> LintHit*) -> LintHit[
     // A hit that points nowhere in particular is at the name of the function it was found in.
     assert(lint_function_unfilled(
         "fn f() { } fn gg() { }",
-        |function| { [lint_message(function.name.text)] },
+        |function| [lint_message(function.name.text)],
     )?$span == [3..4, 14..16]);
 
     // Advice to use `any` is not given inside the function that is `any`. Elsewhere in a file that
     // defines it, `any` is imported under another name.
     assert(lint_function_unfilled_messages(
         "fn any() { } fn f() { }",
-        |function| { [unfilled(Any, `in {function.name.text}: use `, "", 0..1)] },
+        |function| [unfilled(Any, `in {function.name.text}: use `, "", 0..1)],
     )? == ["in f: use builtin_any, importing `any as builtin_any` from lists"]);
 })
 
@@ -852,7 +852,7 @@ fn outside_its_definition(self: Function, hits: LintHit[]) -> LintHit[] {
 # in its replacement.
 fn names_builtin(self: LintHit, name: str) -> bool {
     self.named$builtin$is_builtin_named(name).any() || self.replacement
-        .map(|replacement| { replacement.made_calls()$0$is_builtin_named(name).any() })
+        .map(|replacement| replacement.made_calls()$0$is_builtin_named(name).any())
         .value_or(false)
 }
 

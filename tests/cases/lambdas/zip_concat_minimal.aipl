@@ -18,7 +18,7 @@ test({
             set out = `{out}{text}`;
         },
     } {
-        show_strs("concat", zip(["a", "b", "c"], ["x", "y"], with=|s, t| { `{s}{t}` }));
+        show_strs("concat", zip(["a", "b", "c"], ["x", "y"], with=|s, t| `{s}{t}`));
     };
     assert(out == """
         concat

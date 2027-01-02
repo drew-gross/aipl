@@ -15,7 +15,7 @@ fn local(n: i64) -> i64 {
 })
 
 fn parameter(f: (i64, i64) -> i64, x: i64) -> i64 { x.f(2) }.test({
-    assert(parameter(|a, b| { a * b }, 4) == 8);
+    assert(parameter(|a, b| a * b, 4) == 8);
 })
 
 fn bound(op: Op, x: i64) -> i64 {
@@ -23,7 +23,7 @@ fn bound(op: Op, x: i64) -> i64 {
         Run(f) => x.f(10),
     }
 }.test({
-    assert(bound(Run(|a, b| { a + b }), 1) == 11);
+    assert(bound(Run(|a, b| a + b), 1) == 11);
 })
 
 fn field(h: Handler, x: i64) -> i64 { h.run(x, 3) }.test({
@@ -31,7 +31,7 @@ fn field(h: Handler, x: i64) -> i64 { h.run(x, 3) }.test({
 })
 
 fn captured(n: i64) -> i64 {
-    let op = Run(|a, b| { a + b + n });
+    let op = Run(|a, b| a + b + n);
     bound(op, 1)
 }.test({
     assert(captured(100) == 111);

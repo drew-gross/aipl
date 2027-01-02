@@ -1,5 +1,5 @@
 lints:
-  lambda_block_construct reads only call arguments; a lambda is now an expression wherever one goes (`let g = |x: i64| { P { v: x } };`), so a lint run over every `Lambda` node (a new `OfLambda` kind in lint_hit.aipl) would flag those too
+  lambda_block_value reads only call arguments; a lambda is now an expression wherever one goes (`let g = |x: i64| { P { v: x } };`), so a lint run over every `Lambda` node (a new `OfLambda` kind in lint_hit.aipl) would flag those too
   identity_lambda ("lambda only forwards its argument(s) to X -- pass X directly") advises `ops.set_map(|o| o.quoted())` as `ops.set_map(quoted)`, but a function with a keyword parameter cannot be passed as a function value; skip callees that have keyword parameters (builtin_ebnf.aipl carries two `#[allow]`s for it)
   use_field_projection: the advice for `xs.map(|b| b.quoted(with='`'))` is `xs$quoted()`, dropping the keyword argument (`xs$quoted(with='`')` is valid and is what it should say)
   push_array_literal: a `mut out = text; set out.push(c); out` over a `str` seed that is not a literal is still advised as `[..text, c]` (a `char[]`); the lint is type-blind, now that `push` also takes a str receiver (typed_infer lowers it to `extend`)
@@ -19,7 +19,7 @@ lints:
   editing an embedded builtin (or a compiler source it imports) regenerates the dogfood artifact only through `checked_in_ir_is_current`, not by file time, since the builtin files are not in DOGFOOD_SOURCE_FILES; make the staleness check see them
   the largest stack frames left are the functions that build the grammar and builtin table as one array literal (`aipl_grammar` 96KB, `builtin_table` 42KB, `items` 25KB): every element's value is live until the array is built, so none of it can share a slot; emit the elements into the array as they are made, or build from static data
   - a lambda parameter pattern on a generic struct (`|Token { kind, text }|`, `|Holder { tag, slot }|`) is "a generic template used as a type"; the destructure lint's lambda rule still advises it, so those sites are rewritten with a `let some(..) = .. else` or a function parameter pattern. Support the pattern (or skip the advice when the struct is generic)
-  `||` lambdas are spanned by their body (`lower_lambda`, grammar_aipl.aipl), so a lint reading a lambda's source cannot see anything before the body (`lambda_block_construct` skips them); spanning from the `||` token moves every diagnostic that points at one
+  `||` lambdas are spanned by their body (`lower_lambda`, grammar_aipl.aipl), so a lint reading a lambda's source cannot see anything before the body (`lambda_block_value` skips them); spanning from the `||` token moves every diagnostic that points at one
 
 without (refinements; goal: `desugared` returns an Expr that cannot hold LetPattern/ForPattern/ProviderShim, checked):
   narrowing in the else of `if (let ..)` / `matches` (a `match` narrows a scrutinee that is a local or a field path off one that never changes: to the cases left in a `_` arm, to the case itself in that case's arm); a `match` on a call or a `mut` local, and `Opt`/`Res` scrutinees, still do not narrow

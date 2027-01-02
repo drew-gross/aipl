@@ -134,8 +134,10 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
         ..body
             .descendants_of_kind::<Let>()
             $kind
-            .map(|Let(name, value, inner, annotation, mutable)| {
-                if (mutable) { None } else { binding_hit(name, annotation, value, inner, reads) }
+            .map(|Let(name, value, inner, annotation, mutable)| if (mutable) {
+                None
+            } else {
+                binding_hit(name, annotation, value, inner, reads)
             })
             .collect_some(),
         ..body
@@ -146,14 +148,15 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
         ..body
             .descendants_of_kind::<IfLet>()
             $kind
-            .map(|IfLet(arm, ..)| { arm.array_slot_hits() })
+            .map(|IfLet(arm, ..)| arm.array_slot_hits())
             .join(),
         ..body
             .descendants_of_kind::<LetElse>()
             $kind
-            .map(|LetElse(arm, _, otherwise)| {
-                [..arm.array_slot_hits(), ..otherwise.array_slot_hits()]
-            })
+            .map(|LetElse(arm, _, otherwise)| [
+                ..arm.array_slot_hits(),
+                ..otherwise.array_slot_hits(),
+            ])
             .join(),
         ..body
             .descendants_of_kind::<For>()
@@ -172,9 +175,11 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
         ..body
             .descendants_of_kind::<ForPattern>()
             $kind
-            .map(|ForPattern(pattern, iterable, loop_body, _)| {
-                pattern.slot_hits(loop_body, reads, iterable.span)
-            })
+            .map(|ForPattern(pattern, iterable, loop_body, _)| pattern.slot_hits(
+                loop_body,
+                reads,
+                iterable.span,
+            ))
             .join(),
     ]
 }.test({
@@ -240,6 +245,47 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
     )? == [
         ```"p" is only destructured by a `let` — destructure it in the lambda instead: "|Point \{ x \}| .."```,
     ]);
+
+    // A `let` of a case opening the body is moved into the parameter list as written, with no type
+    // on the parameter; a pattern with a `_` in it is moved as it is.
+    assert(lint_function_messages(
+        "fn f(ps: Pair[]) -> i64[] { ps.map(|p| { let Pair(a, b) = p; a + b }) }",
+        destructure,
+    )? == [
+        ```"p" is only destructured by a `let` — destructure it in the lambda instead: "|Pair(a, b)| .."```,
+    ]);
+    assert(lint_function_messages(
+        "fn f(ps: Pair[]) -> i64[] { ps.map(|p| { let Pair(a, _) = p; a }) }",
+        destructure,
+    )? == [
+        ```"p" is only destructured by a `let` — destructure it in the lambda instead: "|Pair(a, _)| .."```,
+    ]);
+    // A written type that is the case is the same shape; another type is not.
+    assert(lint_function_messages(
+        "fn f(ps: Pair[]) -> i64[] { ps.map(|p: Pair| { let Pair(a, b) = p; a + b }) }",
+        destructure,
+    )? == [
+        ```"p" is only destructured by a `let` — destructure it in the lambda instead: "|Pair(a, b)| .."```,
+    ]);
+    assert(
+        lint_function_messages(
+            "fn f(ps: Pair[]) -> i64[] { ps.map(|p: Other| { let Pair(a, b) = p; a + b }) }",
+            destructure,
+        )?.is_empty(),
+    );
+    // Not the shape: the parameter is used again, or the `let` is not the first thing.
+    assert(
+        lint_function_messages(
+            "fn f(ps: Pair[]) -> i64[] { ps.map(|p| { let Pair(a, b) = p; a + g(p) }) }",
+            destructure,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_messages(
+            "fn f(ps: Pair[]) -> i64[] { ps.map(|p| { let n = 1; let Pair(a, b) = p; a + n }) }",
+            destructure,
+        )?.is_empty(),
+    );
 
     // Not the shape: the parameter is used whole, already a pattern, or its fields are not the
     // whole story.
@@ -710,18 +756,8 @@ fn hits(self: Param, body: Expr, reads: Read[], is_receiver: bool) -> LintHit[] 
 fn case_opening_hit(self: Param, name: str, body: Expr, is_receiver: bool) -> LintHit? {
     if (self.mutable || self.arity != One || self.default.is_some()) { return None; };
     let Named(case_name) = self.ty.as_case::<Named>()?;
-    let LetPattern(pattern, value, _) = body.kind.as_case::<LetPattern>()?;
-    // A pattern with a `_` or a nested pattern in it is a `ByPattern`; one of plain names a `ByCase`.
-    let (named, rewritten) = match (pattern) {
-        ByCase(named, names) => (named, `{named}({names.join(sep=", ")})`),
-        ByPattern(inner) => (inner.pattern_case()?, inner.show_pat()),
-        _ => {
-            return None;
-        },
-    };
-    if (named != case_name || !value.is_name(name)) { return None; };
-    let Uses { mentions, field_reads, shadowed } = body.uses_of(name);
-    if (shadowed || field_reads != 0 || mentions != 1) { return None; };
+    let (named, rewritten, at) = body.case_opening(name)?;
+    if (named != case_name) { return None; };
     let (new, old) = if (is_receiver) {
         (`{name}: {rewritten}`, `{name}: {case_name}`)
     } else {
@@ -729,8 +765,26 @@ fn case_opening_hit(self: Param, name: str, body: Expr, is_receiver: bool) -> Li
     };
     Some(lint_message(
         `parameter "{name}" is only destructured by a \`let\` — destructure it in the signature instead: "{new}" in place of "{old}"`,
-        span=value.span,
+        span=at,
     ))
+}
+
+# The case, the pattern written for it and where its value is, of the `let Case(..) = name;` that
+# opens `self`, when `name` is used nowhere else. A pattern with a `_` or a nested pattern in it is
+# a `ByPattern`; one of plain names a `ByCase`.
+fn case_opening(self: Expr, name: str) -> (str, str, Span)? {
+    let LetPattern(pattern, value, _) = self.kind.as_case::<LetPattern>()?;
+    let (named, rewritten) = match (pattern) {
+        ByCase(named, names) => (named, `{named}({names.join(sep=", ")})`),
+        ByPattern(inner) => (inner.pattern_case()?, inner.show_pat()),
+        _ => {
+            return None;
+        },
+    };
+    if (!value.is_name(name)) { return None; };
+    let Uses { mentions, field_reads, shadowed } = self.uses_of(name);
+    if (shadowed || field_reads != 0 || mentions != 1) { return None; };
+    Some((named, rewritten, value.span))
 }
 
 # The case a pattern is of, when it is one.
@@ -779,6 +833,14 @@ fn lambda_hit(self: LambdaParam, body: Expr, reads: Read[]) -> LintHit? {
     let written = match (self.ty) {
         Some(Named(struct_name)) => Some(struct_name),
         _ => None,
+    };
+
+    // A `let` of a case opening the body moves into the parameter list as it is written. The
+    // pattern names the case, so the parameter needs no type for it; one that is written agrees.
+    if (let Some((named, rewritten, at)) = body.case_opening(name)) {
+        if (written.is_none_or(|struct_name| struct_name == named)) {
+            return Some(lint_message(lambda_case_opening_message(name, rewritten), span=at));
+        };
     };
     let taken = body.destructured(name, reads, None, written)?;
 
@@ -977,6 +1039,11 @@ fn lambda_message(name: str, ty: str, fields: str[]) -> str {
 # What is said of a lambda's parameter `name` that a `let` opening the body destructures.
 fn lambda_opening_message(name: str, ty: str, fields: str[]) -> str {
     `"{name}" is only destructured by a \`let\` — destructure it in the lambda instead: "|{ty} \{ {fields.join(sep=", ")} \}| .."`
+}
+
+# What is said of a lambda's parameter `name` that a `let` of a case opening the body destructures.
+fn lambda_case_opening_message(name: str, rewritten: str) -> str {
+    `"{name}" is only destructured by a \`let\` — destructure it in the lambda instead: "|{rewritten}| .."`
 }
 
 # What is said of the slot `name`, whose pattern would read `rewritten`.

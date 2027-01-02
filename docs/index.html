@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">322 files, 3165 items.</p>
+      <p class="summary">322 files, 3168 items.</p>
 
       <section class="guide">
         <h2>Guide</h2>
@@ -2451,6 +2451,8 @@
           <p class="file-summary">What the lints that ask for a block's braces to go share: whether a body written between braces holds nothing but its value.</p>
 
 
+          <span class="private-count"><a href="crates-aipl-codegen-src-lint-block_value.html#private">1 private</a></span>
+
 
           <ul class="items">
 
@@ -2730,7 +2732,7 @@
           <p class="file-summary">The <code>destructure</code> lint: a name that a pattern could destructure, because the value itself is never used — only its fields are. Four places bind such a name, and the argument is the same for each:</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-lint-destructure.html#private">29 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-lint-destructure.html#private">31 private</a></span>
 
 
           <ul class="items">
@@ -3082,18 +3084,18 @@
         </li>
 
         <li>
-          <a class="file" href="crates-aipl-codegen-src-lint-lambda_block_construct.html">crates/aipl-codegen/src/lint/lambda_block_construct.aipl</a>
+          <a class="file" href="crates-aipl-codegen-src-lint-lambda_block_value.html">crates/aipl-codegen/src/lint/lambda_block_value.aipl</a>
 
-          <p class="file-summary">The <code>lambda_block_construct</code> lint: <code>|x| { P { .. } }</code> — a lambda whose block holds nothing but a struct literal. A lambda's body is any expression and a struct literal is one, so <code>|x| P { .. }</code> is the same lambda without a level of nesting. (A function's body shorthand is a different thing: it drops the type name, which a lambda has no declared return type to supply.)</p>
+          <p class="file-summary">The <code>lambda_block_value</code> lint: <code>|x| { expr }</code> — a lambda whose block holds nothing but its value. A lambda's body is any expression, so <code>|x| expr</code> is the same lambda without a level of nesting. (A function's body is different: its braces are the function's own, and a struct literal there drops the type name.)</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-lint-lambda_block_construct.html#private">2 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-lint-lambda_block_value.html#private">2 private</a></span>
 
 
           <ul class="items">
 
             <li>
-              <a href="crates-aipl-codegen-src-lint-lambda_block_construct.html#item-lambda_block_construct"><code>lambda_block_construct</code></a>
+              <a href="crates-aipl-codegen-src-lint-lambda_block_value.html#item-lambda_block_value"><code>lambda_block_value</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

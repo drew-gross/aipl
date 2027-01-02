@@ -34,26 +34,26 @@ test({
     } {
         // Both fresh, first longer: the first buffer is reused, its surplus
         // elements dropped, and the second input freed.
-        show("a longer", zip([1, 2, 3, 4], [10, 20], with=|x, y| { x + y }));
+        show("a longer", zip([1, 2, 3, 4], [10, 20], with=|x, y| x + y));
         // Both fresh, second longer: the second buffer is reused.
-        show("b longer", zip([1, 2], [10, 20, 30, 40], with=|x, y| { x + y }));
+        show("b longer", zip([1, 2], [10, 20, 30, 40], with=|x, y| x + y));
         let b = [5, 5, 5];
 
         // Only the first input is fresh: its buffer is reused even when it's the
         // shorter side (the borrowed one is only indexed).
-        show("a fresh", zip([1, 2], b, with=|x, y| { x + y }));
+        show("a fresh", zip([1, 2], b, with=|x, y| x + y));
         // Only the second input is fresh: reused, truncated from 4 to len(b).
-        show("b fresh", zip(b, [100, 200, 300, 400], with=|x, y| { x + y }));
+        show("b fresh", zip(b, [100, 200, 300, 400], with=|x, y| x + y));
         // A call result is as fresh as a literal.
-        show("call result", zip(b.map(|x| x + 1), [10, 10, 10], with=|x, y| { x + y }));
+        show("call result", zip(b.map(|x| x + 1), [10, 10, 10], with=|x, y| x + y));
 
         // The result type may differ from the reused element type (each slot's
         // element drop-fn is patched as it's overwritten): i64 slots, str results.
-        show_strs("strs", zip([1, 2, 3], [4, 5, 6], with=|x, y| { to_str(x + y) }));
+        show_strs("strs", zip([1, 2, 3], [4, 5, 6], with=|x, y| to_str(x + y)));
 
         // Heap elements: the overwritten slots and the dropped tail ("c") are
         // released exactly once.
-        show_strs("concat", zip(["a", "b", "c"], ["x", "y"], with=|s, t| { `{s}{t}` }));
+        show_strs("concat", zip(["a", "b", "c"], ["x", "y"], with=|s, t| `{s}{t}`));
     };
     assert(out == """
         a longer

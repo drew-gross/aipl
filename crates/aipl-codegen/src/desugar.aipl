@@ -250,7 +250,7 @@ fn desugared_function(self: Function) -> Function {
         sig: Signature { ..self.sig, params: plain },
         body: self.sig.params
             .ordered()
-            .fold(self.body, |result, p| { bind_one_param(p, result) }, direction=Right)
+            .fold(self.body, |result, p| bind_one_param(p, result), direction=Right)
             .lowered_expr(),
     }
 }
@@ -399,15 +399,13 @@ fn binders_lifted<X: cases without (Lambda, Match, IfLet, Let)>(
             }),
             params.fold(
                 body,
-                |result: Expr, LambdaParam { binding, span, written }| {
-                    bind_param_pattern(
-                        binding.name_at(span),
-                        binding,
-                        span,
-                        result,
-                        written.value_or(WrittenNames {}),
-                    )
-                },
+                |result: Expr, LambdaParam { binding, span, written }| bind_param_pattern(
+                    binding.name_at(span),
+                    binding,
+                    span,
+                    result,
+                    written.value_or(WrittenNames {}),
+                ),
                 direction=Right,
             ),
             captures=captures,
@@ -700,8 +698,7 @@ fn projected<X: cases without Call>(
     span: Span,
     name_span: Span,
 ) -> ExprKind without X without Projection {
-    self.refine::<Projection>(|projection| {
-        let Projection(receiver, name, args, type_args, _, kwargs) = projection;
+    self.refine::<Projection>(|Projection(receiver, name, args, type_args, _, kwargs)| {
         let element_name = `__map${span.start}_{span.end}`;
         let element = LambdaParam { binding: Name(element_name), ty: None, span };
         let used = UnresolvedName(element_name).at(name_span);
@@ -767,8 +764,7 @@ fn indexed_assigned<X: cases without (Let, IfLet)>(
     self: ExprKind without X,
     span: Span,
 ) -> ExprKind without X without IndexedAssign {
-    self.refine::<IndexedAssign>(|written| {
-        let IndexedAssign(target, indexes, value, handler) = written;
+    self.refine::<IndexedAssign>(|IndexedAssign(target, indexes, value, handler)| {
         let names = indexes.range().map(|i| `__iset{i}${span.start}`);
         let reads = indexes.zip(
             names,
@@ -851,10 +847,10 @@ fn is_plain_index(self: Expr) -> bool {
 fn grid_indexed<X: cases without Call>(
     self: ExprKind without X,
 ) -> ExprKind without X without GridIndex {
-    self.refine::<GridIndex>(|written| {
-        let GridIndex(receiver, row, column) = written;
-        Call(Builtin(GridGet), [receiver, row, column])
-    })
+    self.refine::<GridIndex>(|GridIndex(receiver, row, column)| Call(
+        Builtin(GridGet),
+        [receiver, row, column],
+    ))
 }.test({
     // A grid index is the `grid_get` call of the grid and its two positions.
     assert(
@@ -873,16 +869,13 @@ fn matched<X: cases without Match>(
     self: ExprKind without X,
     span: Span,
 ) -> ExprKind without X without Matches {
-    self.refine::<Matches>(|test| {
-        let Matches(scrutinee, arms) = test;
-        Match(
-            scrutinee,
-            [
-                ..arms.map(|arm| MatchArm { ..arm, body: Bool(true).at(arm.span) }),
-                MatchArm { pattern: Wildcard, body: Bool(false).at(span), span },
-            ],
-        )
-    })
+    self.refine::<Matches>(|Matches(scrutinee, arms)| Match(
+        scrutinee,
+        [
+            ..arms.map(|arm| MatchArm { ..arm, body: Bool(true).at(arm.span) }),
+            MatchArm { pattern: Wildcard, body: Bool(false).at(span), span },
+        ],
+    ))
 }.test({
     // `matches` is the `match` of its alternatives, each `true`, and a `_ => false` after them.
     assert(
@@ -909,8 +902,7 @@ fn let_patterned<X: cases without Let>(
     self: ExprKind without X,
     written: WrittenNames,
 ) -> ExprKind without X without LetPattern {
-    self.refine::<LetPattern>(|written_let| {
-        let LetPattern(binding, value, body) = written_let;
+    self.refine::<LetPattern>(|LetPattern(binding, value, body)| {
         let span = value.span;
         match (binding) {
             Name(name) => Let(name, value, body),
@@ -1015,8 +1007,7 @@ fn for_patterned<X: cases without For>(
     self: ExprKind without X,
     written: WrittenNames,
 ) -> ExprKind without X without ForPattern {
-    self.refine::<ForPattern>(|written_for| {
-        let ForPattern(binding, iterable, body, index) = written_for;
+    self.refine::<ForPattern>(|ForPattern(binding, iterable, body, index)| {
         let span = iterable.span;
         match (binding) {
             // A plain name is the loop variable itself, and so is an alias's.
@@ -1071,8 +1062,7 @@ fn let_else_matched<X: cases without (Match, Seq)>(
     self: ExprKind without X,
     span: Span,
 ) -> ExprKind without X without LetElse {
-    self.refine::<LetElse>(|written_let| {
-        let LetElse(arm, value, otherwise) = written_let;
+    self.refine::<LetElse>(|LetElse(arm, value, otherwise)| {
         let end = arm.body.tail_marker();
         if (end.kind == Unit || (end.kind == Num(0) && end.span == 0..0)) {
             let rest = MatchArm { ..arm, body: arm.body.unit_tail() };
@@ -1110,14 +1100,11 @@ fn provider_shimmed<X: cases without Shim>(
     self: ExprKind without X,
     head: Span,
 ) -> ExprKind without X without ProviderShim {
-    self.refine::<ProviderShim>(|written_shim| {
-        let ProviderShim(provider, args, body) = written_shim;
-        Shim(
-            "random",
-            [("random_u64", "__random_next")],
-            Seq(random_seeding(provider, args, head), body).at(body.span),
-        )
-    })
+    self.refine::<ProviderShim>(|ProviderShim(provider, args, body)| Shim(
+        "random",
+        [("random_u64", "__random_next")],
+        Seq(random_seeding(provider, args, head), body).at(body.span),
+    ))
 }.test({
     // The shim of the runtime's generator, seeded before the body runs: from the integer given,
     // from the clock, or from what a provider holds.
@@ -1148,13 +1135,10 @@ fn range_spanned<X: cases without Construct>(
     self: ExprKind without X,
     span: Span,
 ) -> ExprKind without X without Range {
-    self.refine::<Range>(|bounds| {
-        let Range(start, end) = bounds;
-        Construct(
-            "__builtin_Span",
-            span_fields(start.value_or(Num(0).at(span)), end.value_or(open_end(span))),
-        )
-    })
+    self.refine::<Range>(|Range(start, end)| Construct(
+        "__builtin_Span",
+        span_fields(start.value_or(Num(0).at(span)), end.value_or(open_end(span))),
+    ))
 }.test({
     // A range is the `Span` construct of its bounds, and a bound it leaves out is the edge.
     assert(
@@ -1194,8 +1178,7 @@ fn templated<X: cases without (Call, Str)>(
     self: ExprKind without X,
     span: Span,
 ) -> ExprKind without X without Template {
-    self.refine::<Template>(|written| {
-        let Template(texts, values) = written;
+    self.refine::<Template>(|Template(texts, values)| {
         let last = texts[values.len()].value_or("");
         let pieces = [
             ..texts

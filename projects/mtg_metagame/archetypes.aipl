@@ -309,9 +309,7 @@ fn decode_identifier(self: Json) -> Identifier!str {
 fn string_list(self: Json, key: str) -> str[]!str {
     self
         .list_field(key)?
-        .try_map(|item| {
-            item.scalar_text().value_or_err(`"{key}" holds something that is not text`)
-        })
+        .try_map(|item| item.scalar_text().value_or_err(`"{key}" holds something that is not text`))
 }.test({
     let json = parse("""{"names":["a","b"],"mixed":["a",null],"n":3}""")?;
     assert(json.string_list("names") == Ok(["a", "b"]));

@@ -41,10 +41,10 @@ pub fn zip<T: any, U: any, V: any>(
 
     // `with` combines each pair: a lambda or a named function.
     assert([1, 2, 3].zip([10, 20, 30], with=add) == [11, 22, 33]);
-    assert([1, 2, 3].zip([10, 20, 30], with=|x, y| { x * y + y }) == [20, 60, 120]);
+    assert([1, 2, 3].zip([10, 20, 30], with=|x, y| x * y + y) == [20, 60, 120]);
     assert([1, 2, 3].zip([10, 20, 30], with=tagged) == [1011, 1022, 1033]);
     assert([1, 2, 3, 4].zip([100, 200], with=add) == [101, 202]);
-    assert([1, 2].zip(["x", "y"], with=|n, text| { `{n}{text}` }) == ["1x", "2y"]);
+    assert([1, 2].zip(["x", "y"], with=|n, text| `{n}{text}`) == ["1x", "2y"]);
 })
 
 fn add(x: i64, y: i64) -> i64 { x + y }

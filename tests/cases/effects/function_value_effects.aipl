@@ -50,7 +50,7 @@ fn main() !prints {
     print(`{call_it(named(true), 3)}`);
     print(`{call_it(named(false), 4)}`);
     print(`{apply(double, 5)}`);
-    print(`{apply(|x| { x + 100 }, 6)}`);
+    print(`{apply(|x| x + 100, 6)}`);
     print(`{inferred(7)}`);
 }
 --- stdout ---

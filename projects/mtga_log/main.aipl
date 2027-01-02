@@ -184,14 +184,12 @@ fn row(Match { time, opponent, games, result, openings, id }) -> str[] {
 # in `names` (a card it does not know is its number).
 fn opening_hands(self: Match[], names: #{u64: str}) -> str {
     self
-        .map(|Match { time, opponent, openings }| {
-            [
-                `{time} vs {opponent.value_or("?")}`,
-                ..openings.map(|Opening { game, cards }| {
-                    `  Game {game}: {cards.map(|card| names.get(card).value_or(`#{card}`)).sort().join(sep=", ")}`
-                }),
-            ].join(sep="\n")
-        })
+        .map(|Match { time, opponent, openings }| [
+            `{time} vs {opponent.value_or("?")}`,
+            ..openings.map(
+                |Opening { game, cards }| `  Game {game}: {cards.map(|card| names.get(card).value_or(`#{card}`)).sort().join(sep=", ")}`,
+            ),
+        ].join(sep="\n"))
         .join(sep="\n")
 }.test({
     let played = Match {

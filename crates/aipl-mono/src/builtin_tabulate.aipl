@@ -24,7 +24,7 @@ fn rule(
     # What the line is made of.
     fill: str,
 ) -> str {
-    widths.map(|w| { fill.repeat(w + 2) }).join(sep="+", leading_sep=true, trailing_sep=true)
+    widths.map(|w| fill.repeat(w + 2)).join(sep="+", leading_sep=true, trailing_sep=true)
 }.test({
     assert(rule([1, 3], "-") == "+---+-----+");
     assert(rule([2], "=") == "+====+");
@@ -38,7 +38,7 @@ pub struct Column { header: str, side: Direction = Right }
 # there are `(width, side)` pairs is cut off at the last pair.
 fn cells_line(self: str[], layout: (u64, Direction)[]) -> str {
     self
-        .zip(layout, with=|text, (width, side)| { ` {text.pad(width, dir=side)} ` })
+        .zip(layout, with=|text, (width, side)| ` {text.pad(width, dir=side)} `)
         .join(sep="|", leading_sep=true, trailing_sep=true)
 }.test({
     let layout = [(3, Right), (2, Left)];
@@ -71,9 +71,9 @@ pub fn tabulate(self: str[][], columns: Column[]) -> str {
     // A column is as wide as its widest cell, its header included.
     let widths = cells.fold(
         headers$len(),
-        |widths, row| { widths.zip(row, with=|width, cell| { max(width, cell.len()) }) },
+        |widths, row| widths.zip(row, with=|width, cell| max(width, cell.len())),
     );
-    let layout = widths.zip(columns, with=|width, column| { (width, column.side) });
+    let layout = widths.zip(columns, with=|width, column| (width, column.side));
     [
         rule(widths, "-"),
         headers.cells_line(layout),
@@ -133,8 +133,8 @@ pub fn tabulate(self: str[][], columns: Column[]) -> str {
         ["klm", "9", "2%"],
         ["n", "11", "4%"],
     ];
-    let two = measure("two rows", few, |rows| { rows.tabulate(columns) });
-    let eight = measure("eight rows", many, |rows| { rows.tabulate(columns) });
+    let two = measure("two rows", few, |rows| rows.tabulate(columns));
+    let eight = measure("eight rows", many, |rows| rows.tabulate(columns));
 
     // Allocations are exact: the headers, widths, layout, the three rules, the header line and the joined text are the fixed
     // part, and each row adds its padded copy and its line, so a temporary array optimized away shows up here.

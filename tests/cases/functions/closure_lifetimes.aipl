@@ -20,14 +20,14 @@ fn fire(self: Node, model: i64[]) -> i64[] {
 fn appender(label: str, extra: i64[]) -> Node {
     let doubled = [..extra, ..extra];
     let text = `{label}!`;
-    Button(text, |xs| { [..xs, ..doubled] })
+    Button(text, |xs| [..xs, ..doubled])
 }
 
 # A closure over a copy of a value that is changed afterwards sees the value as it was.
 fn snapshot() -> Node {
     mut extra = [1, 2];
     let kept = extra;
-    let node = Button("snapshot", |xs| { [..xs, ..kept] });
+    let node = Button("snapshot", |xs| [..xs, ..kept]);
     set extra.push(3);
     set extra.push(4);
     node

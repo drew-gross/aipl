@@ -35,5 +35,5 @@ test({
         if (c == 'l') { set walked++; };
     }
     assert(walked == 1);
-    assert(letters.map_to_dict(|c| { (c, 1) }).len() == 4);
+    assert(letters.map_to_dict(|c| (c, 1)).len() == 4);
 })

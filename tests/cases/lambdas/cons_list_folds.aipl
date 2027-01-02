@@ -10,7 +10,7 @@ import { fold, opt_fold } from lists;
 
 variant List = Cons(i64, List) | Nil
 
-fn to_list(xs: i64[]) -> List { xs.fold(Nil, |rest, x| { Cons(x, rest) }, direction=Right) }.test({
+fn to_list(xs: i64[]) -> List { xs.fold(Nil, |rest, x| Cons(x, rest), direction=Right) }.test({
     assert(to_list([1, 2, 3]) == Cons(1, Cons(2, Cons(3, Nil))));
     assert(to_list([]) == Nil);
     assert(to_list([1, 2]) != Cons(2, Cons(1, Nil)));
@@ -18,11 +18,7 @@ fn to_list(xs: i64[]) -> List { xs.fold(Nil, |rest, x| { Cons(x, rest) }, direct
 
 // The same list, but a zero is not accepted anywhere in it.
 fn to_nonzero_list(xs: i64[]) -> List? {
-    xs.opt_fold(
-        Nil,
-        |rest, x| { if (x == 0) { None } else { Some(Cons(x, rest)) } },
-        direction=Right,
-    )
+    xs.opt_fold(Nil, |rest, x| if (x == 0) { None } else { Some(Cons(x, rest)) }, direction=Right)
 }.test({
     assert(to_nonzero_list([1, 2, 3])? == Cons(1, Cons(2, Cons(3, Nil))));
     assert(to_nonzero_list([])? == Nil); // empty folds to `Some(init)`
