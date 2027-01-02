@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/spreads.aipl</code></h1>
 
-      <div class="module-doc"><p>The <code>..</code> spreads of array, set and struct literals, written out as the code they stand for, so that nothing after the load ever sees a <code>Spread</code>:</p><ul><li><code>[..a, x, ..b]</code> is a block that builds the array in one pre-sized allocation;</li><li><code>#{..a, x}</code> is the set of its plain elements with each spread unioned in, left to right;</li><li><code>T { ..base, a: 1 }</code> is the struct literal with every field it does not give read off <code>base</code>.</li></ul><p><code>spreads_desugared</code> writes out every one, or refuses with the first problem it finds: a struct literal that is not a well-formed spread (two spreads, or a spread that is not first) is refused, and <code>spread_problems</code> says what is wrong with each, for the loader to report in the file that holds it.</p><p>The bindings these make (<code>__spread$3$0$1</code>, <code>__spread_base$2$0</code>) are named for where their literal stands in the program: the item it is in, then the slot of the item, then the child indices down to it. Every literal stands somewhere else, so no two bindings anywhere share a name, and a name depends on nothing but its own position.</p></div>
+      <div class="module-doc"><p>The <code>..</code> spreads of array, set and struct literals, written out as the code they stand for, so that nothing after the load ever sees a <code>Spread</code>:</p><ul><li><code>[..a, x, ..b]</code> is a block that builds the array in one pre-sized allocation;</li><li><code>#{..a, x}</code> is the set of its plain elements with each spread unioned in, left to right;</li><li><code>T { ..base, a: 1 }</code> is the struct literal with every field it does not give read off <code>base</code>.</li></ul><p><code>spreads_desugared</code> writes out every one. A struct literal that is not a well-formed spread (two spreads, a spread that is not first, an undeclared struct) becomes an <code>Invalid</code>, which <code>invalids_refused</code> reports.</p><p>The bindings these make (<code>__spread$3$0$1</code>, <code>__spread_base$2$0</code>) are named for where their literal stands in the program: the item it is in, then the slot of the item, then the child indices down to it. Every literal stands somewhere else, so no two bindings anywhere share a name, and a name depends on nothing but its own position.</p></div>
 
 
 
@@ -37,59 +37,12 @@
 
 
 
-        <section class="item" id="item-SpreadProblem">
-          <h3>
-            <a class="anchor" href="#item-SpreadProblem">SpreadProblem</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct SpreadProblem</code></pre>
-
-          <div class="doc"><p>What is wrong with a struct literal's <code>..</code> spread, and where it is written.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-spread_problem">
-          <h3>
-            <a class="anchor" href="#item-spread_problem">spread_problem</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn spread_problem(self: Expr&#60;Construct&#62;) -&#62; SpreadProblem?</code></pre>
-
-          <div class="doc"><p>What is wrong with <code>self</code>, a struct literal, when <code>struct_spread_opened</code> has to leave a <code>..</code> spread in it as written: several spreads, or a spread that is not first. A literal with no spread, or with one of the well-formed kind, has no problem.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-spread_problems">
-          <h3>
-            <a class="anchor" href="#item-spread_problems">spread_problems</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn spread_problems(self: DeclaredItem) -&#62; SpreadProblem[]</code></pre>
-
-          <div class="doc"><p>The problems of every literal under <code>self</code>'s roots, in the order they are written.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-spreads_desugared">
           <h3>
             <a class="anchor" href="#item-spreads_desugared">spreads_desugared</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn spreads_desugared(
-    self: DeclaredItem[],
-) -&#62; DeclaredItem[]!SpreadProblem</code></pre>
+          <pre class="signature"><code>pub fn spreads_desugared(self: DeclaredItem[]) -&#62; DeclaredItem[]</code></pre>
 
           <div class="doc"><p><code>items</code> with every spread in them written out. An item stands at its index among them, and what it holds at a slot of it: a function's defaults in order and then its body, a struct's fields, a variant's cases and then their payload slots.</p></div>
 
@@ -354,7 +307,7 @@
     at: Position,
 ) -&#62; Expr?</code></pre>
 
-          <div class="doc"><p><code>self</code>, a struct literal with a <code>..base</code> spread, with the fields the spread stands for: every field of the struct the literal does not give is read off <code>base</code>. So with <code>struct T { a: i64, b: i64, c: i64 }</code>,</p><p><code>T { ..base, a: 1 }  =&gt;  T { a: 1, b: base.b, c: base.c }</code></p><p><strong>The operand is evaluated once.</strong> It is always bound, because the expansion mentions it once per field: <code>T { ..f() }</code> must not call <code>f</code> three times. The binding also carries the type annotation that makes the spread same-type: a spread copies fields from another value of <em>this</em> struct, so <code>FmtError { ..e }</code> where <code>e</code> is a <code>LexError</code> is rejected even though the fields line up. Two structs that merely coincide in shape are not interchangeable, and a spread that crossed between them would silently change meaning the moment either one gained or renamed a field. A generic target can't be annotated, since <code>Box</code> names a template and not a type, so those are bound without one; their field types are still checked against the instance.</p><p>Fields come in definition order, explicit fields winning over the spread. A field the struct does not declare is left in place for the checker to reject, so the diagnostic for a typo'd field name is the usual one.</p><p>A literal that is not a well-formed spread (see <code>spread_problem</code>) is returned as it is.</p></div>
+          <div class="doc"><p><code>self</code>, a struct literal with a <code>..base</code> spread, with the fields the spread stands for: every field of the struct the literal does not give is read off <code>base</code>. So with <code>struct T { a: i64, b: i64, c: i64 }</code>,</p><p><code>T { ..base, a: 1 }  =&gt;  T { a: 1, b: base.b, c: base.c }</code></p><p><strong>The operand is evaluated once.</strong> It is always bound, because the expansion mentions it once per field: <code>T { ..f() }</code> must not call <code>f</code> three times. The binding also carries the type annotation that makes the spread same-type: a spread copies fields from another value of <em>this</em> struct, so <code>FmtError { ..e }</code> where <code>e</code> is a <code>LexError</code> is rejected even though the fields line up. Two structs that merely coincide in shape are not interchangeable, and a spread that crossed between them would silently change meaning the moment either one gained or renamed a field. A generic target can't be annotated, since <code>Box</code> names a template and not a type, so those are bound without one; their field types are still checked against the instance.</p><p>Fields come in definition order, explicit fields winning over the spread. A field the struct does not declare is left in place for the checker to reject, so the diagnostic for a typo'd field name is the usual one.</p><p>A literal that cannot be opened, whatever the reason, is replaced by an <code>Invalid</code> saying why.</p></div>
 
 
 

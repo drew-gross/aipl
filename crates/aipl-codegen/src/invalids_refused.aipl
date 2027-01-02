@@ -40,9 +40,7 @@ pub fn invalids_refused(self: DeclaredItem[]) -> DeclaredItem[]!InvalidFault[] {
         let Ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
             return [("does not parse", "")];
         };
-        let Ok(items) = program.items.reject_arms::<Import>().spreads_desugared() else {
-            return [("refused", "")];
-        };
+        let items = program.items.reject_arms::<Import>().spreads_desugared();
         match (items.invalids_refused()) {
             Ok(_) => [],
             Err(faults) => faults.map(|InvalidFault { message, owner }| (message, owner)),
@@ -50,6 +48,16 @@ pub fn invalids_refused(self: DeclaredItem[]) -> DeclaredItem[]!InvalidFault[] {
     }
     // A program with nothing to refuse comes back as it was.
     assert(refused("fn f(p: i64) -> i64 { p }").is_empty());
+    // A spread that cannot be opened is named in the function that wrote it.
+    assert(refused("struct T { a: i64 } fn f(t: T) -> T { T { ..t, ..t } }") == [
+        (`a struct literal takes at most one ".." spread`, "f"),
+    ]);
+    assert(refused("struct T { a: i64 } fn f(t: T) -> T { T { a: 1, ..t } }") == [
+        (
+            `a ".." spread must come first in a struct literal, before the fields that override it`,
+            "f",
+        ),
+    ]);
     // A spread into a struct that is not declared is named once, in the function that wrote it.
     assert(refused("fn f(p: i64) -> i64 { Q { ..p, a: 1 } }") == [(`unknown struct "Q"`, "f")]);
     assert(refused("fn f(p: i64) -> i64 { let a = Q { ..p }; let b = R { ..p }; a }") == [

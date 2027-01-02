@@ -66,7 +66,7 @@ import {
 } from "./program_sources.aipl";
 import { Expanded, RefinementFault, expand_refinements } from "./refinements.aipl";
 import { separated_alternatives } from "./separate_alternatives.aipl";
-import { SpreadProblem, spread_problems, spreads_desugared } from "./spreads.aipl";
+import { spreads_desugared } from "./spreads.aipl";
 import { tuples_lowered } from "./tuple_structs.aipl";
 import {
     collect_arms,
@@ -77,7 +77,6 @@ import {
     filter,
     find_if,
     is_empty,
-    is_nonempty,
     join,
     len,
     map,
@@ -609,12 +608,8 @@ pub fn load_expanded_program(
     };
 })
 
-# A `..` spread that cannot be written out, in the file whose literal it is.
-struct SpreadFault { problem: SpreadProblem, path: str, source: str }
-
 # What stopped a desugaring that reads the whole program, before it is told as a problem in a file.
 variant ProgramFault =
-    | SpreadsRefused(SpreadFault[])
     | InvalidsRefused(InvalidFault[])
     | KeywordsRefused(Refusal)
     | GenericsRefused(GenericFault)
@@ -623,11 +618,6 @@ variant ProgramFault =
 # `self` as the problems it is, each in the file it belongs to.
 fn program_diagnosed_in(self: ProgramFault, files: LoadedFile[]) -> Diagnostic[] {
     match (self) {
-        SpreadsRefused(faults) => faults.map(|SpreadFault { problem, path, source }| Diagnostic {
-            message: problem.message,
-            span: Some(problem.span),
-            file: Some(file_source(path, source)),
-        }),
         InvalidsRefused(faults) => faults.map(|InvalidFault { message, owner, span }| problem_diagnosed_in(
             message,
             owner,
@@ -656,25 +646,7 @@ fn program_desugared(
     files: LoadedFile[],
     signatures: str?,
 ) -> ProgramDesugared!ProgramFault {
-    // A struct literal's `..` spread that `spreads_desugared` cannot write out is a problem in the
-    // file whose literal it is.
-    let spread_faults = files
-        .map(
-            |LoadedFile { rewritten, path, source }| rewritten
-                $spread_problems()
-                .join()
-                .map(|problem| SpreadFault { problem, path, source }),
-        )
-        .join();
-    if (spread_faults.is_nonempty()) { return Err(SpreadsRefused(spread_faults)); };
-
-    // Every file's own were refused above, so what this could refuse is a literal in an item no
-    // file holds, which has no file to name.
-    let desugared = self
-        .filled_type_defaults()
-        $separated_alternatives()
-        .spreads_desugared()
-        .map_err(|problem| SpreadsRefused([SpreadFault { problem, path: "", source: "" }]))?;
+    let desugared = self.filled_type_defaults()$separated_alternatives().spreads_desugared();
     // The keyword arguments of every call made positional, when the builtins' signatures are given.
     mut keyword_uses: FunctionUse[] = [];
     mut program_items = desugared;

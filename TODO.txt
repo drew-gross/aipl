@@ -112,7 +112,8 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
-  fold spread_problems into the desugaring
+  continue_dropped should use Invalid
+  array_spread &co should not be conditioned on a spread existing and then match in spread_written should get simpler
   return a program with "invalid" arms to type checking, allow type checking to ignore them and report unrelated errors in addition to the lowering errors.
   is_operator_name dogfood entry appears to be unused
   turn Call's name into a variant of Written(str) | Operator(str) | Synthesized; get rid of is_operator_name (at least from fn operand()
@@ -694,6 +695,7 @@ fix:
   return fixits in more lints, give subset options for each in --fix
 
 lint:
+  in range_spanned the lint should destructure the arg
   non-pub functions only used in a single test should be defined in that test
   x$is_ok().is_true() should maybe lint to x.is_some_and(is_true) or x == some(true)
   lint to not e.g. convert lists to sets when passing to a function that accepts either
