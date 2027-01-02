@@ -293,7 +293,7 @@ fn lowered_expr(self: Expr, vars: #{str}) -> Expr {
 }
 
 # The name a declaration is reported by, and where it is written.
-fn owner_of(self: DeclaredItem) -> (str, Span) {
+pub fn owner_of(self: DeclaredItem) -> (str, Span) {
     match (self) {
         LoweredFn(function) => (function.name.text, function.name.span),
         Struct(declared) => (declared.name.text, declared.name.span),

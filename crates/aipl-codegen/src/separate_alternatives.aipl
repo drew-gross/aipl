@@ -37,6 +37,7 @@ import {
     IfLet,
     Index,
     IndexedAssign,
+    Invalid,
     Lambda,
     LambdaParam,
     Let,
@@ -191,6 +192,7 @@ fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -> ExprKind {
         | Char(..)
         | Unit
         | NoneLiteral
+        | Invalid(..)
         | Continue => kind,
         UnresolvedName(name) => UnresolvedName(sub(name, prefix, bound)),
         Ident(name, callee) => Ident(sub(name, prefix, bound), callee),

@@ -1,0 +1,17 @@
+# A `..` spread into a struct that is not declared is refused as an unknown struct, in the
+# function that wrote it, once every desugaring has run.
+
+import { print, to_str } from builtins;
+
+struct P { a: i64, b: i64 }
+
+fn subject(base: P) !prints {
+    let q = Q { ..base, a: 9 };
+    print(q.a.to_str());
+}
+--- check --compile ---
+error: unknown struct "Q"
+ --> ./tests/cases/structs/err_spread_unknown_struct.aipl:9:13
+  |
+9 |     let q = Q { ..base, a: 9 };
+  |             ^^^^^^^^^^^^^^^^^^

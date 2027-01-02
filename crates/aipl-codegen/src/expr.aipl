@@ -514,6 +514,10 @@ pub variant ExprKind =
     # `continue;`: go on to the next iteration of the innermost loop. The loops lower it where they
     # are built (`without_continues.aipl`); one that cannot be lowered is reported by a lint.
     | Continue
+    # Where a desugaring failed: `message` says why, and the node stands where the expression that
+    # could not be written out was, so the rest of the program is still whole. `invalids_refused`
+    # reports every one, once all the desugarings have run.
+    | Invalid(message: str)
     # A name a file wrote as a value, before `resolve_callees.aipl` decides what it is (a local, a
     # function of the file's, an import) and rewrites it to an `Ident` that says so.
     | UnresolvedName(name: str)
@@ -617,6 +621,7 @@ pub fn show_expr(self: Expr) -> str {
         While(cond, body) => `while ({cond.show_expr()}) {body.show_block()}`,
         Shim(effect, bindings, body) => `shim {effect} {braced(show_binds(bindings))} {body.show_block()}`,
         NoneLiteral => "None",
+        Invalid(message) => `<invalid {message.quoted()}>`,
         Match(e, arms) => `match ({e.show_expr()}) {braced(show_arms(arms))}`,
         IfLet(arm, e, f) => {
             let head = `if (let {arm.pattern.show_pat()} = {e.show_expr()}) {arm.body.show_block()}`;
@@ -1177,6 +1182,7 @@ pub fn mapped_with_key<X: cases>(
         Ident(name, callee) => Ident(name, callee),
         UnresolvedName(name) => UnresolvedName(name),
         NoneLiteral => NoneLiteral,
+        Invalid(message) => Invalid(message),
         Unit => Unit,
         Call(callee, args, name, method_style, _, type_args) => Call(
             callee,
@@ -1480,6 +1486,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
         | Ident(..)
         | UnresolvedName(..)
         | NoneLiteral
+        | Invalid(..)
         | Unit
         | Continue => [],
         Call(_, args, _, _, kwargs, ..) | UnresolvedCall(_, args, _, kwargs, ..) => [
@@ -1577,6 +1584,7 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
             | Ident(..)
             | UnresolvedName(..)
             | NoneLiteral
+            | Invalid(..)
             | Unit
             | Continue => self.kind,
             Call(callee, args, name, method_style, kwargs, type_args) => Call(

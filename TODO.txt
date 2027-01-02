@@ -112,7 +112,8 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
-  `cannot spread into "Q": no such struct` looks like it should be handled during resolution when Q is not found, it could just be a forgot-to-import error, I don't think we need a special spread-specific problem here
+  fold spread_problems into the desugaring
+  return a program with "invalid" arms to type checking, allow type checking to ignore them and report unrelated errors in addition to the lowering errors.
   is_operator_name dogfood entry appears to be unused
   turn Call's name into a variant of Written(str) | Operator(str) | Synthesized; get rid of is_operator_name (at least from fn operand()
   rename mapped<>() to refine_expr()

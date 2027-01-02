@@ -118,6 +118,26 @@
 
 
 
+        <section class="item" id="item-problem_diagnosed_in">
+          <h3>
+            <a class="anchor" href="#item-problem_diagnosed_in">problem_diagnosed_in</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn problem_diagnosed_in(
+    message: str,
+    owner: str,
+    span: Span,
+    files: LoadedFile[],
+) -&#62; Diagnostic</code></pre>
+
+          <div class="doc"><p>A problem at <code>span</code> in the declaration named <code>owner</code>, as one in the file that declaration is in.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-LoadedProgram">
           <h3>
             <a class="anchor" href="#item-LoadedProgram">LoadedProgram</a>
@@ -204,6 +224,11 @@
           <ul class="cases">
 
             <li id="item-SpreadsRefused"><code>SpreadsRefused(SpreadFault[])</code>
+
+
+            </li>
+
+            <li id="item-InvalidsRefused"><code>InvalidsRefused(InvalidFault[])</code>
 
 
             </li>

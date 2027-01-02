@@ -926,6 +926,13 @@
 
             </li>
 
+            <li id="item-Invalid"><code>Invalid(message: str)</code>
+
+              <div class="doc"><p>Where a desugaring failed: <code>message</code> says why, and the node stands where the expression that could not be written out was, so the rest of the program is still whole. <code>invalids_refused</code> reports every one, once all the desugarings have run.</p></div>
+
+
+            </li>
+
             <li id="item-UnresolvedName"><code>UnresolvedName(name: str)</code>
 
               <div class="doc"><p>A name a file wrote as a value, before <code>resolve_callees.aipl</code> decides what it is (a local, a function of the file's, an import) and rewrites it to an <code>Ident</code> that says so.</p></div>

@@ -56,6 +56,7 @@ import {
     IfLet,
     Index,
     IndexedAssign,
+    Invalid,
     KeywordArgument,
     Lambda,
     Let,
@@ -462,6 +463,7 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
             Ident(callee.value_name(name), callee)
         },
         NoneLiteral => NoneLiteral,
+        Invalid(message) => Invalid(message),
         Unit => Unit,
         Call(callee, args, name, method_style, kwargs, type_args) => Call(
             callee,

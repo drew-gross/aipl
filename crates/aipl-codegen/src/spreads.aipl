@@ -6,8 +6,8 @@
 # - `T { ..base, a: 1 }` is the struct literal with every field it does not give read off `base`.
 #
 # `spreads_desugared` writes out every one, or refuses with the first problem it finds: a struct
-# literal that is not a well-formed spread (two spreads, a spread that is not first, an undeclared
-# struct) is refused, and `spread_problems` says what is wrong with each, for the loader to report
+# literal that is not a well-formed spread (two spreads, or a spread that is not first) is
+# refused, and `spread_problems` says what is wrong with each, for the loader to report
 # in the file that holds it.
 #
 # The bindings these make (`__spread$3$0$1`, `__spread_base$2$0`) are named for where their literal
@@ -18,7 +18,6 @@
 import {
     Span,
     as_case,
-    contains_key,
     equal as ==,
     get,
     greater_than as >,
@@ -67,6 +66,7 @@ import {
     ExprKind,
     Field,
     FieldInit,
+    Invalid,
     Let,
     Num,
     SetLit,
@@ -487,8 +487,13 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, at: Position)
     let Construct(name, inits) = self.kind.as_case::<Construct>()?;
     let [head, ..given] = inits else { return None; };
     let Spread(base) = head.value.kind.as_case::<Spread>()?;
-    let Some(StructFields { names, generic }) = structs.get(name) else { return None; };
     if (inits$value$kind.count_if(is_case::<Spread>) != 1) { return None; };
+
+    // A struct that is not declared cannot be spread into: the literal is recorded as invalid,
+    // which `invalids_refused` reports once every desugaring has run.
+    let Some(StructFields { names, generic }) = structs.get(name) else {
+        return Some(Expr { ..self, kind: Invalid(`unknown struct "{name.display()}"`) });
+    };
     let binding = `{SPREAD_BASE_PREFIX}{at.rendered()}`;
     let base_ref = UnresolvedName(binding).at(head.value.span);
     let fields = [
@@ -511,12 +516,11 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, at: Position)
 pub struct SpreadProblem { message: str, span: Span }
 
 # What is wrong with `self`, a struct literal, when `struct_spread_opened` has to leave a `..`
-# spread
-# in it as written: several spreads, a spread that is not first, or a spread into a struct that is
-# not declared. A literal with no spread, or with one of the well-formed kind, has no problem.
-pub fn spread_problem(self: Expr<Construct>, structs: #{str: StructFields}) -> SpreadProblem? {
+# spread in it as written: several spreads, or a spread that is not first. A literal with no
+# spread, or with one of the well-formed kind, has no problem.
+pub fn spread_problem(self: Expr<Construct>) -> SpreadProblem? {
     let Expr { kind, span } = self;
-    let Construct(name, inits) = kind;
+    let Construct(_, inits) = kind;
     let spreads = inits.filter(|init| init.value.kind.is_case::<Spread>());
     let first = spreads.first()?;
     if (spreads.len() > 1) {
@@ -525,22 +529,19 @@ pub fn spread_problem(self: Expr<Construct>, structs: #{str: StructFields}) -> S
             span,
         });
     };
-    let message = if (inits.first()$value$kind.is_none_or(is_not_case::<Spread>)) {
-        `a ".." spread must come first in a struct literal, before the fields that override it`
-    } else if (!structs.contains_key(name)) {
-        `cannot spread into "{name.display()}": no such struct`
-    } else {
-        return None;
+    if (inits.first()$value$kind.is_none_or(is_not_case::<Spread>)) {
+        return Some(SpreadProblem {
+            message: `a ".." spread must come first in a struct literal, before the fields that override it`,
+            span: first.value.span,
+        });
     };
-    Some(SpreadProblem { message, span: first.value.span })
+    None
 }.test({
     fn problems(source: str) -> str[] {
         let Ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
             return ["does not parse"];
         };
-        let items = program.items.reject_arms::<Import>();
-        let structs = items.struct_table();
-        items$spread_problems(structs).join()$message
+        program.items.reject_arms::<Import>()$spread_problems().join()$message
     }
     // A literal with no spread, and one with a well-formed spread, have no problem.
     assert(problems("struct P { a: i64, b: i64 } fn f(p: P) -> P { P { a: 1, b: 2 } }").is_empty());
@@ -551,14 +552,13 @@ pub fn spread_problem(self: Expr<Construct>, structs: #{str: StructFields}) -> S
     assert(problems("struct P { a: i64, b: i64 } fn f(p: P) -> P { P { a: 1, ..p } }") == [
         `a ".." spread must come first in a struct literal, before the fields that override it`,
     ]);
-    assert(problems("fn f(p: i64) -> i64 { Q { ..p } }") == [
-        `cannot spread into "Q": no such struct`,
-    ]);
+    // A struct that is not declared is the checker's to report, as in any other literal.
+    assert(problems("fn f(p: i64) -> i64 { Q { ..p } }").is_empty());
 })
 
 # The problems of every literal under `self`'s roots, in the order they are written.
-pub fn spread_problems(self: DeclaredItem, structs: #{str: StructFields}) -> SpreadProblem[] {
-    self.roots()$descendants_of_kind::<Construct>().join()$spread_problem(structs).collect_some()
+pub fn spread_problems(self: DeclaredItem) -> SpreadProblem[] {
+    self.roots()$descendants_of_kind::<Construct>().join()$spread_problem().collect_some()
 }
 
 # The annotation a `let T { .. } = value;` scrutinee binding keeps. `T` pins the pattern to one
@@ -638,7 +638,7 @@ fn lowered(
 # variant's cases and then their payload slots.
 pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[]!SpreadProblem {
     let structs = self.struct_table();
-    if (let Some(problem) = self.find_map(|item| item.spread_problems(structs).first())) {
+    if (let Some(problem) = self.find_map(|item| item.spread_problems().first())) {
         return Err(problem);
     };
     Ok(self.map_with_key(|index, item| item.item_desugared(structs, Under(index, Root))))
@@ -690,6 +690,10 @@ pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[]!SpreadProblem {
     assert(written("struct T { a: i64, b: i64 } fn f(t: T) -> T { T { ..t, a: 1 } }") == [
         "struct T(a: i64, b: i64)",
         "fn f(t: T) -> T = let __spread_base$1$0: T = t; T { a: 1, b: __spread_base$1$0.b }",
+    ]);
+    // a spread into a struct that is not declared is recorded as invalid.
+    assert(written("fn f(p: i64) -> i64 { Q { ..p, a: 1 } }") == [
+        `fn f(p: i64) -> i64 = <invalid "unknown struct "Q"">`,
     ]);
     // a generic struct's destructuring binding loses its annotation.
     assert(written(

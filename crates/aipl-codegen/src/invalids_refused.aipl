@@ -1,0 +1,59 @@
+# The last of the desugarings: every `Invalid` the others left, as the problems they are.
+#
+# A desugaring that cannot write out what it was given puts an `Invalid` where the expression was
+# and goes on, so the rest of the program stays whole for whatever reads it next. Nothing may be
+# built from one, so this runs after all of them and refuses the program if any is left, naming
+# each. It returns the items as they were when there is none.
+
+import { Span, equal as == } from builtins;
+import { Expr, Invalid, descendants_of_kind } from "./expr.aipl";
+import { owner_of } from "./generic_instances.aipl";
+import { DeclaredItem, Import, roots } from "./item.aipl";
+import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import { spreads_desugared } from "./spreads.aipl";
+import { is_empty, is_nonempty, join, map, reject_arms } from lists;
+
+# A desugaring that failed: why, the declaration it was in (which is the file the problem is
+# reported in), and where the expression that could not be written out stood.
+pub struct InvalidFault { message: str, owner: str, span: Span }
+
+# `self`, an `Invalid` found in the declaration named `owner`, as the fault it stands for.
+fn fault(self: Expr<Invalid>, owner: str) -> InvalidFault {
+    let Expr { kind, span } = self;
+    let Invalid(message) = kind;
+    InvalidFault { message, owner, span }
+}
+
+# The `Invalid`s anywhere in `self`, in the order they are written.
+fn invalid_faults(self: DeclaredItem) -> InvalidFault[] {
+    let (owner, _) = self.owner_of();
+    self.roots()$descendants_of_kind::<Invalid>().join()$fault(owner)
+}
+
+# `self` if no desugaring failed in it, and every `Invalid` in it otherwise.
+pub fn invalids_refused(self: DeclaredItem[]) -> DeclaredItem[]!InvalidFault[] {
+    let faults = self$invalid_faults().join();
+    if (faults.is_nonempty()) { return Err(faults); };
+    Ok(self)
+}.test({
+    fn refused(source: str) -> (str, str)[] {
+        let Ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
+            return [("does not parse", "")];
+        };
+        let Ok(items) = program.items.reject_arms::<Import>().spreads_desugared() else {
+            return [("refused", "")];
+        };
+        match (items.invalids_refused()) {
+            Ok(_) => [],
+            Err(faults) => faults.map(|InvalidFault { message, owner }| (message, owner)),
+        }
+    }
+    // A program with nothing to refuse comes back as it was.
+    assert(refused("fn f(p: i64) -> i64 { p }").is_empty());
+    // A spread into a struct that is not declared is named once, in the function that wrote it.
+    assert(refused("fn f(p: i64) -> i64 { Q { ..p, a: 1 } }") == [(`unknown struct "Q"`, "f")]);
+    assert(refused("fn f(p: i64) -> i64 { let a = Q { ..p }; let b = R { ..p }; a }") == [
+        (`unknown struct "Q"`, "f"),
+        (`unknown struct "R"`, "f"),
+    ]);
+})

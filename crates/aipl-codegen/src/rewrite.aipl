@@ -70,6 +70,7 @@ import {
     IfLet,
     Index,
     IndexedAssign,
+    Invalid,
     KeywordArgument,
     Lambda,
     LambdaParam,
@@ -604,7 +605,14 @@ fn rewrite_expr(self: Expr, r: Resolve, locals: #{str}) -> Expr {
 
 fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
     match (kind) {
-        Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Unit | NoneLiteral => kind,
+        Num(..)
+        | FloatLit(..)
+        | Bool(..)
+        | Str(..)
+        | Char(..)
+        | Unit
+        | NoneLiteral
+        | Invalid(..) => kind,
         UnresolvedName(name) => if (locals.has(name)) {
             kind
         } else {

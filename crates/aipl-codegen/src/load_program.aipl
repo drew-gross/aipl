@@ -2,6 +2,7 @@
 # program is, with the top-level constants substituted away.
 
 import {
+    Span,
     as_case,
     contains_key,
     equal as ==,
@@ -26,6 +27,7 @@ import { Call, Expr, UnresolvedName, descendants, map_subexprs } from "./expr.ai
 import { filled_type_defaults } from "./fill_type_defaults.aipl";
 import { GenericFault, generics_lowered } from "./generic_instances.aipl";
 import { grid_literals_lowered } from "./grid_literals.aipl";
+import { InvalidFault, invalids_refused } from "./invalids_refused.aipl";
 import {
     Const,
     ConstDecl,
@@ -64,7 +66,7 @@ import {
 } from "./program_sources.aipl";
 import { Expanded, RefinementFault, expand_refinements } from "./refinements.aipl";
 import { separated_alternatives } from "./separate_alternatives.aipl";
-import { SpreadProblem, spread_problems, spreads_desugared, struct_table } from "./spreads.aipl";
+import { SpreadProblem, spread_problems, spreads_desugared } from "./spreads.aipl";
 import { tuples_lowered } from "./tuple_structs.aipl";
 import {
     collect_arms,
@@ -119,11 +121,16 @@ fn keyword_diagnosed_in(self: Refusal, files: LoadedFile[]) -> Diagnostic {
 # `self`, a generic annotation that cannot be instantiated, as a problem in the file of the
 # declaration that wrote it.
 fn generic_diagnosed_in(self: GenericFault, files: LoadedFile[]) -> Diagnostic {
+    problem_diagnosed_in(self.message, self.owner, self.span, files)
+}
+
+# A problem at `span` in the declaration named `owner`, as one in the file that declaration is in.
+fn problem_diagnosed_in(message: str, owner: str, span: Span, files: LoadedFile[]) -> Diagnostic {
     let root_id = files.find_if(|file| file.is_root)$id.value_or(0);
-    let declaring = files.find_if(|file| file.id == self.owner.mangled_file_id().value_or(root_id));
+    let declaring = files.find_if(|file| file.id == owner.mangled_file_id().value_or(root_id));
     Diagnostic {
-        message: self.message,
-        span: Some(self.span),
+        message,
+        span: Some(span),
         file: declaring.map(|LoadedFile { path, source }| file_source(path, source)),
     }
 }
@@ -608,6 +615,7 @@ struct SpreadFault { problem: SpreadProblem, path: str, source: str }
 # What stopped a desugaring that reads the whole program, before it is told as a problem in a file.
 variant ProgramFault =
     | SpreadsRefused(SpreadFault[])
+    | InvalidsRefused(InvalidFault[])
     | KeywordsRefused(Refusal)
     | GenericsRefused(GenericFault)
     | SignaturesUnparsed
@@ -620,6 +628,12 @@ fn program_diagnosed_in(self: ProgramFault, files: LoadedFile[]) -> Diagnostic[]
             span: Some(problem.span),
             file: Some(file_source(path, source)),
         }),
+        InvalidsRefused(faults) => faults.map(|InvalidFault { message, owner, span }| problem_diagnosed_in(
+            message,
+            owner,
+            span,
+            files,
+        )),
         KeywordsRefused(refusal) => [refusal.keyword_diagnosed_in(files)],
         GenericsRefused(fault) => [fault.generic_diagnosed_in(files)],
         SignaturesUnparsed => [
@@ -644,11 +658,10 @@ fn program_desugared(
 ) -> ProgramDesugared!ProgramFault {
     // A struct literal's `..` spread that `spreads_desugared` cannot write out is a problem in the
     // file whose literal it is.
-    let structs = self.struct_table();
     let spread_faults = files
         .map(
             |LoadedFile { rewritten, path, source }| rewritten
-                $spread_problems(structs)
+                $spread_problems()
                 .join()
                 .map(|problem| SpreadFault { problem, path, source }),
         )
@@ -678,7 +691,12 @@ fn program_desugared(
     };
     // Every generic struct or variant written as an annotation is its instance, a named type.
     let lowered = program_items.generics_lowered().map_err(GenericsRefused)?;
-    Ok(ProgramDesugared { items: lowered.ctor_refs_lowered().tuples_lowered(), keyword_uses })
+    let items = lowered
+        .ctor_refs_lowered()
+        .tuples_lowered()
+        .invalids_refused()
+        .map_err(InvalidsRefused)?;
+    Ok(ProgramDesugared { items, keyword_uses })
 }
 
 # The program `roots` start with its files loaded, constants substituted and refinements expanded,

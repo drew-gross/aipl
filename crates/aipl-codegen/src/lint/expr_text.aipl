@@ -66,6 +66,7 @@ import {
     IfLet,
     Index,
     IndexedAssign,
+    Invalid,
     KeywordArgument,
     Lambda,
     LambdaParam,
@@ -126,6 +127,7 @@ pub fn expr_text(self: Expr) -> str {
         Char(c) => `{c}`.escaped_quoted('\''),
         Ident(name, _) | UnresolvedName(name) => name,
         NoneLiteral => "None",
+        Invalid(..) => "<invalid>",
         Continue => "continue",
         Unit => "()",
         Call(..) => k.call_text(),
@@ -332,6 +334,7 @@ fn is_tight(self: Expr) -> bool {
         | Ident(..)
         | UnresolvedName(..)
         | NoneLiteral
+        | Invalid(..)
         | Unit
         | TypeArgs(..)
         | Field(..)

@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">321 files, 3163 items.</p>
+      <p class="summary">322 files, 3170 items.</p>
 
       <section class="guide">
         <h2>Guide</h2>
@@ -1237,7 +1237,7 @@
           <p class="file-summary">A generic struct or variant, written as an annotation (<code>fn f(b: Box&lt;i64&gt;)</code>, <code>struct S { b: Box&lt;i64&gt; }</code>, a lambda's <code>|b: Box&lt;i64&gt;|</code>), made an ordinary named type: one struct or variant per distinct instance, named by <code>generic_instance_name</code> (<code>Box$i64</code>) and declared ahead of the program's own items. A construction (<code>Box { value: 5 }</code>) carries no annotation and is resolved by the checker's inference, so this is only about what is written.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-generic_instances.html#private">23 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-generic_instances.html#private">22 private</a></span>
 
 
           <ul class="items">
@@ -1245,6 +1245,11 @@
             <li>
               <a href="crates-aipl-codegen-src-generic_instances.html#item-GenericFault"><code>GenericFault</code></a>
               <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-generic_instances.html#item-owner_of"><code>owner_of</code></a>
+              <span class="kind kind-fn">fn</span>
             </li>
 
             <li>
@@ -1736,6 +1741,31 @@
 
             <li>
               <a href="crates-aipl-codegen-src-int_fits.html#item-int_fits"><code>int_fits</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-invalids_refused.html">crates/aipl-codegen/src/invalids_refused.aipl</a>
+
+          <p class="file-summary">The last of the desugarings: every <code>Invalid</code> the others left, as the problems they are.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-invalids_refused.html#private">2 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-invalids_refused.html#item-InvalidFault"><code>InvalidFault</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-invalids_refused.html#item-invalids_refused"><code>invalids_refused</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -4647,7 +4677,7 @@
           <p class="file-summary">A program loaded: every file <code>load_files</code> reads, and their items put together into the one list a program is, with the top-level constants substituted away.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-load_program.html#private">21 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-load_program.html#private">22 private</a></span>
 
 
           <ul class="items">

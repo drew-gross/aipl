@@ -35,6 +35,7 @@ import {
     IfLet,
     Index,
     IndexedAssign,
+    Invalid,
     Lambda,
     Let,
     LetElse,
@@ -699,6 +700,7 @@ pub fn own_names(self: Expr) -> #{str} {
         | Str(..)
         | Char(..)
         | NoneLiteral
+        | Invalid(..)
         | Unit
         | Continue
         | If(..)
