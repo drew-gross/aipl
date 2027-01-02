@@ -5,9 +5,10 @@
 # - `#{..a, x}` is the set of its plain elements with each spread unioned in, left to right;
 # - `T { ..base, a: 1 }` is the struct literal with every field it does not give read off `base`.
 #
-# `spreads_desugared` writes out every one it can. A struct literal that is not a well-formed
-# spread (two spreads, a spread that is not first, an undeclared struct) is left as it is, and
-# `spread_problems` says what is wrong with it, for the loader to report.
+# `spreads_desugared` writes out every one, or refuses with the first problem it finds: a struct
+# literal that is not a well-formed spread (two spreads, a spread that is not first, an undeclared
+# struct) is refused, and `spread_problems` says what is wrong with each, for the loader to report
+# in the file that holds it.
 #
 # The bindings these make (`__spread$3$0$1`, `__spread_base$2$0`) are named for where their literal
 # stands in the program: the item it is in, then the slot of the item, then the child indices
@@ -70,12 +71,12 @@ import {
     Num,
     SetLit,
     Spread,
+    Unit,
     UnresolvedCall,
     UnresolvedName,
     at,
     descendants_of_kind,
-    subexprs,
-    with_subexprs,
+    mapped_with_key,
 } from "./expr.aipl";
 import {
     CaseParam,
@@ -100,7 +101,7 @@ import {
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { Position, Root, Under, rendered } from "./position.aipl";
 import { canonical_text } from "./rewrite.aipl";
-import { Generic, Named, SuperType } from "./ty.aipl";
+import { Generic, Named, SetOrder, SuperType } from "./ty.aipl";
 import {
     all,
     any,
@@ -111,6 +112,7 @@ import {
     count_while,
     filter,
     find_if,
+    find_map,
     first,
     fold,
     is_empty,
@@ -246,7 +248,7 @@ fn max_len(self: Expr) -> Expr? {
 #
 # The node returned is the last `union`, never a set literal. Each operand appears once, and the
 # operands are evaluated in the order they are written, before the plain elements.
-fn set_spread(SetLit(elements, order), span: Span) -> ExprKind without SetLit {
+fn set_spread(elements: Expr[], order: SetOrder, span: Span) -> ExprKind without Spread {
     let plain = elements.filter(|element| element.kind.is_not_case::<Spread>());
     let operands = elements$kind.collect_arms::<Spread>()$0;
     Call(
@@ -321,7 +323,7 @@ struct Hoisted { name: str, value: Expr, read: Expr }
 # needs no `import { push }`. They are emitted unconditionally: this runs before type checking, so
 # it cannot know the element representation. Codegen does, and routes `char[]` and `bool[]` back
 # to the ordinary push lowering.
-fn array_spread(ArrayLit(elements), span: Span, label: str) -> ExprKind without ArrayLit {
+fn array_spread(elements: Expr[], span: Span, label: str) -> ExprKind without Spread {
     // A literal that opens with a plain element and spreads a `map`, `filter`, `filter_map` or
     // `join` is built in place instead: an array of the leading elements, room for the rest, and
     // each later element written into it as a mutating call. A walked operand is then an `extend`
@@ -427,7 +429,7 @@ fn array_spread(ArrayLit(elements), span: Span, label: str) -> ExprKind without 
 # nothing is hoisted, since no length is needed before the first append. The room is what can be
 # read off cheaply (`max_len`); an operand with no cheap bound adds nothing to it and the array
 # grows when its elements arrive.
-fn in_place_spread(elements: Expr[], span: Span, label: str) -> ExprKind without ArrayLit {
+fn in_place_spread(elements: Expr[], span: Span, label: str) -> ExprKind without Spread {
     let acc = `__spread${label}`;
     let acc_ref = UnresolvedName(acc).at(span);
     let (head, rest) = elements.split_at(elements$kind.count_while(is_not_case::<Spread>));
@@ -577,68 +579,78 @@ fn destructure_annotation(name: str, ty: SuperType?, structs: #{str: StructField
     }
 }
 
+# `self`, the kind of an expression at `span` standing at `at`, with the spread it is written out:
+# an array or set literal with a spread in it becomes the code that builds it, a struct literal's
+# spread is already opened by `struct_spread_opened`, and a destructuring's binding loses the
+# annotation a generic struct cannot have. The children are left as they are, for `lowered`.
+fn spread_written(
+    self: ExprKind,
+    span: Span,
+    structs: #{str: StructFields},
+    at: Position,
+) -> ExprKind without Spread {
+    // A spread that no literal around it takes is ill-formed, and `spreads_desugared` refuses it
+    // before anything is written out.
+    let kept: ExprKind without Spread = self.refine::<Spread>(|_| Unit);
+    match (kept) {
+        ArrayLit(elements) => if (elements$kind$is_case::<Spread>().any()) {
+            array_spread(elements, span, at.rendered())
+        } else {
+            kept
+        },
+        SetLit(elements, order) => if (elements$kind$is_case::<Spread>().any()) {
+            set_spread(elements, order, span)
+        } else {
+            kept
+        },
+        Let(name, value, body, ty, mutable) => Let(
+            name,
+            value,
+            body,
+            ty=destructure_annotation(name, ty, structs),
+            mutable=mutable,
+        ),
+        _ => kept,
+    }
+}
+
 # `self`, the expression standing at `at`, with its spreads written out.
 #
 # A binding a spread makes is named for where it stands, so what the children of one node are given
 # does not depend on what the others made. The order the children are visited in does not matter.
-fn desugared(self: Expr, structs: #{str: StructFields}, at: Position) -> Expr {
+fn lowered(
+    self: Expr,
+    structs: #{str: StructFields},
+    at: Position,
+) -> Expr without Spread throughout {
     let opened = self.struct_spread_opened(structs, at).value_or(self);
-    let children = opened
-        .subexprs()
-        .map_with_key(|index, child| { child.desugared(structs, Under(index, at)) });
-    let rebuilt = opened.with_subexprs(children);
-
-    // The whole kind, for `refine`: in the arms below `rebuilt.kind` is narrowed to the case the
-    // arm matched, and the call needs the cases it is narrowed away from.
-    let whole: ExprKind = rebuilt.kind;
-    let unchanged: Expr = rebuilt;
-    match (rebuilt.kind) {
-        ArrayLit(elements) => if (elements$kind$is_case::<Spread>().any()) {
-            Expr {
-                ..rebuilt,
-                kind: whole.refine::<ArrayLit>(|literal| array_spread(
-                    literal,
-                    rebuilt.span,
-                    at.rendered(),
-                )),
-            }
-        } else {
-            unchanged
-        },
-        SetLit(elements, _) => if (elements$kind$is_case::<Spread>().any()) {
-            Expr {
-                ..rebuilt,
-                kind: whole.refine::<SetLit>(|literal| set_spread(literal, rebuilt.span)),
-            }
-        } else {
-            unchanged
-        },
-        Let(name, value, body, ty, mutable) => Expr {
-            ..rebuilt,
-            kind: Let(
-                name,
-                value,
-                body,
-                ty=destructure_annotation(name, ty, structs),
-                mutable=mutable,
-            ),
-        },
-        _ => unchanged,
+    Expr {
+        ..opened,
+        kind: mapped_with_key(
+            opened.kind.spread_written(opened.span, structs, at),
+            |index, child| child.lowered(structs, Under(index, at)),
+        ),
     }
 }
 
 # `items` with every spread in them written out. An item stands at its index among them, and what
 # it holds at a slot of it: a function's defaults in order and then its body, a struct's fields, a
 # variant's cases and then their payload slots.
-pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[] {
+pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[]!SpreadProblem {
     let structs = self.struct_table();
-    self.map_with_key(|index, item| item.item_desugared(structs, Under(index, Root)))
+    if (let Some(problem) = self.find_map(|item| item.spread_problems(structs).first())) {
+        return Err(problem);
+    };
+    Ok(self.map_with_key(|index, item| item.item_desugared(structs, Under(index, Root))))
 }.test({
     fn written(source: str) -> str[] {
         let Ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
             return ["does not parse"];
         };
-        program.items.reject_arms::<Import>().spreads_desugared()$show_item()
+        let Ok(items) = program.items.reject_arms::<Import>().spreads_desugared() else {
+            return ["refused"];
+        };
+        items$show_item()
     }
     // a literal opening with a spread seeds from its operand, sized by the plain elements.
     assert(written("fn f(a: i64[], b: i64) -> i64[] { [..a, b] }") == [
@@ -711,7 +723,7 @@ fn item_desugared(self: DeclaredItem, structs: #{str: StructFields}, at: Positio
             let defaulted = keywords.map_with_key(
                 |slot, param| Param {
                     ..param,
-                    default: param.default$desugared(structs, Under(slot, at)),
+                    default: param.default$lowered(structs, Under(slot, at)),
                 },
             );
             LoweredFn(Function {
@@ -720,14 +732,14 @@ fn item_desugared(self: DeclaredItem, structs: #{str: StructFields}, at: Positio
                     ..function.sig,
                     params: Params { positional, keywords: defaulted },
                 },
-                body: function.body.desugared(structs, Under(keywords.len(), at)),
+                body: function.body.lowered(structs, Under(keywords.len(), at)),
             })
         },
         Struct(declared) => {
             let fields = declared.fields.map_with_key(
                 |slot, field| FieldDecl {
                     ..field,
-                    default: field.default$desugared(structs, Under(slot, at)),
+                    default: field.default$lowered(structs, Under(slot, at)),
                 },
             );
             Struct(StructDecl { ..declared, fields })
@@ -739,10 +751,7 @@ fn item_desugared(self: DeclaredItem, structs: #{str: StructFields}, at: Positio
                     payload: case.payload.map_with_key(
                         |number, slot| CaseParam {
                             ..slot,
-                            default: slot.default$desugared(
-                                structs,
-                                Under(number, Under(index, at)),
-                            ),
+                            default: slot.default$lowered(structs, Under(number, Under(index, at))),
                         },
                     ),
                 },

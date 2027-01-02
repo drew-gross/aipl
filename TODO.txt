@@ -112,8 +112,12 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  `cannot spread into "Q": no such struct` looks like it should be handled during resolution when Q is not found, it could just be a forgot-to-import error, I don't think we need a special spread-specific problem here
+  is_operator_name dogfood entry appears to be unused
+  turn Call's name into a variant of Written(str) | Operator(str) | Synthesized; get rid of is_operator_name (at least from fn operand()
+  rename mapped<>() to refine_expr()
+  idea: parse without spans first, if error record a tree path, get span by looking up spans in a parallel tree
   make the compiler intrinsics like __template_interp part of the builtin table (non-importable)
-  spreads.aipl's desugared looks like it could be a refinement
   builtin_import_sig, import_abi should come from the builtin table
   store "effectful" on Callee so we don't have to have a separate lookup map
   flag functions as "may diverge" (hang/infinite loop) and treat that as an effect for optimization purposes.

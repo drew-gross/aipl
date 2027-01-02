@@ -1142,15 +1142,31 @@ pub fn mapped<X: cases>(
     kind: ExprKind without X,
     f: (Expr) -> Expr without X throughout,
 ) -> ExprKind without X throughout {
+    mapped_with_key(kind, |_position: u64, child: Expr| f(child))
+}.test({
+    // The same shape, each child wrapped.
+    assert(mapped(Try(ident("a")), wrap) == Try(wrap(ident("a"))));
+    assert(mapped(Num(1), wrap) == Num(1));
+})
+
+# `mapped`, with `f` also told which sub-expression it is given: its place in the order `subexprs`
+# lists them, so `mapped_with_key(kind, f)` visits what `kind.subexprs()` holds, child `i` being
+# given `i`. A keyword argument follows the positional ones, in the order its dict iterates.
+pub fn mapped_with_key<X: cases>(
+    kind: ExprKind without X,
+    f: (u64, Expr) -> Expr without X throughout,
+) -> ExprKind without X throughout {
     // What a closure builds is typed as written, without the refinement it is held to
     // here, so the arms that rebuild a list fill it with a loop whose elements are declared
     // with it.
     mut keywords: #{str: (KeywordArgument without X throughout)} = #{};
+    mut position = kind.keyword_offset();
     for (let name, KeywordArgument { value, forwarded, span, name_span } : kind.written_keywords()) {
         set keywords.insert_key(
             name,
-            KeywordArgument { value: f(value), forwarded, span, name_span },
+            KeywordArgument { value: f(position, value), forwarded, span, name_span },
         );
+        set position++;
     }
     match (kind) {
         Num(n) => Num(n),
@@ -1164,7 +1180,7 @@ pub fn mapped<X: cases>(
         Unit => Unit,
         Call(callee, args, name, method_style, _, type_args) => Call(
             callee,
-            args.map(f),
+            args.map_with_key(f),
             name=name,
             method_style=method_style,
             kwargs=keywords,
@@ -1172,128 +1188,217 @@ pub fn mapped<X: cases>(
         ),
         PositionalCall(callee, args, name, method_style, type_args) => PositionalCall(
             callee,
-            args.map(f),
+            args.map_with_key(f),
             name=name,
             method_style=method_style,
             type_args=type_args,
         ),
         UnresolvedCall(name, args, method_style, _, type_args) => UnresolvedCall(
             name,
-            args.map(f),
+            args.map_with_key(f),
             method_style,
             kwargs=keywords,
             type_args=type_args,
         ),
-        If(cond, then_branch, else_branch) => If(f(cond), f(then_branch), f(else_branch)),
+        If(cond, then_branch, else_branch) => If(f(0, cond), f(1, then_branch), f(2, else_branch)),
         Construct(name, written) => {
-            mut inits: (FieldInit without X throughout)[] = []; #[allow]
-            for (let i : written) {
+            mut inits: (FieldInit without X throughout)[] = [];
+            mut place: u64 = 0;
+            for (let init : written) {
                 set inits.push(FieldInit {
-                    name: i.name,
-                    value: f(i.value),
-                    name_span: i.name_span,
-                    shorthand: i.shorthand,
+                    name: init.name,
+                    value: f(place, init.value),
+                    name_span: init.name_span,
+                    shorthand: init.shorthand,
                 });
+                set place++;
             }
             Construct(name, inits)
         },
-        Field(x, name) => Field(f(x), name),
-        Let(name, value, body, ty, mutable) => Let(name, f(value), f(body), ty=ty, mutable=mutable),
-        Assign(lhs, value, body) => Assign(f(lhs), f(value), f(body)),
-        For(name, iterable, body, index) => For(name, f(iterable), f(body), index=index),
-        While(cond, body) => While(f(cond), f(body)),
-        Shim(effect, bindings, body) => Shim(effect, bindings, f(body)),
+        Field(x, name) => Field(f(0, x), name),
+        Let(name, value, body, ty, mutable) => Let(
+            name,
+            f(0, value),
+            f(1, body),
+            ty=ty,
+            mutable=mutable,
+        ),
+        Assign(lhs, value, body) => Assign(f(0, lhs), f(1, value), f(2, body)),
+        For(name, iterable, body, index) => For(name, f(0, iterable), f(1, body), index=index),
+        While(cond, body) => While(f(0, cond), f(1, body)),
+        Shim(effect, bindings, body) => Shim(effect, bindings, f(0, body)),
         Match(scrutinee, written) => {
-            mut arms: (MatchArm without X throughout)[] = []; #[allow]
+            mut arms: (MatchArm without X throughout)[] = [];
+            mut place: u64 = 1;
             for (let a : written) {
                 set arms.push(MatchArm {
                     pattern: a.pattern,
-                    body: f(a.body),
+                    body: f(place, a.body),
                     span: a.span,
                     written: a.written,
                 });
+                set place++;
             }
-            Match(f(scrutinee), arms)
+            Match(f(0, scrutinee), arms)
         },
         IfLet(arm, scrutinee, else_branch) => IfLet(
             MatchArm {
                 pattern: arm.pattern,
-                body: f(arm.body),
+                body: f(1, arm.body),
                 span: arm.span,
                 written: arm.written,
             },
-            f(scrutinee),
-            f(else_branch),
+            f(0, scrutinee),
+            f(2, else_branch),
         ),
         LetElse(arm, scrutinee, otherwise) => LetElse(
-            MatchArm { ..arm, body: f(arm.body) },
-            f(scrutinee),
-            MatchArm { ..otherwise, body: f(otherwise.body) },
+            MatchArm { ..arm, body: f(1, arm.body) },
+            f(0, scrutinee),
+            MatchArm { ..otherwise, body: f(2, otherwise.body) },
         ),
-        ArrayLit(elements) => ArrayLit(elements.map(f)),
-        Spread(x) => Spread(f(x)),
-        SetLit(elements, order) => SetLit(elements.map(f), order),
-        DictLit(pairs) => DictLit(pairs.map(|p: (Expr, Expr)| (f(p.0), f(p.1)))),
-        Index(obj, index) => Index(f(obj), f(index)),
-        Try(x) => Try(f(x)),
-        Seq(first, rest) => Seq(f(first), f(rest)),
-        Return(x) => Return(f(x)),
+        ArrayLit(elements) => ArrayLit(elements.map_with_key(f)),
+        Spread(x) => Spread(f(0, x)),
+        SetLit(elements, order) => SetLit(elements.map_with_key(f), order),
+        DictLit(pairs) => DictLit(pairs.map_with_key(
+            |i, p: (Expr, Expr)| (f(i + i, p.0), f(i + i + 1, p.1)),
+        )),
+        Index(obj, index) => Index(f(0, obj), f(1, index)),
+        Try(x) => Try(f(0, x)),
+        Seq(first, rest) => Seq(f(0, first), f(1, rest)),
+        Return(x) => Return(f(0, x)),
         Lambda(params, body, written) => {
-            mut captures: (Capture without X throughout)[] = []; #[allow]
+            mut captures: (Capture without X throughout)[] = [];
+            // The captures' initializers follow the body, those that have one numbered in turn.
+            mut next: u64 = 1;
             for (let c : written) {
-                set captures.push(Capture {
-                    name: c.name,
-                    init: if (let Some(e) = c.init) { Some(f(e)) } else { None },
-                    span: c.span,
-                });
+                mut init: (Expr without X throughout)? = None;
+                if (let Some(e) = c.init) {
+                    set init = Some(f(next, e));
+                    set next++;
+                };
+                set captures.push(Capture { name: c.name, init, span: c.span });
             }
-            Lambda(params, f(body), captures=captures)
+            Lambda(params, f(0, body), captures=captures)
         },
-        TupleLit(elements) => TupleLit(elements.map(f)),
-        TypeArgs(x, types) => TypeArgs(f(x), types),
-        LetPattern(pattern, value, body) => LetPattern(pattern, f(value), f(body)),
-        ProviderShim(provider, args, body) => ProviderShim(provider, args.map(f), f(body)),
-        Template(texts, values) => Template(texts, values.map(f)),
-        Range(start, end) => Range(start$f(), end$f()),
+        TupleLit(elements) => TupleLit(elements.map_with_key(f)),
+        TypeArgs(x, types) => TypeArgs(f(0, x), types),
+        LetPattern(pattern, value, body) => LetPattern(pattern, f(0, value), f(1, body)),
+        ProviderShim(provider, args, body) => ProviderShim(
+            provider,
+            args.map_with_key(f),
+            f(args.len(), body),
+        ),
+        Template(texts, values) => Template(texts, values.map_with_key(f)),
+        Range(start, end) => {
+            mut lower: (Expr without X throughout)? = None;
+            mut upper: (Expr without X throughout)? = None;
+            if (let Some(e) = start) { set lower = Some(f(0, e)); };
+            if (let Some(e) = end) {
+                let place: u64 = if (start.is_some()) { 1 } else { 0 };
+                set upper = Some(f(place, e));
+            };
+            Range(lower, upper)
+        },
         Continue => Continue,
         Matches(scrutinee, written) => {
-            mut arms: (MatchArm without X throughout)[] = []; #[allow]
+            mut arms: (MatchArm without X throughout)[] = [];
+            mut place: u64 = 1;
             for (let a : written) {
                 set arms.push(MatchArm {
                     pattern: a.pattern,
-                    body: f(a.body),
+                    body: f(place, a.body),
                     span: a.span,
                     written: a.written,
                 });
+                set place++;
             }
-            Matches(f(scrutinee), arms)
+            Matches(f(0, scrutinee), arms)
         },
         IndexedAssign(target, indexes, value, handler) => IndexedAssign(
-            f(target),
-            indexes.map(f),
-            f(value),
-            f(handler),
+            f(0, target),
+            indexes.map_with_key(|i, index| f(i + 1, index)),
+            f(indexes.len() + 1, value),
+            f(indexes.len() + 2, handler),
         ),
-        GridIndex(receiver, row, column) => GridIndex(f(receiver), f(row), f(column)),
+        GridIndex(receiver, row, column) => GridIndex(f(0, receiver), f(1, row), f(2, column)),
         Projection(receiver, name, args, type_args, step, _) => Projection(
-            f(receiver),
+            f(0, receiver),
             name,
-            args$map(f),
+            args$map_with_key(|i, argument| f(i + 1, argument)),
             type_args=type_args,
             step=step,
             kwargs=keywords,
         ),
         ForPattern(pattern, iterable, body, index) => ForPattern(
             pattern,
-            f(iterable),
-            f(body),
+            f(0, iterable),
+            f(1, body),
             index=index,
         ),
     }
 }.test({
-    // The same shape, each child wrapped.
-    assert(mapped(Try(ident("a")), wrap) == Try(wrap(ident("a"))));
-    assert(mapped(Num(1), wrap) == Num(1));
+    // A child is given its place in `subexprs` order.
+    let numbered = |index: u64, _child: Expr| ident(if (index == 0) {
+        "first"
+    } else if (index == 1) {
+        "second"
+    } else {
+        "later"
+    });
+    assert(mapped_with_key(Let("v", ident("a"), ident("b")), numbered) == Let(
+        "v",
+        ident("first"),
+        ident("second"),
+    ));
+    assert(mapped_with_key(
+        UnresolvedCall("f", [ident("a"), ident("b"), ident("c")], false),
+        numbered,
+    ) == UnresolvedCall("f", [ident("first"), ident("second"), ident("later")], false));
+    // The bounds a range has are numbered from the first, whichever is left out.
+    assert(mapped_with_key(Range(None, Some(num(1))), numbered) == Range(
+        None,
+        Some(ident("first")),
+    ));
+    assert(mapped_with_key(Range(Some(num(1)), Some(num(2))), numbered) == Range(
+        Some(ident("first")),
+        Some(ident("second")),
+    ));
+    // A capture's initializer follows the body, and is numbered only when it has one.
+    let capture = |name: str, init: Expr?| Capture { name, init, span: 0..0 };
+    assert(mapped_with_key(
+        Lambda([], ident("body"), captures=[capture("a", None), capture("b", Some(ident("x")))]),
+        numbered,
+    ) == Lambda(
+        [],
+        ident("first"),
+        captures=[capture("a", None), capture("b", Some(ident("second")))],
+    ));
+    // A keyword argument follows the positional ones.
+    let keyword = |value: Expr| KeywordArgument {
+        value,
+        forwarded: false,
+        span: 0..0,
+        name_span: 0..0,
+    };
+    assert(mapped_with_key(
+        UnresolvedCall("f", [ident("a")], false, kwargs=#{"k": keyword(ident("v"))}),
+        numbered,
+    ) == UnresolvedCall("f", [ident("first")], false, kwargs=#{"k": keyword(ident("second"))}));
+})
+
+# Where the keyword arguments of `self` come after in `subexprs` order: how many sub-expressions
+# its other parts make.
+fn keyword_offset(self: ExprKind) -> u64 {
+    match (self) {
+        Call(_, args, ..) | UnresolvedCall(_, args, ..) => args.len(),
+        Projection(_, _, args, ..) => args.value_or([]).len() + 1,
+        _ => 0,
+    }
+}.test({
+    assert(UnresolvedCall("f", [ident("a")], false).keyword_offset() == 1);
+    assert(Projection(ident("p"), "f", Some([ident("a"), ident("b")])).keyword_offset() == 3);
+    assert(Projection(ident("p"), "f", None).keyword_offset() == 1);
+    assert(Num(1).keyword_offset() == 0);
 })
 
 # `self` with `f` applied to each of its direct sub-expressions, and nothing else changed:

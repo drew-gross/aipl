@@ -654,7 +654,14 @@ fn program_desugared(
         )
         .join();
     if (spread_faults.is_nonempty()) { return Err(SpreadsRefused(spread_faults)); };
-    let desugared = self.filled_type_defaults()$separated_alternatives().spreads_desugared();
+
+    // Every file's own were refused above, so what this could refuse is a literal in an item no
+    // file holds, which has no file to name.
+    let desugared = self
+        .filled_type_defaults()
+        $separated_alternatives()
+        .spreads_desugared()
+        .map_err(|problem| SpreadsRefused([SpreadFault { problem, path: "", source: "" }]))?;
     // The keyword arguments of every call made positional, when the builtins' signatures are given.
     mut keyword_uses: FunctionUse[] = [];
     mut program_items = desugared;

@@ -1261,6 +1261,24 @@
 
 
 
+        <section class="item" id="item-mapped_with_key">
+          <h3>
+            <a class="anchor" href="#item-mapped_with_key">mapped_with_key</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn mapped_with_key(
+    kind: ExprKind without X,
+    f: (u64, Expr) -&#62; Expr without X throughout,
+) -&#62; ExprKind without X throughout</code></pre>
+
+          <div class="doc"><p><code>mapped</code>, with <code>f</code> also told which sub-expression it is given: its place in the order <code>subexprs</code> lists them, so <code>mapped_with_key(kind, f)</code> visits what <code>kind.subexprs()</code> holds, child <code>i</code> being given <code>i</code>. A keyword argument follows the positional ones, in the order its dict iterates.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-map_subexprs">
           <h3>
             <a class="anchor" href="#item-map_subexprs">map_subexprs</a>
@@ -1810,6 +1828,21 @@
           <pre class="signature"><code>fn written_keywords(self: ExprKind) -&#62; #{str: KeywordArgument}</code></pre>
 
           <div class="doc"><p>The keyword arguments <code>self</code> was written with: a call's or a projection's, and none for any other node.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-keyword_offset">
+          <h3>
+            <a class="anchor" href="#item-keyword_offset">keyword_offset</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn keyword_offset(self: ExprKind) -&#62; u64</code></pre>
+
+          <div class="doc"><p>Where the keyword arguments of <code>self</code> come after in <code>subexprs</code> order: how many sub-expressions its other parts make.</p></div>
 
 
 
