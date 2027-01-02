@@ -4,23 +4,22 @@
 ;   cargo test --test dogfood -- --ignored dogfood_ir::fill_dogfood_ir
 ; array-abi narrow
 ; set-abi wide
-; entry parse_test_section_header 102 str -> str?
-; entry strip_test_sections 104 str -> str
-; entry split_test_sections 103 str -> __tuple$str$str
+; entry parse_test_section_header 101 str -> str?
+; entry strip_test_sections 103 str -> str
+; entry split_test_sections 102 str -> __tuple$str$str
 ; entry caret_block 84 str __builtin_Span str -> str
 ; entry fill_or_add_sections_file 86 str #{str:str} -> unit!Error
-; entry normalize_output 99 str -> str
+; entry normalize_output 98 str -> str
 ; entry int_fits 94 i64 str -> bool
-; entry is_operator_name 95 str -> bool
 ; entry builtin_table 83 -> __m961660320319__TaggedEntry[]
 ; entry operator_entries 82 -> __m961660320319__TaggedEntry[]
-; entry aipl_token_scopes 96 str -> __m687115633681__ScopeSpan[]!__m687115633681__LexError
+; entry aipl_token_scopes 95 str -> __m687115633681__ScopeSpan[]!__m687115633681__LexError
 ; entry find_files 87 str str -> str[]!Error
 ; entry companion_files 85 str -> __m117182743377__Companion[]!str
-; entry parse_spec 101 str -> __m148669712580__Spec!str
-; entry parse_and_resolve 100 str -> __m183705785343__PartialLoad!__m534711315955__ParseFailure
-; entry load_program 97 __m63856020763__Pending[] str str? str -> __m1064152586508__LoadedProgram!__m63856020763__Diagnostic[]
-; entry load_expanded_program 98 __m63856020763__Pending[] str str? str str -> __m1064152586508__LoadedProgram!__m63856020763__Diagnostic[]
+; entry parse_spec 100 str -> __m148669712580__Spec!str
+; entry parse_and_resolve 99 str -> __m183705785343__PartialLoad!__m534711315955__ParseFailure
+; entry load_program 96 __m63856020763__Pending[] str str? str -> __m1064152586508__LoadedProgram!__m63856020763__Diagnostic[]
+; entry load_expanded_program 97 __m63856020763__Pending[] str str? str str -> __m1064152586508__LoadedProgram!__m63856020763__Diagnostic[]
 ; entry generic_instance_name_of_nodes 92 str __m993135728143__TypeNode[] -> str
 ; entry tuple_struct_name_of_nodes 93 __m993135728143__TypeNode[] -> str
 ; entry test_fn_name 90 str -> str
@@ -928,4 +927,4 @@
 ; data 744 __tostr_lit_108 66616c7365
 
 ; __m961660320319__operator_entries
-; source-fingerprint 1059497750970834405
+; source-fingerprint 4384111264948423413

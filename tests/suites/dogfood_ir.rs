@@ -520,16 +520,6 @@ fn sanity_check_entries(_a: &Artifact, comp: &Compilation) {
         .unwrap();
     assert_eq!(not_int, FfiValue::Int(0));
 
-    // Whether a string spells a built-in operator; `bool` rides back as `Int(0|1)`.
-    let is_op = comp
-        .call_values("is_operator_name", &[FfiValue::Str("==".to_string())])
-        .unwrap();
-    assert_eq!(is_op, FfiValue::Int(1));
-    let not_op = comp
-        .call_values("is_operator_name", &[FfiValue::Str("map".to_string())])
-        .unwrap();
-    assert_eq!(not_op, FfiValue::Int(0));
-
     // Every token's span plus the scope AIPL's rule set declares for it — the one
     // thing Rust asks the lexer for, marshaled as a result of an array of
     // structs. Trailing `--- section ---` blocks are dropped first (strip + lex

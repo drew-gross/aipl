@@ -2456,7 +2456,6 @@ pub const DOGFOOD_ENTRIES: &[&str] = &[
     "fill_or_add_sections_file",
     "normalize_output",
     "int_fits",
-    "is_operator_name",
     "builtin_table",
     "operator_entries",
     "aipl_token_scopes",
@@ -3127,20 +3126,6 @@ fn int_fits(v: i64, name: &str) -> bool {
     })
 }
 
-/// The loader's operator-import gate (see
-/// [`aipl_syntax::set_is_operator_name_hook`]): whether `s` spells a built-in
-/// operator — computed by the dogfooded AIPL `is_operator_name` via the FFI. The
-/// `bool` result rides back on the shared `i64` ABI as `Int(0|1)`. No native
-/// fallback; panics if it can't be built or called.
-fn is_operator_name(s: &str) -> bool {
-    DOGFOOD_ENGINE.with(|comp| {
-        match comp.call_values("is_operator_name", &[FfiValue::Str(s.to_string())]) {
-            Ok(FfiValue::Int(b)) => b != 0,
-            other => panic!("dogfooded is_operator_name() call: {other:?}"),
-        }
-    })
-}
-
 /// The name of the instance of the generic `base` applied to `arguments` (see
 /// [`aipl_syntax::generic_instance_name`]): the dogfooded AIPL `generic_instance_name`, called
 /// through the FFI. No native fallback; panics if it can't be called.
@@ -3385,8 +3370,7 @@ fn marshal_token_scopes(src: &str) -> Result<Vec<aipl_parser::ScopeSpan>, aipl_p
 /// the trailing-whitespace finder at [`find_trailing_whitespace`], the
 /// error-renderer's
 /// caret-block formatter at [`caret_block`], the checker's flexible-literal
-/// range check at [`int_fits`], the loader's operator-import gate at
-/// [`is_operator_name`], and the highlighting oracle's scope spans at
+/// range check at [`int_fits`], and the highlighting oracle's scope spans at
 /// [`marshal_token_scopes`].
 ///
 /// There is no lexer hook. Nothing on this side lexes any more: the parser
@@ -3408,7 +3392,6 @@ pub fn install_parser_hooks() {
     aipl_parser::set_token_scopes_hook(marshal_token_scopes);
     aipl_syntax::set_caret_block_hook(caret_block);
     aipl_syntax::set_int_fits_hook(int_fits);
-    aipl_syntax::set_is_operator_name_hook(is_operator_name);
     aipl_syntax::set_generic_instance_name_hook(generic_instance_name);
     aipl_syntax::set_tuple_struct_name_hook(tuple_struct_name);
     aipl_syntax::set_fn_names_hook(test_fn_name);

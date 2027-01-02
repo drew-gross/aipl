@@ -115,7 +115,6 @@ misc cleanup:
   continue_dropped should use Invalid
   array_spread &co should not be conditioned on a spread existing and then match in spread_written should get simpler
   return a program with "invalid" arms to type checking, allow type checking to ignore them and report unrelated errors in addition to the lowering errors.
-  is_operator_name dogfood entry appears to be unused
   turn Call's name into a variant of Written(str) | Operator(str) | Synthesized; get rid of is_operator_name (at least from fn operand()
   rename mapped<>() to refine_expr()
   idea: parse without spans first, if error record a tree path, get span by looking up spans in a parallel tree

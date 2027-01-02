@@ -3047,30 +3047,6 @@ pub fn operator_builtin(name: &str) -> Option<(&'static str, &'static Callee)> {
         .map(|(_, op, canonical)| (*op, canonical))
 }
 
-/// Whether `s` spells a built-in operator that must be imported to be used
-/// (e.g. `import { equal as == } from builtins;`; `+` comes via `wrapping_add as +`).
-/// Computed by the dogfooded AIPL `is_operator_name` via the embedding FFI (see
-/// [`set_is_operator_name_hook`]) — no native fallback.
-pub fn is_operator_name(s: &str) -> bool {
-    IS_OPERATOR_NAME_HOOK.get().expect(
-        "is_operator_name hook not installed before resolving an operator import \
-         (call install_parser_hooks first)",
-    )(s)
-}
-
-/// The hook called by [`is_operator_name`]. Installed by the compiler via
-/// [`set_is_operator_name_hook`] (the dogfooded AIPL `is_operator_name`, run
-/// through the embedding FFI). No native fallback — panics if not installed.
-static IS_OPERATOR_NAME_HOOK: std::sync::OnceLock<fn(&str) -> bool> = std::sync::OnceLock::new();
-
-/// Install the is-operator-name hook (the dogfooded AIPL `is_operator_name`, run
-/// through the embedding FFI). Idempotent — first install wins. Must be called
-/// before any operator-import resolution (i.e. before `install_parser_hooks`
-/// returns).
-pub fn set_is_operator_name_hook(f: fn(&str) -> bool) {
-    let _ = IS_OPERATOR_NAME_HOOK.set(f);
-}
-
 /// The hook into `fn_names.aipl`'s `test_fn_name`, installed by the compiler via
 /// [`set_fn_names_hook`]. No native fallback — it panics if not installed.
 static TEST_FN_NAME_HOOK: std::sync::OnceLock<fn(&str) -> String> = std::sync::OnceLock::new();
@@ -3289,8 +3265,8 @@ pub fn collect_operators(e: &ast::Expr, out: &mut std::collections::HashSet<Stri
         K::Shim(_, _, body) => collect_operators(body, out),
         // An operator use is a call named for the spelling written, so the
         // spellings are read straight off the callees. `operator_named_forms`
-        // answers "is this an operator" without the `is_operator_name` hook,
-        // which this (loader-independent) tooling has no reason to install.
+        // answers "is this an operator" from the builtin table, which this
+        // (loader-independent) tooling reads without installing any hook.
         K::Call(name, args, _) => {
             if !operator_named_forms(name.name()).is_empty() {
                 out.insert(name.name().to_string());
